@@ -137,7 +137,7 @@ function FunctieKaart({ f, alle, open, beheerder, melding }: { f: Functie; alle:
           <span className="zacht functie-sub">{f.def.doel}</span>
           <span className="zacht functie-sub">{c.model} · {usd(f.besteed.usd)} van {usd(budget)} deze maand · {f.besteed.aanroepen} aanroepen</span>
         </summary>
-        <p className="zacht">Gebruik deze maand: {f.besteed.invoer.toLocaleString('nl-NL')} tokens in, {f.besteed.uitvoer.toLocaleString('nl-NL')} uit. Geschat per aanroep: {f.geschat ? `${usd(f.geschat.typisch)} gewoonlijk, hooguit ${usd(f.geschat.max)}` : 'onbekend (geen prijs)'}.</p>
+        <p className="zacht functie-sub">Gebruik deze maand: {f.besteed.invoer.toLocaleString('nl-NL')} tokens in, {f.besteed.uitvoer.toLocaleString('nl-NL')} uit. Geschat per aanroep: {f.geschat ? `${usd(f.geschat.typisch)} gewoonlijk, hooguit ${usd(f.geschat.max)}` : 'onbekend (geen prijs)'}.</p>
         {melding?.goed && <p className="gelukt" role="status">{melding.goed}</p>}
         {melding?.fout && <p className="fout" role="alert">{melding.fout}</p>}
         {(() => {
@@ -146,9 +146,9 @@ function FunctieKaart({ f, alle, open, beheerder, melding }: { f: Functie; alle:
             .filter((m) => m.provider === c.provider && m.prijsBekend && m.beschikbaar !== false && (f.def.maxZoek === 0 || m.webzoeken) && m.invoer != null && m.uitvoer != null)
             .sort((a, b) => (a.invoer! + a.uitvoer!) - (b.invoer! + b.uitvoer!))[0];
           return nu?.invoer != null && goedkoper && goedkoper.id !== c.model && (goedkoper.invoer! + goedkoper.uitvoer!) * 2 < nu.invoer + nu.uitvoer!
-            ? <p className="zacht">Zuiniger alternatief: {goedkoper.id} (${goedkoper.invoer}/${goedkoper.uitvoer} per MTok).</p> : null;
+            ? <p className="zacht functie-sub">Zuiniger alternatief: {goedkoper.id} (${goedkoper.invoer}/${goedkoper.uitvoer} per MTok).</p> : null;
         })()}
-        <p className="zacht">Trigger: {f.def.trigger}. Aanbevolen niveau: {NIVEAU[f.def.niveau]}{f.aanbevolen ? ` (${f.aanbevolen})` : ''}.{f.def.maxZoek > 0 ? ` Zoekt op het web (max. ${f.def.maxZoek} zoekopdrachten).` : ' Zoekt niet op het web.'}</p>
+        <p className="zacht functie-sub">Trigger: {f.def.trigger}. Aanbevolen niveau: {NIVEAU[f.def.niveau]}{f.aanbevolen ? ` (${f.aanbevolen})` : ''}.{f.def.maxZoek > 0 ? ` Zoekt op het web (max. ${f.def.maxZoek} zoekopdrachten).` : ' Zoekt niet op het web.'}</p>
         {beheerder ? (
           <BewaarFormulier action={taakOpslaan} className="formulier" extraKnoppen={null}>
             <input type="hidden" name="taak" value={f.def.id} />

@@ -566,3 +566,7 @@ a.weg { min-height: 36px; padding: 0 0.7rem; font-size: 0.85rem; border-radius: 
 .feedback[open] > summary { background: var(--vlak-2); }
 .feedback-knoppen { position: absolute; right: 0; top: 38px; z-index: 5; display: grid; gap: 0.3rem; padding: 0.5rem; background: var(--vlak); border: 1px solid var(--lijn); border-radius: 12px; box-shadow: var(--schaduw-hoog); min-width: 170px; }
 .inline-form { display: inline; }
+.verkeer-compact { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+.verkeer-compact .kaart-titel { font-size: 0.95rem; margin: 0.15rem 0 0; }
+.verkeer-compact .kaart-titel a { color: inherit; text-decoration: none; }
+.breekbaar, .kandidaat code, .kandidaat a { overflow-wrap: anywhere; word-break: break-word; }

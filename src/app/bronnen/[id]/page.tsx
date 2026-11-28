@@ -34,7 +34,7 @@ export default async function Bron({ params, searchParams }: { params: Promise<{
         <div><dt>{b.inhoudtype === 'nieuws' ? 'Berichten (7 dagen)' : 'Actueel/komend'}</dt><dd>{b.items_7d}</dd></div>
         <div><dt>Interval</dt><dd>{interval} min</dd></div>
       </dl>
-      <p className="zacht">Adres: <a href={d.config.url ?? b.feed_url} target="_blank" rel="noopener noreferrer nofollow">{String(d.config.url ?? b.feed_url).slice(0, 80)}</a>
+      <p className="zacht breekbaar">Adres: <a href={d.config.url ?? b.feed_url} target="_blank" rel="noopener noreferrer nofollow">{String(d.config.url ?? b.feed_url).slice(0, 80)}</a>
         {b.uitgever_naam && <> · uitgever {b.uitgever_naam} ({b.uitgever_status ?? 'onbekend'}){b.vertrouwen ? `, vertrouwen ${b.vertrouwen > 0 ? '+' : ''}${b.vertrouwen}` : ''}</>}
         {b.nieuwste && <> · nieuwste gegevens {wanneer(new Date(b.nieuwste).toISOString())}</>}</p>
 

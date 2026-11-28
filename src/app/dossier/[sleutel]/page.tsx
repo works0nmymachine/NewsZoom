@@ -68,13 +68,13 @@ export default async function Dossier({ params, searchParams }: { params: Promis
           <h2>{huidig.titel}</h2>
           <p className="kaart-meta"><span>{huidig.uitgever}</span><span>{wanneer(new Date(huidig.gepubliceerd).toISOString())}</span></p>
           {huidig.ai_samenvatting ? <p>{huidig.ai_samenvatting}</p> : huidig.samenvatting ? <p>{huidig.samenvatting.slice(0, 400)}</p> : <p className="zacht">Nog geen samenvatting.</p>}
-          <p className="snel-links">
+          <div className="snel-links">
             <a href={`/a/feed-${huidig.id}`} target="_blank" rel="noopener noreferrer">Lees origineel ↗</a>
             {!huidig.ai_samenvatting && ai && !samenvattingBezig && (
               <form action={samenvattingAanvragen}><input type="hidden" name="artikel" value={`feed-${huidig.id}`} /><input type="hidden" name="terug" value={hier} /><button className="chip chip-zacht">Korte samenvatting</button></form>
             )}
             {(samenvattingBezig === 'wachtend' || samenvattingBezig === 'bezig') && <span className="zacht">Samenvatting wordt gemaakt…</span>}
-          </p>
+          </div>
         </section>
       ) : (
         <p className="leeg">Er zijn nog geen artikelen aan dit verhaal gekoppeld. Nieuwe artikelen van goedgekeurde bronnen worden automatisch gekoppeld.</p>
