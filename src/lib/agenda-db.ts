@@ -28,12 +28,13 @@ export async function agendaItems(hoofdcategorie: 'evenement' | 'film', nu = new
        JOIN nz_feedbronnen b ON b.id = e.bron AND b.actief
        JOIN nz_uitgevers u ON u.id = b.uitgever_id AND u.status = 'goedgekeurd'
        WHERE e.hoofdcategorie = $1 AND e.dubbel_van IS NULL AND $2 = ANY(e.bestemmingen)
-         AND (coalesce(e.eind_at, e.start_at) IS NULL OR coalesce(e.eind_at, e.start_at + interval '1 day') > $3 OR ($1 = 'film' AND e.start_at > $3 - interval '60 days'))
+         AND (coalesce(e.eind_at, e.start_at) IS NULL OR coalesce(e.eind_at, e.start_at + interval '1 day') > $3::timestamptz OR ($1 = 'film' AND e.start_at > $3::timestamptz - interval '60 days'))
        ORDER BY e.start_at NULLS LAST LIMIT 3000`,
       [hoofdcategorie, bestemming, nu],
     );
     return rows.map((r) => ({ ...r, id: Number(r.id), start: iso(r.start_at), eind: iso(r.eind_at) }));
-  } catch {
+  } catch (e) {
+    console.error('agendaItems', e);
     return [];
   }
 }
@@ -42,12 +43,15 @@ export async function agendaItems(hoofdcategorie: 'evenement' | 'film', nu = new
 export async function verkeerItems(nu = new Date(), { metOpgeheven = false } = {}): Promise<VerkeerItem[]> {
   try {
     const { rows } = await pool().query(
-      `SELECT v.*, b.naam AS bron_naam, (SELECT count(*)::int + 1 FROM nz_verkeer d WHERE d.dubbel_van = v.id) AS bronnen FROM nz_verkeer v
+      `SELECT v.*, b.naam AS bron_naam, (SELECT count(*)::int + 1 FROM nz_verkeer d WHERE d.dubbel_van = v.id AND d.opgeheven_at IS NULL) AS bronnen FROM nz_verkeer v
        JOIN nz_feedbronnen b ON b.id = v.bron AND b.actief
        JOIN nz_uitgevers u ON u.id = b.uitgever_id AND u.status = 'goedgekeurd'
        JOIN nz_bron_bestemmingen d ON d.bron = v.bron AND d.bestemming = 'agenda-verkeer' AND d.aan
-       WHERE v.dubbel_van IS NULL AND ($2 OR (v.opgeheven_at IS NULL OR v.opgeheven_at > $1 - interval '12 hours'))
-         AND (v.eind_at IS NULL OR v.eind_at > $1 - interval '12 hours')
+       WHERE (v.dubbel_van IS NULL
+              -- Een dubbele melding telt weer zelf zodra de eerste bron haar heeft opgeheven en deze bron niet.
+              OR (v.opgeheven_at IS NULL AND EXISTS (SELECT 1 FROM nz_verkeer p WHERE p.id = v.dubbel_van AND p.opgeheven_at IS NOT NULL)))
+         AND ($2::boolean OR (v.opgeheven_at IS NULL OR v.opgeheven_at > $1::timestamptz - interval '12 hours'))
+         AND (v.eind_at IS NULL OR v.eind_at > $1::timestamptz - interval '12 hours')
        ORDER BY v.start_at NULLS FIRST LIMIT 5000`,
       [nu, metOpgeheven],
     );
@@ -59,7 +63,8 @@ export async function verkeerItems(nu = new Date(), { metOpgeheven = false } = {
         bronnen: r.bronnen, geannuleerd: r.geannuleerd, opgeheven_at: iso(r.opgeheven_at),
       };
     });
-  } catch {
+  } catch (e) {
+    console.error('verkeerItems', e);
     return [];
   }
 }
