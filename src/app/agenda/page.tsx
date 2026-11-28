@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { wegVolgen } from '@/app/acties-lezer';
 import { AgendaDock, DockKnop } from '@/components/agenda-dock';
+import { PeriodePlekVelden } from '@/components/agenda-filtervelden';
 import { VerkeerKaart } from '@/components/agenda-kaarten';
 import { AgendaBronStatus, LeegAgenda } from '@/components/agenda-status';
 import { EvenementKaart } from '@/components/evenement-kaart';
@@ -8,7 +9,7 @@ import { Kop } from '@/components/kop';
 import { Paneel } from '@/components/paneel';
 import { SchoonFormulier } from '@/components/schoon-formulier';
 import { agendaBronnen, gevolgdeWegen, verkeerItems } from '@/lib/agenda-db';
-import { bereik, binnenStraal, inBereik, plaatsVan, PLAATSEN, PRESETS, type Preset } from '@/lib/agenda-filter';
+import { bereik, binnenStraal, inBereik, plaatsVan, PRESETS, type Preset } from '@/lib/agenda-filter';
 import { agenda, agendaKeuzes } from '@/lib/agenda-data';
 import { instellingenVan } from '@/lib/instellingen';
 import { vereisGebruiker } from '@/lib/sessie';
@@ -51,7 +52,7 @@ export default async function Bereikbaarheid({ searchParams }: { searchParams: Z
   const voorbeeld = geenBronnen ? agenda().evenementen.filter((e) => e.categorie === 'verstoring') : [];
   const keuzes = geenBronnen ? await agendaKeuzes(g.id) : [];
   const hier = `/agenda?${new URLSearchParams(Object.entries(z).filter(([, v]) => v) as [string, string][])}`;
-  const filterActief = !!(z.weg || z.soort || z.status || z.straal || z.periode);
+  const filterActief = !!(z.soort || z.status || z.straal || z.periode || z.plaats);
 
   return (
     <main className="pagina met-agendadock">
@@ -70,26 +71,6 @@ export default async function Bereikbaarheid({ searchParams }: { searchParams: Z
       {!geenBronnen && <AgendaBronStatus bronnen={bronnen} type="verkeer" />}
 
       <AgendaDock actief="agenda">
-        <DockKnop label="Periode">
-          <Paneel titel="Periode" icoon="kalender" label="Periode" actief={!!z.periode}>
-            <SchoonFormulier action="/agenda" className="formulier">
-              {Object.entries(z).filter(([k, v]) => v && !['periode', 'van', 'tot'].includes(k)).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-              <div className="keuzes">{PRESETS.map((p) => <label key={p.id} className="keuze"><input type="radio" name="periode" value={p.id} defaultChecked={p.id === preset} /><span>{p.naam}</span></label>)}</div>
-              <div className="velden-rij"><label>Van<input type="date" name="van" defaultValue={z.van ?? b.van} /></label><label>Tot<input type="date" name="tot" defaultValue={z.tot ?? b.tot} /></label></div>
-              <button className="knop knop-klein knop-hoofd">Toon</button>
-            </SchoonFormulier>
-          </Paneel>
-        </DockKnop>
-        <DockKnop label="Plek">
-          <Paneel titel="Plek en afstand" icoon="kompas" label="Plek en afstand" actief={!!z.plaats || !!z.straal}>
-            <SchoonFormulier action="/agenda" className="formulier">
-              {Object.entries(z).filter(([k, v]) => v && !['plaats', 'straal'].includes(k)).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-              <label>Plaats<select name="plaats" defaultValue={plaats.id}>{PLAATSEN.map((p) => <option key={p.id} value={p.id}>{p.naam}</option>)}</select></label>
-              <label>Straal (km)<input type="number" name="straal" min={1} max={300} defaultValue={straal} /></label>
-              <button className="knop knop-klein knop-hoofd">Toon</button>
-            </SchoonFormulier>
-          </Paneel>
-        </DockKnop>
         <DockKnop label="Wegen">
           <Paneel titel="Gevolgde wegen" icoon="volgen" label="Gevolgde wegen" actief={!!z.weg}>
             <p className="zacht">Volg wegen los van je woonplaats; meldingen op deze wegen verschijnen ook buiten de straal.</p>
@@ -110,7 +91,8 @@ export default async function Bereikbaarheid({ searchParams }: { searchParams: Z
         <DockKnop label="Filters">
           <Paneel titel="Filters" icoon="filter" label="Filters" actief={filterActief}>
             <SchoonFormulier action="/agenda" className="formulier">
-              {Object.entries(z).filter(([k, v]) => v && !['status', 'soort'].includes(k)).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+              {Object.entries(z).filter(([k, v]) => v && !['status', 'soort', 'periode', 'van', 'tot', 'plaats', 'straal'].includes(k)).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+              <PeriodePlekVelden preset={preset} van={z.van ?? b.van} tot={z.tot ?? b.tot} plaats={plaats.id} straal={straal} />
               <fieldset className="filtergroep"><legend>Status</legend><div className="keuzes">
                 {[['', 'Actief en gepland'], ['actief', 'Nu actief'], ['gepland', 'Gepland'], ['alle', 'Ook opgeheven']].map(([k, n]) => <label key={k} className="keuze"><input type="radio" name="status" value={k} defaultChecked={(z.status ?? '') === k} /><span>{n}</span></label>)}
               </div></fieldset>

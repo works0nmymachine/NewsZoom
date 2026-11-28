@@ -3,6 +3,7 @@ import { AgendaDock, DockKnop } from '@/components/agenda-dock';
 import { AgendaKaart } from '@/components/agenda-kaarten';
 import { AgendaBronStatus, LeegAgenda } from '@/components/agenda-status';
 import { CategorieKeuze } from '@/components/categorie-keuze';
+import { DockLink } from '@/components/agenda-filtervelden';
 import { Kop } from '@/components/kop';
 import { Paneel } from '@/components/paneel';
 import { agenda, vandaagIso } from '@/lib/agenda-data';
@@ -34,7 +35,7 @@ export default async function Films({ searchParams }: { searchParams: Zoek }) {
   const url = (extra: Record<string, string | undefined>) => `/agenda/films?${new URLSearchParams(Object.entries({ ...z, ...extra }).filter(([, v]) => v) as [string, string][])}`;
   return (
     <main className="pagina met-agendadock">
-      <Kop titel="Films" sub={cat ? CATS[cat as keyof typeof CATS] : 'Bioscoop, festivals en speciale vertoningen'} />
+      <Kop titel="Uitgaan · Films" sub={cat ? CATS[cat as keyof typeof CATS] : 'Bioscoop, festivals en speciale vertoningen'} terug="/agenda/uit" />
       {geenBronnen ? <>
         <p className="voorbeeld">Nog geen filmbronnen gekoppeld; dit is de voorbeeldset van 27 november. <Link href="/bronnen/voorstellen?type=films">Bronnen zoeken</Link> of <Link href="/bronnen/nieuw">zelf toevoegen</Link>.</p>
         {voorbeeld.map((f) => (
@@ -48,26 +49,28 @@ export default async function Films({ searchParams }: { searchParams: Zoek }) {
         <AgendaBronStatus bronnen={bronnen} type="films" />
       </>}
       <AgendaDock actief="films">
-        <DockKnop label="Soort">
-          <Paneel titel="Soort" icoon="filter" label="Soort" actief={!!z.cat || !!tijd}>
+        <DockKnop label="Categorie"><DockLink href="/agenda/uit" icoon="kalender" label="Andere categorie kiezen" actief /></DockKnop>
+        <DockKnop label="Filters">
+          <Paneel titel="Filters" icoon="filter" label="Filters" actief={!!z.cat || !!tijd || !!z.genre}>
+            <p className="paneel-sub">Soort</p>
             <CategorieKeuze pad="/agenda/films" z={z} gekozen={gekozen} standaard={alleCats}
               aantallen={new Map(alleCats.map((c) => [c, items.filter((f) => f.categorie === c).length]))}
               categorieen={Object.entries(CATS).map(([id, naam]) => ({ id, naam, icoon: ({ release: '🎬', filmfestival: '🎞️', 'speciale-vertoning': '⭐' } as Record<string, string>)[id] }))} />
+            <p className="paneel-sub">Wanneer</p>
             <div className="filters-rij">
               <Link className="chip" href={url({ tijd: undefined })} aria-current={!tijd ? 'true' : undefined}>Alle data</Link>
               <Link className="chip" href={url({ tijd: 'draait' })} aria-current={tijd === 'draait' ? 'true' : undefined}>Draait al</Link>
               <Link className="chip" href={url({ tijd: 'komend' })} aria-current={tijd === 'komend' ? 'true' : undefined}>Komt nog</Link>
             </div>
+            {genres.length > 0 && <>
+              <p className="paneel-sub">Genre</p>
+              <div className="filters-rij">
+                <Link className="chip" href={url({ genre: undefined })} aria-current={!z.genre ? 'true' : undefined}>Alle genres</Link>
+                {genres.map((g) => <Link key={g} className="chip" href={url({ genre: g })} aria-current={z.genre === g ? 'true' : undefined}>{g}</Link>)}
+              </div>
+            </>}
           </Paneel>
         </DockKnop>
-        {genres.length > 0 && <DockKnop label="Genres">
-          <Paneel titel="Genres" icoon="filter" label="Genres" actief={!!z.genre}>
-            <div className="filters-rij">
-              <Link className="chip" href={url({ genre: undefined })} aria-current={!z.genre ? 'true' : undefined}>Alle genres</Link>
-              {genres.map((g) => <Link key={g} className="chip" href={url({ genre: g })} aria-current={z.genre === g ? 'true' : undefined}>{g}</Link>)}
-            </div>
-          </Paneel>
-        </DockKnop>}
       </AgendaDock>
     </main>
   );
