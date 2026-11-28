@@ -27,6 +27,13 @@ Niet uitgerold. Migraties `0009_bronnen_agenda_rls.sql` en `0010_sortering_belan
 - Dossier met achtergrond, betrokkenen en plaatsen, incrementeel bijgewerkt. Impact per artikel: wat is nieuw, wat veranderd, wat gelijk, waarom het ertoe doet, verandert het het beeld.
 - Afbakening met personen, organisaties, locaties en historische context. Feedback per artikel (hoort erbij, niet, relevanter, minder relevant) stuurt het koppelen bij. Verfijnen op context, gebeurtenis, organisatie, bewering of periode.
 
+### Na de eerste review
+- **Bronnen zoeken** (Bronnen, Uitgaan, Films, Bereikbaarheid): voorstellen voor bronnen die je nog niet hebt, uit het register (gratis) en op verzoek gezocht door AI op het web. Elk AI-voorstel wordt eerst getest; Toevoegen opent het gewone ontdekkingsscherm. Niet interessant en Terugzetten.
+- **Categorieën in de Agenda**: één lijst, elke categorie los aan en uit (meerdere tegelijk), Alles en Niets, en Als standaard bewaren. Ook de voorbeeldset volgt je keuze. Films idem.
+- Tabs Bereikbaarheid/Uitgaan/Films onder de knoppen Periode/Plek/Soort.
+- **Verhalen beheren**: de verhalen uit de voorbeeldset (labels als Oorlog in Oekraïne) bekijken, bewerken, verwijderen en herstellen.
+- Bron toevoegen in gewone taal; categorie boven berichten in Ontdekken; Vandaag → Nederland toont grote actieve snelwegafsluitingen.
+
 ### Overig
 - Sortering Belang naast Nieuwste en Meest relevant; sectie Technologie standaard (ingeklapt); leespositie op Vandaag terug na terugnavigeren.
 - Meldingen: breaking news (opt-in, hooguit 3 per dag), budget, bronstoringen.

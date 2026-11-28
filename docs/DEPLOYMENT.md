@@ -61,6 +61,7 @@ Houd de huidige (`/srv/newszoom/app/.env`) en de vorige tag.
 
 ## 0.5.0
 
+- Migraties `0011` (verhaalaanpassingen) en `0012` (bronsuggesties) horen ook bij 0.5.0.
 - Migraties `0009` (bronnen, bestemmingen, agenda, verkeer, modelregister, instructies, RLS) en `0010` (sortering Belang) draaien in `deploy.sh`. `0009` zet RLS aan op alle `nz_`-tabellen; de app en worker werken zonder lezer-instelling zoals voorheen. Controleer na de deploy dat de app-rol geen superuser of `BYPASSRLS` is, anders is de lezer-isolatie (`alsGebruiker`) alleen een extra filter:
 
 ~~~bash
