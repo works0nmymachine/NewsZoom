@@ -34,6 +34,10 @@ Niet uitgerold. Migraties `0009_bronnen_agenda_rls.sql` en `0010_sortering_belan
 - **Verhalen beheren**: de verhalen uit de voorbeeldset (labels als Oorlog in Oekraïne) bekijken, bewerken, verwijderen en herstellen.
 - Bron toevoegen in gewone taal; categorie boven berichten in Ontdekken; Vandaag → Nederland toont grote actieve snelwegafsluitingen.
 
+- **Bericht openen**: een titel opent eerst een berichtpagina in de app met een korte samenvatting (AI, op basis van het artikel zelf als de site dat toelaat, anders de feedtekst) en de knop Lees het artikel. De bronnaam op de kaart linkt nog direct naar de site.
+- **Uitgaan**: eerst een categorie kiezen (met aantallen), dan de lijst; Films is een categorie onder Uitgaan; periode en plek staan in Filters (ook bij Bereikbaarheid).
+- **Dataplatformnieuws**: bronnen voor Databricks (blog en release notes), Snowflake, dbt, Microsoft Fabric, BigQuery, SiliconANGLE, TechCrunch en InfoWorld. Ze verschijnen in Technologie, interesses en Ontdekken, niet in Wereld. De bron telt mee bij interesses.
+
 ### Overig
 - Sortering Belang naast Nieuwste en Meest relevant; sectie Technologie standaard (ingeklapt); leespositie op Vandaag terug na terugnavigeren.
 - Meldingen: breaking news (opt-in, hooguit 3 per dag), budget, bronstoringen.
