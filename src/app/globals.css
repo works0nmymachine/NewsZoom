@@ -518,3 +518,36 @@ form[data-gewijzigd="ja"] { outline: 2px dashed color-mix(in srgb, var(--accent)
 .agenda-dock-knoppen { display: flex; justify-content: space-around; max-width: 46rem; margin: auto; }
 .agenda-dock-knoppen > div { display: flex; flex-direction: column; align-items: center; min-width: 0; font-size: .75rem; }
 @media (min-width: 900px) { .agenda-dock { position: sticky; bottom: 0; } .met-agendadock { padding-bottom: 2rem; } }
+
+/* Bronbeheer: compacte rijen met ⋯-menu */
+.bron-rijen { list-style: none; margin: 0; padding: 0; background: var(--vlak); border: 1px solid var(--lijn); border-radius: var(--radius); overflow: hidden; }
+.bron-rij { display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.4rem 0.45rem 0.75rem; border-top: 1px solid var(--lijn); min-height: 44px; }
+.bron-rij:first-child { border-top: 0; }
+.bron-naam { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 0.92rem; color: var(--tekst); text-decoration: none; }
+.bron-aantal { color: var(--zacht); font-size: 0.8rem; white-space: nowrap; }
+.bronstatus { margin-top: 1rem; font-size: 0.85rem; }
+.kaart-uitleg { color: var(--zacht); font-size: 0.82rem; margin: 0.2rem 0 0; }
+
+/* Bronontdekking: kandidaten en bestemmingen */
+.kandidaat { background: var(--vlak); border: 1px solid var(--lijn); border-radius: var(--radius); padding: 0.7rem 0.8rem; margin-bottom: 0.6rem; }
+.kandidaat-kop { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.3rem; }
+.kandidaat-kop strong { flex: 1; min-width: 0; }
+.bestemmingen { display: grid; gap: 0.25rem; margin: 0.4rem 0; padding: 0; border: 0; }
+.bestemming-rij { display: flex; align-items: flex-start; gap: 0.5rem; padding: 0.35rem 0; border-top: 1px solid var(--lijn); font-size: 0.9rem; }
+.bestemming-rij:first-of-type { border-top: 0; }
+.bestemming-rij input { margin-top: 0.2rem; }
+.bestemming-rij .zacht { display: block; font-size: 0.8rem; }
+
+/* Verkeer */
+.weg { display: inline-flex; align-items: center; font-size: 0.75rem; font-weight: 700; padding: 0.05rem 0.4rem; border-radius: 4px; background: #e11d48; color: #fff; text-decoration: none; line-height: 1.5; min-height: 22px; }
+a.weg { min-height: 36px; padding: 0 0.7rem; font-size: 0.85rem; border-radius: 999px; }
+.weg-gevolgd { outline: 2px solid var(--accent); outline-offset: 1px; }
+.verkeer-kaart { border-left: 4px solid var(--lijn); }
+.verkeer-kaart.status-actief { border-left-color: var(--fout); }
+.verkeer-kaart.status-gepland { border-left-color: var(--nieuw); }
+.verkeer-kaart.status-opgeheven, .verkeer-kaart.status-geannuleerd { opacity: 0.7; }
+.verkeer-kaart.ernst-hoog.status-actief { background: color-mix(in srgb, var(--fout) 6%, var(--vlak)); }
+.verkeer-status-actief { background: color-mix(in srgb, var(--fout) 15%, var(--vlak)); color: var(--fout); }
+.verkeer-status-gepland { background: var(--nieuw-zacht); color: var(--nieuw); }
+.verkeer-status-opgeheven { background: var(--vlak-2); color: var(--gelukt); }
+.verkeer-status-geannuleerd { background: var(--vlak-2); color: var(--zacht); text-decoration: line-through; }

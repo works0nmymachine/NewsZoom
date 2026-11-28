@@ -1,0 +1,104 @@
+import 'server-only';
+import { verkeerStatus } from '../../scripts/connectors/datex2.mjs';
+import { routeer, STANDAARD_GEBIED } from '../../scripts/bronnen/routering.mjs';
+import { pool } from './db';
+import { gezondheid, type BronRij } from './bronbeheer';
+import type { VerkeerStatus } from './agenda-filter';
+
+export type AgendaItem = {
+  id: number; bron: string; bron_naam: string; hoofdcategorie: 'evenement' | 'film'; categorie: string; titel: string; beschrijving: string;
+  start: string | null; eind: string | null; hele_dag: boolean; locatie: string | null; plaats: string | null; lat: number | null; lon: number | null;
+  url: string | null; prijs: string | null; gratis: boolean | null; binnen: boolean | null; familie: boolean | null; status: string; extra: Record<string, unknown>;
+};
+
+export type VerkeerItem = {
+  id: number; bron: string; bron_naam: string; type: string; titel: string; beschrijving: string; wegen: string[]; start: string | null; eind: string | null;
+  status: VerkeerStatus; ernst: 'laag' | 'middel' | 'hoog'; lat: number | null; lon: number | null; plaats: string | null; beheerder: string | null; url: string | null;
+  bijgewerkt: string; bronnen: number; geannuleerd: boolean; opgeheven_at: string | null;
+};
+
+const iso = (d: Date | null) => (d ? new Date(d).toISOString() : null);
+
+/** Evenementen of films van goedgekeurde bronnen met die bestemming, zonder dubbele en zonder afgelopen items. */
+export async function agendaItems(hoofdcategorie: 'evenement' | 'film', nu = new Date()): Promise<AgendaItem[]> {
+  const bestemming = hoofdcategorie === 'film' ? 'agenda-films' : 'agenda-evenementen';
+  try {
+    const { rows } = await pool().query(
+      `SELECT e.*, b.naam AS bron_naam FROM nz_evenementen e
+       JOIN nz_feedbronnen b ON b.id = e.bron AND b.actief
+       JOIN nz_uitgevers u ON u.id = b.uitgever_id AND u.status = 'goedgekeurd'
+       WHERE e.hoofdcategorie = $1 AND e.dubbel_van IS NULL AND $2 = ANY(e.bestemmingen)
+         AND (coalesce(e.eind_at, e.start_at) IS NULL OR coalesce(e.eind_at, e.start_at + interval '1 day') > $3 OR ($1 = 'film' AND e.start_at > $3 - interval '60 days'))
+       ORDER BY e.start_at NULLS LAST LIMIT 3000`,
+      [hoofdcategorie, bestemming, nu],
+    );
+    return rows.map((r) => ({ ...r, id: Number(r.id), start: iso(r.start_at), eind: iso(r.eind_at) }));
+  } catch {
+    return [];
+  }
+}
+
+/** Verkeersmeldingen van goedgekeurde bronnen met bestemming Bereikbaarheid. Status wordt nu berekend, nooit verouderd. */
+export async function verkeerItems(nu = new Date(), { metOpgeheven = false } = {}): Promise<VerkeerItem[]> {
+  try {
+    const { rows } = await pool().query(
+      `SELECT v.*, b.naam AS bron_naam, (SELECT count(*)::int + 1 FROM nz_verkeer d WHERE d.dubbel_van = v.id) AS bronnen FROM nz_verkeer v
+       JOIN nz_feedbronnen b ON b.id = v.bron AND b.actief
+       JOIN nz_uitgevers u ON u.id = b.uitgever_id AND u.status = 'goedgekeurd'
+       JOIN nz_bron_bestemmingen d ON d.bron = v.bron AND d.bestemming = 'agenda-verkeer' AND d.aan
+       WHERE v.dubbel_van IS NULL AND ($2 OR (v.opgeheven_at IS NULL OR v.opgeheven_at > $1 - interval '12 hours'))
+         AND (v.eind_at IS NULL OR v.eind_at > $1 - interval '12 hours')
+       ORDER BY v.start_at NULLS FIRST LIMIT 5000`,
+      [nu, metOpgeheven],
+    );
+    return rows.map((r) => {
+      const m = { ...r, start: iso(r.start_at), eind: iso(r.eind_at), beeindigd: false };
+      return {
+        id: Number(r.id), bron: r.bron, bron_naam: r.bron_naam, type: r.soort, titel: r.titel, beschrijving: r.beschrijving, wegen: r.wegen, start: m.start, eind: m.eind,
+        status: verkeerStatus(m, nu) as VerkeerStatus, ernst: r.ernst, lat: r.lat, lon: r.lon, plaats: r.plaats, beheerder: r.beheerder, url: r.url, bijgewerkt: iso(r.laatst_gezien_at)!,
+        bronnen: r.bronnen, geannuleerd: r.geannuleerd, opgeheven_at: iso(r.opgeheven_at),
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Belangrijke verkeersverstoringen voor Vandaag → Lokaal: dezelfde routering als bij de ingest, maar met de
+ * status van nu, zodat een afsluiting zichtbaar blijft zolang ze speelt en verdwijnt als ze is opgeheven.
+ */
+export async function verkeerVoorVandaag(gebied: { naam: string; lat: number; lon: number; straal_km: number }, nu = new Date()): Promise<VerkeerItem[]> {
+  const alles = await verkeerItems(nu);
+  const bestemmingen = await pool().query(`SELECT bron FROM nz_bron_bestemmingen WHERE bestemming = 'vandaag-lokaal' AND aan`).then((r) => new Set(r.rows.map((x) => x.bron))).catch(() => new Set<string>());
+  const ctx = { gebied: { ...STANDAARD_GEBIED, ...gebied, termen: [...STANDAARD_GEBIED.termen, gebied.naam] }, nu };
+  return alles
+    .filter((v) => bestemmingen.has(v.bron) && (v.status === 'actief' || v.status === 'gepland'))
+    .filter((v) => routeer({ soort: 'verkeer', ...v, type: v.type, opgeheven_at: v.opgeheven_at }, new Set(['vandaag-lokaal']), ctx).includes('vandaag-lokaal'))
+    .sort((a, b) => (a.status === b.status ? 0 : a.status === 'actief' ? -1 : 1))
+    .slice(0, 5);
+}
+
+/** Bronnen voor een agenda-onderdeel met hun gezondheid: voor de status onderaan en voor lege schermen. */
+export async function agendaBronnen(inhoudtype: 'evenementen' | 'films' | 'verkeer') {
+  const { bronnenOverzicht } = await import('./bronbeheer');
+  const alle = (await bronnenOverzicht()).filter((b) => b.inhoudtype === inhoudtype);
+  return alle.map((b: BronRij) => ({ ...b, gz: gezondheid(b) }));
+}
+
+export async function gevolgdeWegen(gebruiker: string): Promise<string[]> {
+  try {
+    return (await pool().query(`SELECT weg FROM nz_gevolgde_wegen WHERE gebruiker = $1 ORDER BY weg`, [gebruiker])).rows.map((r) => r.weg);
+  } catch {
+    return [];
+  }
+}
+
+/** Waarom is de lijst leeg? Geen bronnen, bronnen in storing of quarantaine, filters, of gewoon niets. */
+export function waaromLeeg(bronnen: { gz: { status: string } }[], totaal: number): 'geen-bronnen' | 'storing' | 'quarantaine' | 'filters' | 'niets' {
+  if (!bronnen.length) return 'geen-bronnen';
+  if (bronnen.every((b) => b.gz.status === 'quarantaine')) return 'quarantaine';
+  if (bronnen.every((b) => b.gz.status === 'storing' || b.gz.status === 'nieuw' || b.gz.status === 'gepauzeerd')) return 'storing';
+  if (totaal > 0) return 'filters';
+  return 'niets';
+}

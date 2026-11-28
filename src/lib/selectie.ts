@@ -37,9 +37,17 @@ export function kaarten(items: Item[], regels: Regel[], nu: Date, { breed = fals
   }).sort((a, z) => z.score - a.score);
 }
 
-/** Nieuwste eerst (standaard) of meest relevant eerst. Publicatietijd telt, niet de volgorde van de uitgever. */
-export function sorteerKaarten(lijst: Kaart[], sortering: 'nieuwste' | 'relevant'): Kaart[] {
-  return sortering === 'relevant' ? [...lijst].sort((a, z) => z.score - a.score) : [...lijst].sort((a, z) => z.nieuwst.localeCompare(a.nieuwst));
+/** Algemeen belang zonder persoonlijke weging: belang van het bericht plus onafhankelijke bronnen. */
+export const nieuwswaarde = (k: Kaart) => k.item.belang + (k.item.breaking ? 2 : 0) + Math.min(2, 0.5 * Math.max(0, k.bevestiging.onafhankelijk - 1));
+
+/**
+ * Nieuwste eerst (standaard), meest relevant (persoonlijk) of belang (algemene nieuwswaarde, gelijk voor iedereen).
+ * Publicatietijd telt, niet de volgorde van de uitgever.
+ */
+export function sorteerKaarten(lijst: Kaart[], sortering: 'nieuwste' | 'relevant' | 'belang'): Kaart[] {
+  if (sortering === 'relevant') return [...lijst].sort((a, z) => z.score - a.score);
+  if (sortering === 'belang') return [...lijst].sort((a, z) => nieuwswaarde(z) - nieuwswaarde(a) || z.nieuwst.localeCompare(a.nieuwst));
+  return [...lijst].sort((a, z) => z.nieuwst.localeCompare(a.nieuwst));
 }
 
 /** De beste n kaarten, met spreiding over bronnen en hoogstens één kaart per verhaal. */

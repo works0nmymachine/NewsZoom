@@ -1,99 +1,116 @@
 import Link from 'next/link';
-import { AgendaTabs } from '@/components/agenda-tabs';
+import { AgendaDock, DockKnop } from '@/components/agenda-dock';
+import { AgendaKaart } from '@/components/agenda-kaarten';
+import { AgendaBronStatus, LeegAgenda } from '@/components/agenda-status';
+import { CategorieFilter } from '@/components/categorie-filter';
 import { EvenementKaart } from '@/components/evenement-kaart';
-import { Icoon } from '@/components/iconen';
 import { Kop } from '@/components/kop';
 import { Paneel } from '@/components/paneel';
-import { PlaatsKeuze } from '@/components/plaats-keuze';
-import { agendaBeoordeel, CATEGORIE_ICOON, CATEGORIE_NAAM, inPeriode, LOCATIETYPE_NAAM, zoekScore, type Periode } from '@/lib/agenda';
+import { SchoonFormulier } from '@/components/schoon-formulier';
+import { agendaBeoordeel, CATEGORIE_NAAM, inPeriode, normaal, zoekScore } from '@/lib/agenda';
 import { agenda, agendaKeuzes, vandaagIso } from '@/lib/agenda-data';
+import { agendaBronnen, agendaItems } from '@/lib/agenda-db';
+import { bereik, binnenStraal, inBereik, plaatsVan, PLAATSEN, PRESETS, type Preset } from '@/lib/agenda-filter';
 import type { EvenementCategorie } from '@/lib/finance-agenda-types';
+import { instellingenVan } from '@/lib/instellingen';
 import { vereisGebruiker } from '@/lib/sessie';
+import { EVENEMENT_CATEGORIEEN } from '../../../../scripts/connectors/categorie.mjs';
 
-type Zoek = Promise<{ plaats?: string; periode?: string; cat?: string; type?: string; gratis?: string; q?: string }>;
-const PERIODES: { id: Periode; naam: string }[] = [{ id: 'vandaag', naam: 'Vandaag' }, { id: 'week', naam: 'Deze week' }, { id: 'maand', naam: 'Deze maand' }];
+type Zoek = Promise<{ periode?: string; van?: string; tot?: string; plaats?: string; straal?: string; cat?: string; prijs?: string; gezin?: string; q?: string }>;
 
-export default async function Uitagenda({ searchParams }: { searchParams: Zoek }) {
+/** Evenementen uit gekoppelde bronnen (Melkweg, open data, iCal, schema.org), gefilterd op echte gegevens. */
+export default async function Uitgaan({ searchParams }: { searchParams: Zoek }) {
   const z = await searchParams;
   const g = await vereisGebruiker();
-  const { evenementen } = agenda();
-  const keuzes = await agendaKeuzes(g.id);
-  const vandaag = vandaagIso();
-  const uit = evenementen.filter((e) => e.categorie !== 'verstoring' && e.categorie !== 'demonstratie');
-  const plaatsen = [...new Set(uit.map((e) => e.plaats))].sort();
-  const plaats = z.plaats && (z.plaats === 'Nederland' || plaatsen.includes(z.plaats)) ? z.plaats : 'Amsterdam';
-  const periode = PERIODES.find((p) => p.id === z.periode)?.id ?? 'week';
-  const q = (z.q ?? '').slice(0, 100);
-  const cat = z.cat as EvenementCategorie | undefined;
-  const params = { plaats, periode, cat, type: z.type, gratis: z.gratis, q: q || undefined };
-  const url = (extra: Record<string, string | undefined>) => {
-    const s = new URLSearchParams();
-    for (const [k, v] of Object.entries({ ...params, ...extra })) if (v) s.set(k, v);
-    return `/agenda/uit?${s}`;
-  };
-
-  const inGebied = uit.filter((e) => plaats === 'Nederland' || e.plaats === plaats);
-  const resultaten = inGebied
-    .filter((e) => inPeriode(e, periode, vandaag))
-    .filter((e) => !cat || e.categorie === cat)
-    .filter((e) => !z.type || e.locatieType === z.type)
-    .filter((e) => !z.gratis || e.gratis)
-    .filter((e) => agendaBeoordeel(e, keuzes).zichtbaar)
-    .map((e) => ({ e, score: zoekScore(e, q) }))
-    .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score || a.e.start.localeCompare(b.e.start))
-    .map((x) => x.e);
-  const categorieen = [...new Set(uit.map((e) => e.categorie))] as EvenementCategorie[];
-  const types = [...new Set(uit.map((e) => e.locatieType).filter((t) => t && t !== 'overig'))] as string[];
-  const podia = [...new Set(inGebied.filter((e) => e.locatieType && e.locatieType !== 'buiten').map((e) => `${e.locatie}|${e.plaats}`))].sort();
+  const nu = new Date();
+  const [items, bronnen, keuzes, inst] = await Promise.all([agendaItems('evenement', nu), agendaBronnen('evenementen'), agendaKeuzes(g.id), instellingenVan(g.id)]);
+  const preset = (PRESETS.find((p) => p.id === z.periode)?.id ?? 'week') as Preset;
+  const b = bereik(preset, nu, z.van, z.tot);
+  const plaats = plaatsVan(z.plaats ?? inst.gebied?.id);
+  const straal = Math.max(1, Math.min(300, Number(z.straal) || inst.straal_km || 25));
+  const cats = (z.cat ?? '').split(',').filter((c) => EVENEMENT_CATEGORIEEN.includes(c));
+  const q = normaal((z.q ?? '').slice(0, 100));
+  const verborgenCat = new Set(keuzes.filter((k) => k.doelSoort === 'categorie' && k.actie === 'verbergen').map((k) => k.doelId));
+  const lijst = items
+    .filter((e) => inBereik(e, b, nu))
+    .filter((e) => binnenStraal(e, plaats, straal))
+    .filter((e) => (cats.length ? cats.includes(e.categorie) : !verborgenCat.has(e.categorie)))
+    .filter((e) => !z.prijs || (z.prijs === 'gratis' ? e.gratis === true : e.gratis !== true))
+    .filter((e) => !z.gezin || e.familie === true || e.categorie === 'kinderen')
+    .filter((e) => !q || q.split(/\s+/).every((w) => normaal(`${e.titel} ${e.beschrijving} ${e.locatie ?? ''} ${e.plaats ?? ''}`).includes(w)))
+    .sort((a, c) => String(a.start).localeCompare(String(c.start)));
+  const aantallen = new Map<string, number>();
+  for (const e of items.filter((x) => inBereik(x, b, nu))) aantallen.set(e.categorie, (aantallen.get(e.categorie) ?? 0) + 1);
+  const geenBronnen = bronnen.length === 0;
+  // Zonder gekoppelde evenementbronnen: de voorbeeldset, duidelijk gelabeld.
+  const voorbeeld = geenBronnen ? agenda().evenementen.filter((e) => e.categorie !== 'verstoring' && e.categorie !== 'demonstratie' && inPeriode(e, preset === 'maand' ? 'maand' : preset === 'vandaag' ? 'vandaag' : 'week', vandaagIso()) && agendaBeoordeel(e, keuzes).zichtbaar && (!q || zoekScore(e, q) > 0)) : [];
+  const filterActief = !!(z.cat || z.prijs || z.gezin || z.q || z.straal || z.plaats);
+  const behoud = (weg: string[]) => Object.entries(z).filter(([k, v]) => v && !weg.includes(k)).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />);
 
   return (
     <main className="pagina met-agendadock">
-      <Kop titel="Uitagenda" sub="Wat er te doen is in een stad of land" />
-      <section className="sectie">
-        <h2>{resultaten.length} {resultaten.length === 1 ? 'resultaat' : 'resultaten'}</h2>
-        {resultaten.length === 0 && <p className="leeg">Niets gevonden in deze periode{q ? ` voor “${q}”` : ''}. Probeer een langere periode of heel Nederland.</p>}
-        {resultaten.map((e) => <EvenementKaart key={e.id} e={e} keuzes={keuzes} toonPlaats={plaats === 'Nederland'} />)}
-      </section>
+      <Kop titel="Uitgaan" sub={`${PRESETS.find((p) => p.id === preset)?.naam} · ${plaats.naam} +${straal} km${lijst.length ? ` · ${lijst.length}` : ''}`} />
+      {geenBronnen ? <>
+        <p className="voorbeeld">Nog geen evenementbronnen gekoppeld; dit is de voorbeeldset van 27 november. <Link href="/bronnen/nieuw">Bron toevoegen</Link>, bijvoorbeeld Melkweg.</p>
+        {voorbeeld.map((e) => <EvenementKaart key={e.id} e={e} keuzes={keuzes} />)}
+      </> : <>
+        {lijst.length === 0 && <LeegAgenda bronnen={bronnen} totaal={items.length} wat="evenementen" wisFilters="/agenda/uit" />}
+        {lijst.slice(0, 120).map((e) => <AgendaKaart key={e.id} e={e} />)}
+        {lijst.length > 120 && <p className="zacht">En nog {lijst.length - 120}. Kies een kortere periode of een categorie.</p>}
+        <AgendaBronStatus bronnen={bronnen} />
+      </>}
 
-      <details className="sectie blok">
-        <summary><strong>Dekking:</strong> {podia.length} gevolgde locaties {plaats === 'Nederland' ? 'in Nederland' : `in ${plaats}`}</summary>
-        <p className="zacht">Evenementen komen uit de eigen agenda’s van locaties en organisatoren en uit stadsagenda’s. Ontbreekt een podium, kroeg of café? Dan is de dekking daar beperkt.</p>
-        <ul>{podia.map((p) => { const [l, pl] = p.split('|'); return <li key={p}>{l}{plaats === 'Nederland' ? `, ${pl}` : ''}</li>; })}</ul>
-      </details>
-      <div className="agenda-dock">
-        <AgendaTabs actief="uit" />
-        <div className="agenda-dock-knoppen">
-          <div><Paneel titel="Periode" icoon="filter" label="Periode">      <nav className="segmenten" aria-label="Periode">
-        {PERIODES.map((p) => <Link key={p.id} href={url({ periode: p.id })} aria-current={p.id === periode ? 'page' : undefined}>{p.naam}</Link>)}
-      </nav>
-</Paneel><span>{PERIODES.find(p => p.id === periode)?.naam}</span></div>
-          <div><Paneel titel="Locatie en zoeken" icoon="zoek" label="Locatie en zoeken">      <form action="/agenda/uit" className="formulier">
-        <div className="werkbalk">
-          <PlaatsKeuze plaatsen={plaatsen} waarde={plaats} label="Stad of land" />
-          <input type="hidden" name="periode" value={periode} />
-          {z.type && <input type="hidden" name="type" value={z.type} />}
-          {z.gratis && <input type="hidden" name="gratis" value={z.gratis} />}
-          {cat && <input type="hidden" name="cat" value={cat} />}
-          <span className="zoekrij">
-            <input type="search" name="q" defaultValue={q} placeholder="Zoek bv. dickens, jazz, kerstmarkt" aria-label="Zoeken" />
-            <button className="icoonknop" aria-label="Zoek"><Icoon naam="zoek" /></button>
-          </span>
-        </div>
-      </form>
-</Paneel><span>{plaats}</span></div>
-          <div><Paneel titel="Categorieën en filters" icoon="filter" label="Filters" actief={!!(cat || z.type || z.gratis)}>      <div className="filters-rij" role="group" aria-label="Soort">
-        <Link className="chip" href={url({ cat: undefined })} aria-current={(!cat) ? 'true' : undefined}>Alles</Link>
-        {categorieen.map((c) => <Link key={c} className="cat-chip" data-cat={c} href={url({ cat: cat === c ? undefined : c })} aria-current={cat === c ? 'true' : undefined} aria-pressed={!cat || cat === c}><span className="cat-icoon" aria-hidden="true">{CATEGORIE_ICOON[c]}</span><span className="cat-tekst">{CATEGORIE_NAAM[c]}</span></Link>)}
-      </div>
-      <div className="filters-rij" role="group" aria-label="Locatie en prijs">
-        {types.map((t) => <Link key={t} className="chip" href={url({ type: z.type === t ? undefined : t })} aria-current={(z.type === t) ? 'true' : undefined}>{LOCATIETYPE_NAAM[t] ?? t}</Link>)}
-        <Link className="chip" href={url({ gratis: z.gratis ? undefined : '1' })} aria-current={(!!z.gratis) ? 'true' : undefined}>Gratis</Link>
-      </div>
-
-</Paneel><span>Filters</span></div>
-        </div>
-      </div>
+      <AgendaDock actief="uit">
+        <DockKnop label="Periode">
+          <Paneel titel="Periode" icoon="kalender" label="Periode" actief={!!z.periode}>
+            <SchoonFormulier action="/agenda/uit" className="formulier">
+              {behoud(['periode', 'van', 'tot'])}
+              <div className="keuzes">{PRESETS.map((p) => <label key={p.id} className="keuze"><input type="radio" name="periode" value={p.id} defaultChecked={p.id === preset} /><span>{p.naam}</span></label>)}</div>
+              <div className="velden-rij"><label>Van<input type="date" name="van" defaultValue={z.van ?? b.van} /></label><label>Tot<input type="date" name="tot" defaultValue={z.tot ?? b.tot} /></label></div>
+              <button className="knop knop-klein knop-hoofd">Toon</button>
+            </SchoonFormulier>
+          </Paneel>
+        </DockKnop>
+        <DockKnop label="Plek">
+          <Paneel titel="Plek en afstand" icoon="kompas" label="Plek en afstand" actief={!!z.plaats || !!z.straal}>
+            <SchoonFormulier action="/agenda/uit" className="formulier">
+              {behoud(['plaats', 'straal'])}
+              <label>Plaats<select name="plaats" defaultValue={plaats.id}>{PLAATSEN.map((p) => <option key={p.id} value={p.id}>{p.naam}</option>)}</select></label>
+              <label>Straal (km)<input type="number" name="straal" min={1} max={300} defaultValue={straal} /></label>
+              <button className="knop knop-klein knop-hoofd">Toon</button>
+            </SchoonFormulier>
+          </Paneel>
+        </DockKnop>
+        <DockKnop label="Soort">
+          <Paneel titel="Categorieën" icoon="filter" label="Categorieën" actief={!!z.cat}>
+            <p className="zacht">Snel kiezen voor deze lijst:</p>
+            <div className="filters-rij">
+              <Link className="chip" href={`/agenda/uit?${new URLSearchParams(Object.entries({ ...z, cat: undefined }).filter(([, v]) => v) as [string, string][])}`} aria-current={!z.cat ? 'true' : undefined}>Alle</Link>
+              {EVENEMENT_CATEGORIEEN.filter((c) => aantallen.has(c)).map((c) => (
+                <Link key={c} className="cat-chip" data-cat={c} aria-pressed={!cats.length || cats.includes(c)} href={`/agenda/uit?${new URLSearchParams(Object.entries({ ...z, cat: c }).filter(([, v]) => v) as [string, string][])}`}>
+                  <span className="cat-tekst">{CATEGORIE_NAAM[c as EvenementCategorie] ?? c}</span><span className="cat-aantal">{aantallen.get(c)}</span>
+                </Link>
+              ))}
+            </div>
+            <p className="zacht">Blijvend verbergen of tonen (je agendafilters):</p>
+            <CategorieFilter categorieen={EVENEMENT_CATEGORIEEN as EvenementCategorie[]} keuzes={keuzes} aantallen={aantallen} />
+          </Paneel>
+        </DockKnop>
+        <DockKnop label="Filters">
+          <Paneel titel="Filters en zoeken" icoon="zoek" label="Filters en zoeken" actief={filterActief}>
+            <SchoonFormulier action="/agenda/uit" className="formulier">
+              {behoud(['prijs', 'gezin', 'q'])}
+              <label>Zoeken<input name="q" defaultValue={z.q ?? ''} placeholder="jazz, kerstmarkt, Melkweg" enterKeyHint="search" /></label>
+              <fieldset className="filtergroep"><legend>Prijs</legend><div className="keuzes">
+                {[['', 'Alles'], ['gratis', 'Gratis'], ['betaald', 'Betaald']].map(([k, n]) => <label key={k} className="keuze"><input type="radio" name="prijs" value={k} defaultChecked={(z.prijs ?? '') === k} /><span>{n}</span></label>)}
+              </div></fieldset>
+              <label className="keuze"><input type="checkbox" name="gezin" value="1" defaultChecked={!!z.gezin} /><span>Geschikt voor het gezin</span></label>
+              <button className="knop knop-klein knop-hoofd">Toon</button>
+              {filterActief && <Link className="chip chip-zacht" href="/agenda/uit">Filters wissen</Link>}
+            </SchoonFormulier>
+          </Paneel>
+        </DockKnop>
+      </AgendaDock>
     </main>
   );
 }

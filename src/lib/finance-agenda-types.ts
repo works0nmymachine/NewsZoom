@@ -52,7 +52,7 @@ export type Finance = {
 
 export type EvenementCategorie =
   | 'festival' | 'concert' | 'livemuziek' | 'theater' | 'expositie' | 'open-dag' | 'markt'
-  | 'traditie' | 'wijkfeest' | 'film' | 'demonstratie' | 'verstoring' | 'overig';
+  | 'traditie' | 'wijkfeest' | 'film' | 'demonstratie' | 'verstoring' | 'kinderen' | 'sport' | 'overig';
 
 export type Evenement = {
   id: string;

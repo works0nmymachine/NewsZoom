@@ -5,7 +5,11 @@ import { BewaarFormulier } from '@/components/bewaar-formulier';
 import { Icoon } from '@/components/iconen';
 import { KlapSectie } from '@/components/klap-sectie';
 import { Kop } from '@/components/kop';
+import { VerkeerKaart } from '@/components/agenda-kaarten';
 import { Paneel } from '@/components/paneel';
+import { ScrollHerstel } from '@/components/scroll-herstel';
+import { verkeerVoorVandaag } from '@/lib/agenda-db';
+import { plaatsVan } from '@/lib/agenda-filter';
 import { versheid } from '@/lib/feeds';
 import { gevolgd } from '@/lib/filters';
 import { noemtGebied } from '@/lib/gebieden';
@@ -38,6 +42,9 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
   const getoond = new Set<string>();
   const relevant = instellingen.sortering === 'relevant';
   const gebied = instellingen.gebied;
+  // Grote verkeersverstoringen in de buurt: zichtbaar zolang ze spelen, niet alleen op de dag van de aankondiging.
+  const p = plaatsVan(gebied?.id);
+  const verkeer = gebied ? await verkeerVoorVandaag({ naam: p.naam, lat: p.lat, lon: p.lon, straal_km: instellingen.straal_km }) : [];
   const gevolgdeLijn = (i: Item) => (profiel.verhaallijnen.get(i.id)?.length ?? 0) > 0;
 
   const filterVoor = (s: Sectie): ((i: Item) => boolean) => {
@@ -67,7 +74,7 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
       lijst = r.lijst;
       ontdekking = r.ontdekking;
     } else {
-      lijst = sorteerKaarten(kandidaten, 'nieuwste').slice(0, n);
+      lijst = sorteerKaarten(kandidaten, instellingen.sortering === 'belang' ? 'belang' : 'nieuwste').slice(0, n);
     }
     for (const k of lijst) for (const i of [k.item, ...k.ook]) getoond.add(i.id);
     return { s, lijst, meer: kandidaten.length > lijst.length, n, ontdekking };
@@ -76,6 +83,7 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
 
   return (
     <main className="pagina vandaag">
+      <ScrollHerstel sleutel="vandaag" />
       <Kop titel="Vandaag" sub={datumLang(nu)} versheid={vers} />
       {inhoud.liveFout && <p className="fout melding" role="alert">{inhoud.liveFout}</p>}
       {!instellingen.startKlaar && regels.length === 0 && (
@@ -86,8 +94,9 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
       <div className="vandaag-balk">
         {vorigBezoek && nieuw > 0 ? <span className="zacht"><span className="label label-nieuw">Nieuw</span> {nieuw} sinds {tijd(vorigBezoek)}</span> : <span />}
         <form action={sorteringWisselen} className="segment" role="group" aria-label="Volgorde">
-          <button className="segment-knop" name="sortering" value="nieuwste" aria-pressed={!relevant}>Nieuwste</button>
+          <button className="segment-knop" name="sortering" value="nieuwste" aria-pressed={instellingen.sortering === 'nieuwste'}>Nieuwste</button>
           <button className="segment-knop" name="sortering" value="relevant" aria-pressed={relevant}>Relevant</button>
+          <button className="segment-knop" name="sortering" value="belang" aria-pressed={instellingen.sortering === 'belang'}>Belang</button>
         </form>
       </div>
 
@@ -97,7 +106,9 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
           <KlapSectie key={s.id} id={s.id} ingeklapt={s.ingeklapt}
             kop={<><h2>{s.soort === 'lokaal' && gebied ? `Lokaal: ${gebied.naam}` : s.titel}</h2><span className="zacht sectie-aantal">{lijst.length}</span></>}
             acties={<SectiePaneel s={s} bekend={lijst.map((k) => k.item.titel)} />}>
-            {lijst.length === 0 && <LeegSectie s={s} />}
+            {s.soort === 'lokaal' && verkeer.map((v) => <VerkeerKaart key={`v${v.id}`} v={v} />)}
+            {s.soort === 'lokaal' && verkeer.length > 0 && <p className="zacht"><Link href="/agenda">Alle verkeersinformatie</Link></p>}
+            {lijst.length === 0 && !(s.soort === 'lokaal' && verkeer.length) && <LeegSectie s={s} />}
             {lijst.map((k) => (
               <BerichtKaart key={k.item.id} item={k.item} ook={k.ook} b={k.b} p={k.p} bevestiging={k.bevestiging} reden={k === ontdekking ? 'Ontdekking: buiten je interesses' : reden(k, inhoud)}
                 inhoud={inhoud} regels={regels} nieuwSinds={vorigBezoek} compact snel={snel} scherm="vandaag" afbeeldingen={instellingen.afbeeldingen}

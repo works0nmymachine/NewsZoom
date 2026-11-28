@@ -5,9 +5,10 @@ import { GEBIEDEN, type Gebied } from './gebieden';
 
 export type Instellingen = {
   gebied: Gebied | null; gebiedGekozen: boolean; startKlaar: boolean;
-  sortering: 'nieuwste' | 'relevant'; afbeeldingen: boolean; lettergrootte: 'klein' | 'normaal' | 'groot'; geschiedenis: boolean;
+  sortering: 'nieuwste' | 'relevant' | 'belang'; afbeeldingen: boolean; lettergrootte: 'klein' | 'normaal' | 'groot'; geschiedenis: boolean;
+  straal_km: number; meldingen_breaking: boolean;
 };
-const WEERGAVE = { sortering: 'nieuwste', afbeeldingen: false, lettergrootte: 'normaal', geschiedenis: false } as const;
+const WEERGAVE = { sortering: 'nieuwste', afbeeldingen: false, lettergrootte: 'normaal', geschiedenis: false, straal_km: 25, meldingen_breaking: false } as const;
 
 /** Persoonlijke instellingen. Zonder keuze is Amsterdam het lokale gebied (de enige proefregio). */
 export const instellingenVan = cache(async (gebruiker: string): Promise<Instellingen> => {
@@ -19,6 +20,7 @@ export const instellingenVan = cache(async (gebruiker: string): Promise<Instelli
       gebied, gebiedGekozen: !!r?.gebied, startKlaar: !!r?.start_klaar_at,
       sortering: r?.sortering ?? WEERGAVE.sortering, afbeeldingen: r?.afbeeldingen ?? WEERGAVE.afbeeldingen,
       lettergrootte: r?.lettergrootte ?? WEERGAVE.lettergrootte, geschiedenis: r?.geschiedenis ?? WEERGAVE.geschiedenis,
+      straal_km: r?.straal_km ?? WEERGAVE.straal_km, meldingen_breaking: r?.meldingen_breaking ?? WEERGAVE.meldingen_breaking,
     };
   } catch {
     return { gebied: GEBIEDEN[0], gebiedGekozen: false, startKlaar: true, ...WEERGAVE };

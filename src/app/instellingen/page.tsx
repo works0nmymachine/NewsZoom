@@ -65,6 +65,7 @@ export default async function Instellingen({ searchParams }: { searchParams: Pro
           <fieldset className="filtergroep"><legend>Volgorde op Vandaag</legend><div className="keuzes">
             <label className="keuze"><input type="radio" name="sortering" value="nieuwste" defaultChecked={instellingen.sortering === 'nieuwste'} /><span>Nieuwste eerst</span></label>
             <label className="keuze"><input type="radio" name="sortering" value="relevant" defaultChecked={instellingen.sortering === 'relevant'} /><span>Meest relevant</span></label>
+            <label className="keuze"><input type="radio" name="sortering" value="belang" defaultChecked={instellingen.sortering === 'belang'} /><span>Belang</span></label>
           </div></fieldset>
           <fieldset className="filtergroep"><legend>Lettergrootte</legend><div className="keuzes">
             {[['klein', 'Klein'], ['normaal', 'Normaal'], ['groot', 'Groot']].map(([k, n]) => (
@@ -73,6 +74,8 @@ export default async function Instellingen({ searchParams }: { searchParams: Pro
           </div></fieldset>
           <label className="keuze"><input type="checkbox" name="afbeeldingen" defaultChecked={instellingen.afbeeldingen} /><span>Kleine afbeeldingen tonen (standaard alleen tekst)</span></label>
           <label className="keuze"><input type="checkbox" name="geschiedenis" defaultChecked={instellingen.geschiedenis} /><span>Leesgeschiedenis bijhouden</span></label>
+          <label className="keuze"><input type="checkbox" name="meldingen_breaking" defaultChecked={instellingen.meldingen_breaking} /><span>Melding bij breaking news (in de app)</span></label>
+          <label>Straal voor lokaal nieuws en agenda (km)<input type="number" name="straal_km" min={1} max={300} defaultValue={instellingen.straal_km} /></label>
         </BewaarFormulier>
         <p className="zacht"><Link href="/instellingen/secties">Secties van Vandaag aanpassen</Link> · <Link href="/volgen">Gevolgde verhalen</Link></p>
       </section>

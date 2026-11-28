@@ -4,13 +4,13 @@ import type { Evenement, EvenementCategorie } from './finance-agenda-types';
 export const CATEGORIE_NAAM: Record<EvenementCategorie, string> = {
   festival: 'Festivals', concert: 'Concerten', livemuziek: 'Livemuziek', theater: 'Theater', expositie: 'Exposities',
   'open-dag': 'Open dagen', markt: 'Markten', traditie: 'Tradities', wijkfeest: 'Wijkfeesten', film: 'Films',
-  demonstratie: 'Demonstraties', verstoring: 'Verstoringen', overig: 'Overig',
+  demonstratie: 'Demonstraties', verstoring: 'Verstoringen', kinderen: 'Voor kinderen', sport: 'Sport', overig: 'Overig',
 };
 
 /** Pictogram per categorie. De kleur staat in globals.css ([data-cat]), met een lichtere tint in donkere modus. */
 export const CATEGORIE_ICOON: Record<EvenementCategorie, string> = {
   festival: '🎪', concert: '🎵', livemuziek: '🎷', theater: '🎭', expositie: '🖼️', 'open-dag': '🏭', markt: '🛍️',
-  traditie: '🎉', wijkfeest: '🏘️', film: '🎬', demonstratie: '📢', verstoring: '⚠️', overig: '✨',
+  traditie: '🎉', wijkfeest: '🏘️', film: '🎬', demonstratie: '📢', verstoring: '⚠️', kinderen: '🧸', sport: '🏃', overig: '✨',
 };
 export const ALLE_CATEGORIEEN = Object.keys(CATEGORIE_NAAM) as EvenementCategorie[];
 

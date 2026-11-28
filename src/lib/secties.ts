@@ -16,6 +16,7 @@ export const STANDAARD_SECTIES: Sectie[] = [
   { id: 'wereld', titel: 'Wereld', soort: 'wereld', filter: {}, volgorde: 3, verborgen: false, ingeklapt: false, aantal: 5, ai_instructies: '' },
   { id: 'interesses', titel: 'Uit je interesses', soort: 'interesses', filter: {}, volgorde: 4, verborgen: false, ingeklapt: false, aantal: 5, ai_instructies: '' },
   { id: 'lokaal', titel: 'Lokaal', soort: 'lokaal', filter: {}, volgorde: 5, verborgen: false, ingeklapt: false, aantal: 5, ai_instructies: '' },
+  { id: 'techniek', titel: 'Technologie', soort: 'eigen', filter: { onderwerpen: ['techniek'] }, volgorde: 6, verborgen: false, ingeklapt: true, aantal: 5, ai_instructies: '' },
 ];
 
 /** Secties van de lezer: opgeslagen rijen, aangevuld met standaardsecties die nog geen rij hebben. */

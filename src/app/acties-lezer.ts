@@ -349,13 +349,14 @@ export async function sectiesStandaard() {
 /** Weergave: sortering, afbeeldingen, lettergrootte, leesgeschiedenis. Expliciet opslaan. */
 export async function weergaveOpslaan(form: FormData) {
   const g = await vereisGebruiker();
-  const sortering = form.get('sortering') === 'relevant' ? 'relevant' : 'nieuwste';
+  const sortering = ['relevant', 'belang'].includes(String(form.get('sortering'))) ? String(form.get('sortering')) : 'nieuwste';
+  const straal = Math.max(1, Math.min(300, Number(form.get('straal_km')) || 25));
   const letter = ['klein', 'normaal', 'groot'].includes(String(form.get('lettergrootte'))) ? String(form.get('lettergrootte')) : 'normaal';
   await pool().query(
-    `INSERT INTO nz_instellingen (gebruiker, sortering, afbeeldingen, lettergrootte, geschiedenis) VALUES ($1, $2, $3, $4, $5)
+    `INSERT INTO nz_instellingen (gebruiker, sortering, afbeeldingen, lettergrootte, geschiedenis, straal_km, meldingen_breaking) VALUES ($1, $2, $3, $4, $5, $6, $7)
      ON CONFLICT (gebruiker) DO UPDATE SET sortering = EXCLUDED.sortering, afbeeldingen = EXCLUDED.afbeeldingen,
-       lettergrootte = EXCLUDED.lettergrootte, geschiedenis = EXCLUDED.geschiedenis`,
-    [g.id, sortering, form.get('afbeeldingen') === 'on', letter, form.get('geschiedenis') === 'on'],
+       lettergrootte = EXCLUDED.lettergrootte, geschiedenis = EXCLUDED.geschiedenis, straal_km = EXCLUDED.straal_km, meldingen_breaking = EXCLUDED.meldingen_breaking`,
+    [g.id, sortering, form.get('afbeeldingen') === 'on', letter, form.get('geschiedenis') === 'on', straal, form.get('meldingen_breaking') === 'on'],
   );
   revalidatePath('/', 'layout');
   redirect('/instellingen?weergave=opgeslagen#weergave');
@@ -364,7 +365,7 @@ export async function weergaveOpslaan(form: FormData) {
 /** Sortering wisselen vanuit het filterpaneel op Vandaag (bewuste keuze, direct bewaard). */
 export async function sorteringWisselen(form: FormData) {
   const g = await vereisGebruiker();
-  const sortering = form.get('sortering') === 'relevant' ? 'relevant' : 'nieuwste';
+  const sortering = ['relevant', 'belang'].includes(String(form.get('sortering'))) ? String(form.get('sortering')) : 'nieuwste';
   await pool().query(`INSERT INTO nz_instellingen (gebruiker, sortering) VALUES ($1, $2) ON CONFLICT (gebruiker) DO UPDATE SET sortering = EXCLUDED.sortering`, [g.id, sortering]);
   revalidatePath('/', 'layout');
   redirect('/');
@@ -398,4 +399,18 @@ export async function snelkoppelingInstellen(form: FormData) {
   }
   revalidatePath('/', 'layout');
   redirect('/instellingen?snel=1#snelkoppelingen');
+}
+
+// ---------- Agenda: gevolgde wegen ----------
+
+/** Een weg volgen of niet meer volgen (A10, N200 …), los van de woonplaats. Bewuste handeling, direct bewaard. */
+export async function wegVolgen(form: FormData) {
+  const g = await vereisGebruiker();
+  const weg = String(form.get('weg') ?? '').toUpperCase().replace(/\s+/g, '');
+  const terug = veiligPad(form.get('terug'), '/agenda');
+  if (!/^[ANSE][0-9]{1,3}$/.test(weg)) redirect(`${terug}${terug.includes('?') ? '&' : '?'}fout=weg`);
+  if (form.get('wat') === 'stop') await pool().query(`DELETE FROM nz_gevolgde_wegen WHERE gebruiker = $1 AND weg = $2`, [g.id, weg]);
+  else await pool().query(`INSERT INTO nz_gevolgde_wegen (gebruiker, weg) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [g.id, weg]);
+  revalidatePath('/agenda');
+  redirect(terug);
 }
