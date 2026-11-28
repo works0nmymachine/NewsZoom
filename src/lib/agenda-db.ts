@@ -70,12 +70,15 @@ export async function verkeerItems(nu = new Date(), { metOpgeheven = false } = {
 }
 
 /**
- * Belangrijke verkeersverstoringen voor Vandaag → Lokaal: dezelfde routering als bij de ingest, maar met de
- * status van nu, zodat een afsluiting zichtbaar blijft zolang ze speelt en verdwijnt als ze is opgeheven.
+ * Belangrijke verkeersverstoringen voor Vandaag → Lokaal of Vandaag → Nederland: dezelfde routering als bij de
+ * ingest, maar met de status van nu, zodat een afsluiting zichtbaar blijft zolang ze speelt en verdwijnt als ze
+ * is opgeheven. Alleen van bronnen die die bestemming aan hebben. Nederland: alleen actieve, volledige
+ * afsluitingen van snelwegen (overal in het land).
  */
-export async function verkeerVoorVandaag(gebied: { naam: string; lat: number; lon: number; straal_km: number }, nu = new Date()): Promise<VerkeerItem[]> {
+export async function verkeerVoorVandaag(gebied: { naam: string; lat: number; lon: number; straal_km: number }, nu = new Date(),
+  bestemming: 'vandaag-lokaal' | 'vandaag-nederland' = 'vandaag-lokaal'): Promise<VerkeerItem[]> {
   const alles = await verkeerItems(nu);
-  const bestemmingen = await pool().query(`SELECT bron FROM nz_bron_bestemmingen WHERE bestemming = 'vandaag-lokaal' AND aan`).then((r) => new Set(r.rows.map((x) => x.bron))).catch(() => new Set<string>());
+  const bronnen = await pool().query(`SELECT bron FROM nz_bron_bestemmingen WHERE bestemming = $1 AND aan`, [bestemming]).then((r) => new Set(r.rows.map((x) => x.bron))).catch(() => new Set<string>());
   const ctx = { gebied: { ...STANDAARD_GEBIED, ...gebied, termen: [...STANDAARD_GEBIED.termen, gebied.naam] }, nu };
   const DAG = 86_400_000;
   // Nieuwswaardig voor Vandaag: kort (hooguit twee weken) of net begonnen/net beginnend. Langlopende
@@ -89,8 +92,8 @@ export async function verkeerVoorVandaag(gebied: { naam: string; lat: number; lo
   };
   const gewicht = (v: VerkeerItem) => (v.status === 'actief' ? 0 : 10) + (v.wegen.some((w) => /^A/.test(w)) ? 0 : 5) + (v.ernst === 'hoog' ? 0 : 2);
   return alles
-    .filter((v) => bestemmingen.has(v.bron) && (v.status === 'actief' || v.status === 'gepland') && nieuwswaardig(v))
-    .filter((v) => routeer({ soort: 'verkeer', ...v, type: v.type, opgeheven_at: v.opgeheven_at }, new Set(['vandaag-lokaal']), ctx).includes('vandaag-lokaal'))
+    .filter((v) => bronnen.has(v.bron) && (v.status === 'actief' || v.status === 'gepland') && nieuwswaardig(v))
+    .filter((v) => routeer({ soort: 'verkeer', ...v, type: v.type, opgeheven_at: v.opgeheven_at }, new Set([bestemming]), ctx).includes(bestemming))
     .sort((a, b) => gewicht(a) - gewicht(b))
     .slice(0, 3);
 }

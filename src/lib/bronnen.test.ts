@@ -270,6 +270,11 @@ describe.skipIf(!db)('flow E: A10 van NDW → ontdubbelen → Agenda → Vandaag
     // Gepland en ver weg in de tijd: niet op Vandaag. Actief: wel.
     expect((await verkeerVoorVandaag(gebied, ERVOOR)).some((v) => v.wegen.includes('A10'))).toBe(false);
     expect((await verkeerVoorVandaag(gebied, TIJDENS)).some((v) => v.wegen.includes('A10'))).toBe(true);
+    // Vandaag → Nederland: alleen als die bestemming aan staat, en alleen zolang de snelwegafsluiting actief is.
+    expect((await verkeerVoorVandaag(gebied, TIJDENS, 'vandaag-nederland')).length).toBe(0);
+    await db!.query(`UPDATE nz_bron_bestemmingen SET aan = true WHERE bron = $1 AND bestemming = 'vandaag-nederland'`, [eerste]);
+    expect((await verkeerVoorVandaag(gebied, TIJDENS, 'vandaag-nederland')).some((v) => v.wegen.includes('A10'))).toBe(true);
+    expect((await verkeerVoorVandaag(gebied, ERVOOR, 'vandaag-nederland')).some((v) => v.wegen.includes('A10'))).toBe(false);
     // Opgeheven: beide aanbieders melden haar niet meer (momentopname) → niet meer actief, weg van Vandaag.
     const zonder = FIXTURE.replace(/<sit:situation [^>]*id="RWS01_SP467807_D2"[\s\S]*?<\/sit:situation>/, '');
     expect(zonder).not.toContain(A10_ID);
@@ -279,6 +284,7 @@ describe.skipIf(!db)('flow E: A10 van NDW → ontdubbelen → Agenda → Vandaag
     const na = (await verkeerItems(TIJDENS, { metOpgeheven: true })).filter((v) => v.wegen.includes('A10'));
     expect(na.every((v) => v.status === 'opgeheven')).toBe(true);
     expect((await verkeerVoorVandaag(gebied, TIJDENS)).some((v) => v.wegen.includes('A10'))).toBe(false);
+    expect((await verkeerVoorVandaag(gebied, TIJDENS, 'vandaag-nederland')).some((v) => v.wegen.includes('A10'))).toBe(false);
   });
 });
 

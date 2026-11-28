@@ -44,7 +44,13 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
   const gebied = instellingen.gebied;
   // Grote verkeersverstoringen in de buurt: zichtbaar zolang ze spelen, niet alleen op de dag van de aankondiging.
   const p = plaatsVan(gebied?.id);
-  const verkeer = gebied ? await verkeerVoorVandaag({ naam: p.naam, lat: p.lat, lon: p.lon, straal_km: instellingen.straal_km }) : [];
+  const plek = { naam: p.naam, lat: p.lat, lon: p.lon, straal_km: instellingen.straal_km };
+  const [verkeer, verkeerNl] = await Promise.all([
+    gebied ? verkeerVoorVandaag(plek) : Promise.resolve([]),
+    verkeerVoorVandaag(plek, new Date(), 'vandaag-nederland'),
+  ]);
+  // Wat al bij Lokaal staat, niet nog eens bij Nederland.
+  const verkeerLand = verkeerNl.filter((v) => !verkeer.some((l) => l.id === v.id));
   const gevolgdeLijn = (i: Item) => (profiel.verhaallijnen.get(i.id)?.length ?? 0) > 0;
 
   const filterVoor = (s: Sectie): ((i: Item) => boolean) => {
@@ -108,7 +114,8 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
             acties={<SectiePaneel s={s} bekend={lijst.map((k) => k.item.titel)} />}>
             {s.soort === 'lokaal' && verkeer.map((v) => <VerkeerKaart key={`v${v.id}`} v={v} compact />)}
             {s.soort === 'lokaal' && verkeer.length > 0 && <p className="zacht"><Link href="/agenda">Alle verkeersinformatie</Link></p>}
-            {lijst.length === 0 && !(s.soort === 'lokaal' && verkeer.length) && <LeegSectie s={s} />}
+            {s.soort === 'nederland' && verkeerLand.map((v) => <VerkeerKaart key={`v${v.id}`} v={v} compact />)}
+            {lijst.length === 0 && !(s.soort === 'lokaal' && verkeer.length) && !(s.soort === 'nederland' && verkeerLand.length) && <LeegSectie s={s} />}
             {lijst.map((k) => (
               <BerichtKaart key={k.item.id} item={k.item} ook={k.ook} b={k.b} p={k.p} bevestiging={k.bevestiging} reden={k === ontdekking ? 'Ontdekking: buiten je interesses' : reden(k, inhoud)}
                 inhoud={inhoud} regels={regels} nieuwSinds={vorigBezoek} compact snel={snel} scherm="vandaag" afbeeldingen={instellingen.afbeeldingen}
