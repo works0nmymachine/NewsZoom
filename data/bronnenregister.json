@@ -1,0 +1,126 @@
+{
+  "toelichting": "Bekende organisaties met hun officiële data-aanbieders en feeds. Bronontdekking test elke koppeling voordat hij wordt voorgesteld; dit register is een startpunt, geen garantie. Organisatie = wie de informatie maakt; aanbieder = wie de data publiceert (bijvoorbeeld NDW voor Rijkswaterstaat).",
+  "organisaties": [
+    {
+      "naam": "Rijkswaterstaat",
+      "alias": ["RWS", "Rijkswaterstaat verkeersinformatie"],
+      "domein": "rijkswaterstaat.nl",
+      "land": "Nederland",
+      "taal": "nl",
+      "feeds": [
+        { "naam": "Actuele verkeerssituatie (afsluitingen, werkzaamheden, ongevallen)", "aanbieder": "NDW", "connector": "datex2", "inhoudtype": "verkeer", "interval": 5,
+          "config": { "url": "https://opendata.ndw.nu/actueel_beeld.xml.gz", "momentopname": true } },
+        { "naam": "Tijdelijke verkeersmaatregelen: afsluitingen", "aanbieder": "NDW", "connector": "datex2", "inhoudtype": "verkeer", "interval": 5,
+          "config": { "url": "https://opendata.ndw.nu/tijdelijke_verkeersmaatregelen_afsluitingen.xml.gz", "momentopname": true, "bbox": [52.2, 4.6, 52.55, 5.25] } },
+        { "naam": "Planning wegwerkzaamheden en evenementen", "aanbieder": "NDW", "connector": "datex2", "inhoudtype": "verkeer", "interval": 360,
+          "config": { "url": "https://opendata.ndw.nu/planningsfeed_wegwerkzaamheden_en_evenementen.xml.gz", "stroom": true, "bbox": [52.2, 4.6, 52.55, 5.25], "max_dagen_vooruit": 60 } },
+        { "naam": "Planning brugopeningen", "aanbieder": "NDW", "connector": "datex2", "inhoudtype": "verkeer", "interval": 60,
+          "config": { "url": "https://opendata.ndw.nu/planningsfeed_brugopeningen.xml.gz", "stroom": true, "bbox": [52.2, 4.6, 52.55, 5.25], "rijkswegen": false, "max_dagen_vooruit": 7 } }
+      ],
+      "meldingen": ["Rijkswaterstaat publiceert verkeersdata via NDW (opendata.ndw.nu, gebruiksvoorwaarden: docs.ndw.nu/algemeen/data-gebruiksvoorwaarden). Wegnummers staan niet in vaste velden; NewsZoom haalt ze uit de toelichting."]
+    },
+    {
+      "naam": "NDW (Nationaal Dataportaal Wegverkeer)",
+      "alias": ["NDW", "Nationaal Dataportaal Wegverkeer"],
+      "domein": "ndw.nu",
+      "land": "Nederland",
+      "taal": "nl",
+      "verwijs": "Rijkswaterstaat"
+    },
+    {
+      "naam": "NS",
+      "alias": ["Nederlandse Spoorwegen", "NS Reisinformatie"],
+      "domein": "ns.nl",
+      "land": "Nederland",
+      "taal": "nl",
+      "feeds": [
+        { "naam": "Storingen en werkzaamheden op het spoor", "aanbieder": "NS API-portaal", "connector": "ns", "inhoudtype": "verkeer", "interval": 5,
+          "config": { "url": "https://gateway.apiportal.ns.nl/reisinformatie-api/api/v3/disruptions?isActive=true" } }
+      ],
+      "meldingen": ["Vraagt een gratis API-key (NS_API_KEY) via apiportal.ns.nl."]
+    },
+    {
+      "naam": "GVB",
+      "alias": ["Gemeentelijk Vervoerbedrijf Amsterdam"],
+      "domein": "gvb.nl",
+      "land": "Nederland",
+      "taal": "nl",
+      "feeds": [],
+      "meldingen": ["GVB heeft geen eigen publieke API. Storingen staan in de landelijke GTFS-realtime-meldingen van OVapi (gtfs.ovapi.nl, protobuf); daarvoor is nog een aparte adapter nodig."]
+    },
+    {
+      "naam": "Van A naar Beter",
+      "alias": ["vananaarbeter", "Van A naar Beter (VAB)"],
+      "domein": "vananaarbeter.nl",
+      "land": "Nederland",
+      "taal": "nl",
+      "feeds": [],
+      "meldingen": ["Geen publieke API gevonden. De informatie komt van Rijkswaterstaat en wegbeheerders; die staan via NDW al in NewsZoom."]
+    },
+    {
+      "naam": "Gemeente Amsterdam",
+      "alias": ["Amsterdam", "Gemeente Amsterdam open data"],
+      "domein": "amsterdam.nl",
+      "land": "Nederland",
+      "taal": "nl",
+      "feeds": [
+        { "naam": "Evenementen (open data)", "aanbieder": "Datapunt Amsterdam", "connector": "json", "inhoudtype": "evenementen", "interval": 1440,
+          "config": { "url": "https://api.data.amsterdam.nl/v1/evenementen/evenementen/?_format=json&_pageSize=100", "headers": { "Accept-Crs": "EPSG:4326" }, "plaats": "Amsterdam",
+            "velden": { "start": "startdatum|startDate", "eind": "einddatum" }, "volgende": "_links.next.href" } }
+      ]
+    },
+    {
+      "naam": "Melkweg",
+      "alias": ["Melkweg Amsterdam"],
+      "domein": "melkweg.nl",
+      "land": "Nederland",
+      "taal": "nl",
+      "feeds": [
+        { "naam": "Agenda", "aanbieder": "Melkweg (website)", "connector": "json", "inhoudtype": "evenementen", "interval": 1440,
+          "config": { "url": "https://www.melkweg.nl/nl/agenda", "html": true, "url_basis": "https://www.melkweg.nl", "locatie": "Melkweg", "plaats": "Amsterdam", "lat": 52.3646, "lon": 4.8812 } }
+      ],
+      "meldingen": ["Gegevens uit de agendapagina (ingebedde JSON), geen officiële API. Controleer de gebruiksvoorwaarden van de site."]
+    },
+    {
+      "naam": "Paradiso",
+      "alias": ["Paradiso Amsterdam"],
+      "domein": "paradiso.nl",
+      "land": "Nederland",
+      "taal": "nl",
+      "feeds": [],
+      "meldingen": ["Geen gestructureerde agenda (feed, iCal of schema.org) gevonden op de website; daarvoor is een eigen adapter nodig."]
+    },
+    {
+      "naam": "I amsterdam",
+      "alias": ["Iamsterdam", "Amsterdam & Partners"],
+      "domein": "iamsterdam.com",
+      "land": "Nederland",
+      "taal": "nl",
+      "feeds": [],
+      "meldingen": ["De uitagenda heeft geen publieke API of feed; de pagina bevat alleen een overzicht zonder evenementgegevens."]
+    },
+    {
+      "naam": "Pathé",
+      "alias": ["Pathé Tuschinski", "Pathe"],
+      "domein": "pathe.nl",
+      "land": "Nederland",
+      "taal": "nl",
+      "feeds": [
+        { "naam": "Films in Pathé Tuschinski", "aanbieder": "Pathé (website, schema.org)", "connector": "jsonld", "inhoudtype": "films", "interval": 1440,
+          "config": { "url": "https://www.pathe.nl/bioscoop/tuschinski", "locatie": "Pathé Tuschinski", "plaats": "Amsterdam", "max_volgen": 25 } }
+      ],
+      "meldingen": ["Filmgegevens uit schema.org; voorstellingstijden staan er niet in en worden niet getoond."]
+    },
+    {
+      "naam": "The Movie Database",
+      "alias": ["TMDB", "TMDb"],
+      "domein": "themoviedb.org",
+      "land": "Internationaal",
+      "taal": "nl",
+      "feeds": [
+        { "naam": "Bioscoopreleases in Nederland", "aanbieder": "TMDB API", "connector": "tmdb", "inhoudtype": "films", "interval": 1440, "config": {} }
+      ],
+      "meldingen": ["Vraagt een API-key (TMDB_API_KEY)."]
+    }
+  ]
+}

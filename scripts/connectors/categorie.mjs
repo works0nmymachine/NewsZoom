@@ -1,0 +1,36 @@
+// Categorieën voor agenda-items met trefwoorden (geen model). Een hint van de bron (bijvoorbeeld het profiel
+// "Concert" bij Melkweg) gaat voor. Bij twijfel: overig.
+
+export const EVENEMENT_CATEGORIEEN = ['festival', 'markt', 'wijkfeest', 'traditie', 'livemuziek', 'theater', 'open-dag', 'expositie', 'kinderen', 'sport', 'overig'];
+export const FILM_CATEGORIEEN = ['release', 'filmfestival', 'speciale-vertoning'];
+
+const REGELS = [
+  ['kinderen', /\b(kinder\w*|kids|familievoorstelling|voor het hele gezin|peuter|jeugd\w*|sinterklaas\w*)\b/i],
+  ['festival', /\b(festival|fest\b|parade)\b/i],
+  ['markt', /\b(markt|kerstmarkt|vlooienmarkt|rommelmarkt|braderie|fair|bazaar|market)\b/i],
+  ['wijkfeest', /\b(wijkfeest|buurtfeest|straatfeest|buurtbarbecue|block ?party)\b/i],
+  ['traditie', /\b(intocht|koningsdag|herdenking|carnaval|lichtjesavond|kerstnacht|oud en nieuw|sint maarten|dodenherdenking|bevrijdingsdag)\b/i],
+  ['sport', /\b(marathon|loop\b|run\b|wedstrijd|toernooi|voetbal|hockey|schaats\w*|wielren\w*|triatlon|sport\w*)\b/i],
+  ['theater', /\b(theater|toneel|cabaret|musical|dans(voorstelling)?|opera|ballet|comedy|stand-?up|voorstelling)\b/i],
+  ['open-dag', /\b(open dag|open huis|rondleiding|open atelier)\b/i],
+  ['expositie', /\b(expositie|tentoonstelling|exhibition|museum|galerie|kunst)\b/i],
+  ['livemuziek', /\b(concert|live|band|optreden|dj|club|jazz|pop|rock|singer|tour|muziek|orkest|koor)\b/i],
+];
+
+export function evenementCategorie(tekst, hint) {
+  if (hint && EVENEMENT_CATEGORIEEN.includes(hint)) return hint;
+  const t = String(tekst ?? '');
+  for (const [cat, re] of REGELS) if (re.test(t)) return cat;
+  return 'overig';
+}
+
+export function filmCategorie(tekst) {
+  const t = String(tekst ?? '');
+  if (/\b(filmfestival|film festival|IFFR|IDFA|festival)\b/i.test(t)) return 'filmfestival';
+  if (/\b(sneak|premi[eè]re|voorpremi[eè]re|live orgelspel|met inleiding|Q&A|special|marathon|klassieker)\b/i.test(t)) return 'speciale-vertoning';
+  return 'release';
+}
+
+export function familievriendelijk(tekst) {
+  return /\b(kinder\w*|kids|familie\w*|gezin|jeugd|alle leeftijden)\b/i.test(String(tekst ?? '')) || null;
+}

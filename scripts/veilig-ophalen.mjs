@@ -55,7 +55,7 @@ function veiligeLookup(hostname, opties, cb) {
   });
 }
 
-function eenVerzoek(u, { headers, timeoutMs, maxBytes }) {
+function eenVerzoek(u, { headers, timeoutMs, maxBytes, binair = false, stroom = false }) {
   return new Promise((resolve, reject) => {
     const mod = u.protocol === 'https:' ? https : http;
     const req = mod.request(u, { method: 'GET', headers, lookup: veiligeLookup, timeout: timeoutMs }, (res) => {
@@ -64,6 +64,12 @@ function eenVerzoek(u, { headers, timeoutMs, maxBytes }) {
         res.resume();
         return resolve({ status: res.statusCode, headers: kop, redirect: res.headers.location, body: '' });
       }
+      if (stroom) {
+        // De aanroeper leest zelf; de maximale grootte geldt ook hier.
+        let lengte = 0;
+        res.on('data', (d) => { lengte += d.length; if (lengte > maxBytes) res.destroy(new Error('Antwoord te groot')); });
+        return resolve({ status: res.statusCode, headers: kop, stream: res });
+      }
       const delen = [];
       let lengte = 0;
       res.on('data', (d) => {
@@ -71,7 +77,10 @@ function eenVerzoek(u, { headers, timeoutMs, maxBytes }) {
         if (lengte > maxBytes) { req.destroy(new Error('Antwoord te groot')); return; }
         delen.push(d);
       });
-      res.on('end', () => resolve({ status: res.statusCode, headers: kop, body: Buffer.concat(delen).toString('utf8') }));
+      res.on('end', () => {
+        const buf = Buffer.concat(delen);
+        resolve({ status: res.statusCode, headers: kop, body: binair ? buf : buf.toString('utf8') });
+      });
       res.on('error', reject);
     });
     req.on('timeout', () => req.destroy(new Error('time-out')));
@@ -80,11 +89,17 @@ function eenVerzoek(u, { headers, timeoutMs, maxBytes }) {
   });
 }
 
-/** GET met maximaal 4 redirects; elke stap wordt opnieuw gecontroleerd. Geeft { status, headers, body, url }. */
-export async function veiligOphalen(ruw, { headers = {}, timeoutMs = 15000, maxBytes = 5_000_000, maxRedirects = 4 } = {}) {
+/**
+ * GET met maximaal 4 redirects; elke stap wordt opnieuw gecontroleerd. Geeft { status, headers, body, url }.
+ * binair: body als Buffer. stroom: { stream } om zelf te lezen (grote bestanden, bv. gzip).
+ * @param {string} ruw
+ * @param {{ headers?: Record<string, string>, timeoutMs?: number, maxBytes?: number, maxRedirects?: number, binair?: boolean, stroom?: boolean }} [opties]
+ * @returns {Promise<any>}
+ */
+export async function veiligOphalen(ruw, { headers = {}, timeoutMs = 15000, maxBytes = 5_000_000, maxRedirects = 4, binair = false, stroom = false } = {}) {
   let u = controleerUrl(ruw);
   for (let n = 0; n <= maxRedirects; n++) {
-    const r = await eenVerzoek(u, { headers, timeoutMs, maxBytes });
+    const r = await eenVerzoek(u, { headers, timeoutMs, maxBytes, binair, stroom });
     if (!r.redirect) return { ...r, url: u.toString() };
     u = controleerUrl(new URL(r.redirect, u).toString());
   }
@@ -107,7 +122,7 @@ export function vindFeedLinks(html, basis) {
   return [...new Set(uit)];
 }
 
-export const lijktFeed = (tekst) => /^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<(rss|feed|rdf:RDF)\b/i.test(tekst);
+export const lijktFeed = (tekst) => /^\s*(<\?xml[^>]*>\s*)?((<\?[^>]*\?>|<!--[\s\S]*?-->)\s*)*<(rss|feed|rdf:RDF)\b/i.test(String(tekst).slice(0, 5000));
 
 /** Titel uit HTML of feed, voor een standaardnaam. */
 export function titelUit(tekst) {

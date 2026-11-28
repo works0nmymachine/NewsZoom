@@ -1,0 +1,167 @@
+// DATEX II v3 (NDW open data): situaties met wegafsluitingen, werkzaamheden, ongevallen en omleidingen.
+// Grote bestanden (de planningsfeed is ~190 MB) worden als stroom gelezen en per <situation> verwerkt.
+// Wegnummers staan in NDW niet in vaste velden, alleen in de toelichting; die halen we eruit (A10, N200).
+import { createGunzip } from 'node:zlib';
+import { XMLParser } from 'fast-xml-parser';
+
+const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@', removeNSPrefix: true, processEntities: true, trimValues: true });
+const lijst = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
+const waarde = (x) => (x == null ? '' : typeof x === 'object' ? String(x['#text'] ?? '') : String(x));
+
+/** Teksten uit {values: {value: [...]}} in het Nederlands (of de eerste). */
+function teksten(v) {
+  return lijst(v?.values?.value).map((x) => ({ lang: x?.['@lang'], t: waarde(x) })).sort((a, b) => (a.lang === 'nl' ? -1 : b.lang === 'nl' ? 1 : 0)).map((x) => x.t).filter(Boolean);
+}
+
+/** Wegnummers uit vrije tekst: A10, A 10, N200, S100. */
+export function wegenUit(tekst) {
+  const uit = new Set();
+  for (const m of String(tekst).matchAll(/(?:^|[^\p{L}\d])([ANS])\s?(\d{1,3})(?=$|[^\p{L}\d])/gu)) {
+    const n = Number(m[2]);
+    if (n > 0 && !(m[1] === 'A' && n > 79) && !(m[1] === 'S' && n > 200)) uit.add(`${m[1]}${n}`);
+  }
+  return [...uit];
+}
+
+/** Eerste coördinaat uit een locatie (posList "lat lon lat lon …" of pointCoordinates). */
+function coordinaat(loc) {
+  const s = JSON.stringify(loc ?? {});
+  const pos = /"posList":"([-\d. ]+)"/.exec(s);
+  if (pos) {
+    const [lat, lon] = pos[1].trim().split(/\s+/).map(Number);
+    if (Number.isFinite(lat) && Number.isFinite(lon)) return { lat, lon };
+  }
+  const lat = /"latitude":"?([-\d.]+)/.exec(s);
+  const lon = /"longitude":"?([-\d.]+)/.exec(s);
+  return lat && lon ? { lat: Number(lat[1]), lon: Number(lon[1]) } : null;
+}
+
+const RANG = { afsluiting: 6, ongeval: 5, brug: 4, wegwerkzaamheden: 3, omleiding: 2, file: 2, obstakel: 1, evenement: 1, overig: 0 };
+
+function soortVan(rec) {
+  const type = String(rec['@type'] ?? '').replace(/^.*:/, '');
+  const beheer = String(rec.roadOrCarriagewayOrLaneManagementType ?? '');
+  const oorzaak = String(rec.cause?.causeType ?? '');
+  if (type === 'Accident') return 'ongeval';
+  if (type === 'ReroutingManagement') return 'omleiding';
+  if (type === 'AbnormalTraffic') return 'file';
+  if (type === 'VehicleObstruction' || type === 'GeneralObstruction' || type === 'AnimalPresenceObstruction') return 'obstakel';
+  if (/bridge/i.test(beheer) || /bridgeSwing|bridgeOpening/i.test(JSON.stringify(rec))) return 'brug';
+  if (/carriagewayClosures|roadClosed/i.test(beheer)) return oorzaak === 'publicEvent' ? 'evenement' : 'afsluiting';
+  if (type === 'MaintenanceWorks' || type === 'ConstructionWorks' || /roadMaintenance|constructionWork|roadworks/i.test(oorzaak)) return 'wegwerkzaamheden';
+  if (type === 'RoadOrCarriagewayOrLaneManagement' || type === 'SpeedManagement') return 'wegwerkzaamheden';
+  if (oorzaak === 'publicEvent') return 'evenement';
+  return 'overig';
+}
+
+/** @type {Record<string, string>} */
+export const SOORT_NAAM = {
+  afsluiting: 'Wegafsluiting', wegwerkzaamheden: 'Wegwerkzaamheden', ongeval: 'Ongeval', file: 'File', omleiding: 'Omleiding', brug: 'Brug',
+  tunnel: 'Tunnel', trein: 'Trein', tram: 'Tram', metro: 'Metro', bus: 'Bus', obstakel: 'Obstakel op de weg', evenement: 'Afsluiting voor evenement', overig: 'Verkeersmelding',
+};
+
+const ERNST = { highest: 'hoog', high: 'hoog', medium: 'middel', low: 'laag', lowest: 'laag' };
+
+/** Eén DATEX II-situatie → één verkeersmelding (records samengevoegd; de zwaarste soort telt). */
+export function situatieNaarMelding(sit) {
+  const records = lijst(sit.situationRecord);
+  if (!records.length) return null;
+  const soorten = records.map(soortVan);
+  const commentaar = [...new Set(records.flatMap((r) => lijst(r.generalPublicComment).flatMap((c) => teksten(c.comment))))];
+  let soort = soorten.reduce((a, b) => ((RANG[b] ?? 0) > (RANG[a] ?? 0) ? b : a), 'overig');
+  // "De A10 is dicht" / "weg afgesloten" zonder rijstrookbeperking: een volledige afsluiting.
+  const volledigDicht = /\b(is dicht|dicht\b|afgesloten|weg dicht)/i.test(commentaar.join(' ')) && !/rijstro(o|k)k/i.test(commentaar.join(' '));
+  if (volledigDicht && (soort === 'wegwerkzaamheden' || soort === 'overig')) soort = 'afsluiting';
+  const bronnen = [...new Set(records.flatMap((r) => teksten(r.source?.sourceName)))];
+  const starts = records.map((r) => r.validity?.validityTimeSpecification?.overallStartTime).filter(Boolean).map(String).sort();
+  const eindes = records.map((r) => r.validity?.validityTimeSpecification?.overallEndTime).filter(Boolean).map(String).sort();
+  const statussen = records.map((r) => String(r.operatorActionStatus ?? ''));
+  const geannuleerd = records.every((r) => /cancel/i.test(String(r.validity?.validityStatus ?? '')) || /cancel/i.test(String(r.operatorActionStatus ?? '')));
+  const beeindigd = statussen.length > 0 && statussen.every((s) => /terminated|beingTerminated/i.test(s));
+  const coord = coordinaat(records[0].locationReference);
+  const beheerder = bronnen[0] ?? null;
+  const plaats = beheerder && /^Gemeente /i.test(beheerder) ? beheerder.replace(/^Gemeente\s+/i, '') : null;
+  const wegen = wegenUit(commentaar.join(' '));
+  let ernst = ERNST[String(sit.overallSeverity)] ?? 'laag';
+  if (volledigDicht && wegen.some((w) => w.startsWith('A'))) ernst = 'hoog';
+  const referentie = records.map((r) => r.situationRecordCreationReference).find(Boolean);
+  const titel = `${SOORT_NAAM[soort]}${wegen.length ? ` ${wegen.slice(0, 3).join('/')}` : ''}${plaats ? ` · ${plaats}` : ''}`;
+  return {
+    soort: 'verkeer',
+    extern_id: String(sit['@id']),
+    type: soort,
+    titel,
+    beschrijving: commentaar.join(' · ').slice(0, 1500),
+    wegen,
+    start: starts[0] ?? null,
+    eind: eindes.at(-1) ?? null,
+    bron_status: statussen.find(Boolean) ?? null,
+    geannuleerd,
+    beeindigd,
+    ernst,
+    lat: coord?.lat ?? null,
+    lon: coord?.lon ?? null,
+    plaats,
+    beheerder,
+    versie: String(sit.situationVersionTime ?? records[0].situationRecordVersionTime ?? ''),
+    // NDW gebruikt dezelfde creatiereferentie in actueel beeld en planning: dat is de sleutel om te ontdubbelen.
+    ontdubbel_sleutel: referentie ? `ndw:${String(referentie).replace(/_(AB|BA)$/, '')}` : null,
+    // Tweede sleutel voor andere aanbieders: plek (±100 m) en startdag.
+    plek_sleutel: coord && starts[0] ? `geo:${coord.lat.toFixed(3)},${coord.lon.toFixed(3)}:${String(starts[0]).slice(0, 10)}` : null,
+  };
+}
+
+/** Status van een melding op dit moment. Opgeheven en geannuleerd zijn nooit "actief". */
+export function verkeerStatus(m, nu = new Date()) {
+  if (m.geannuleerd) return 'geannuleerd';
+  if (m.opgeheven_at || m.beeindigd) return 'opgeheven';
+  const t = nu.getTime();
+  if (m.eind && new Date(m.eind).getTime() < t) return 'opgeheven';
+  if (m.start && new Date(m.start).getTime() > t) return 'gepland';
+  return 'actief';
+}
+
+/** Situaties uit een volledige XML-tekst (kleine bestanden en tests). */
+export function parseDatex(xml) {
+  const doc = parser.parse(xml);
+  const payload = doc?.messageContainer?.payload ?? doc?.payload ?? {};
+  return lijst(payload.situation).map(situatieNaarMelding).filter(Boolean);
+}
+
+/**
+ * Leest een (gzip-)stroom situatie voor situatie. Houdt alleen de huidige situatie in het geheugen.
+ * @param {NodeJS.ReadableStream} stroom
+ * @param {(m: any) => void} perMelding
+ * @param {{ gzip?: boolean, max?: number }} [opties]
+ */
+export async function leesStroom(stroom, perMelding, { gzip = true, max = Infinity } = {}) {
+  const bron = gzip ? stroom.pipe(createGunzip()) : stroom;
+  bron.setEncoding('utf8');
+  let buffer = '';
+  let aantal = 0;
+  for await (const deel of bron) {
+    buffer += deel;
+    for (;;) {
+      const begin = buffer.search(/<(?:\w+:)?situation[\s>]/);
+      if (begin < 0) { buffer = buffer.slice(-200); break; }
+      const eindMatch = /<\/(?:\w+:)?situation>/.exec(buffer.slice(begin));
+      if (!eindMatch) { buffer = buffer.slice(begin); break; }
+      const eind = begin + eindMatch.index + eindMatch[0].length;
+      const stuk = buffer.slice(begin, eind);
+      buffer = buffer.slice(eind);
+      // Namespaces zijn in de stukjes niet gedeclareerd; removeNSPrefix maakt dat onschadelijk.
+      const sit = parser.parse(stuk)?.situation;
+      const m = sit ? situatieNaarMelding(sit) : null;
+      if (m) { aantal++; perMelding(m); }
+      if (aantal >= max) { stroom.destroy?.(); return aantal; }
+    }
+  }
+  return aantal;
+}
+
+/** Valt een melding binnen het gebied (bbox [minLat, minLon, maxLat, maxLon]) of op een rijksweg (A-weg)? */
+export function binnenGebied(m, bbox, metRijkswegen = true) {
+  if (metRijkswegen && m.wegen.some((w) => w.startsWith('A'))) return true;
+  if (!bbox || m.lat == null || m.lon == null) return !bbox;
+  return m.lat >= bbox[0] && m.lon >= bbox[1] && m.lat <= bbox[2] && m.lon <= bbox[3];
+}

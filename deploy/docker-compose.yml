@@ -26,10 +26,10 @@ services:
     command: ["node", "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "scripts/ingest-worker.mjs"]
     env_file: .env.newszoom
     environment:
-      NODE_OPTIONS: --max-old-space-size=128
+      NODE_OPTIONS: --max-old-space-size=384
     networks: [default, supabase_default]
     restart: unless-stopped
-    mem_limit: 256m
+    mem_limit: 512m
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     healthcheck:

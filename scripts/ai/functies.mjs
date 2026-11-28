@@ -6,6 +6,8 @@ import path from 'node:path';
 import { herkenOnderwerpen, ONDERWERPEN } from '../../src/lib/herkenning.ts';
 import { controleer, leesJson, SYSTEEM as ACHTERGROND_SYSTEEM, bouwPrompt as achtergrondPrompt } from '../achtergrond.mjs';
 import { filterLinks, meld } from '../nieuws/poort.mjs';
+import { kandidatenUitAdres, testKandidaat } from '../bronnen/ontdekking.mjs';
+import { veiligOphalen } from '../veilig-ophalen.mjs';
 import { datum, getal, lijst, nummers, ommuur, tekst } from './taken.mjs';
 
 const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..');
@@ -433,9 +435,23 @@ async function impactVerwerken(db, json, context, config) {
 
 // ---------- 8. Diepgaand onderzoek (achtergrond en Verfijnen) ----------
 const onderzoek = {
-  sleutels: ['dossier', 'tekst', 'bevindingen'],
+  sleutels: ['dossier', 'tekst', 'bevindingen', 'kandidaten'],
   async voorbereiden(db, taak, config, { nu }) {
     const inv = taak.invoer ?? {};
+    if (inv.soort === 'bronontdekking') {
+      const o = (await db.query(`SELECT * FROM nz_bronontdekkingen WHERE id = $1`, [inv.ontdekking])).rows[0];
+      if (!o) return { klaar: { overgeslagen: 'ontdekking bestaat niet meer' } };
+      return {
+        prompt: [
+          `Zoek de officiële, publiek toegankelijke databronnen van deze organisatie: <bron>${ommuur(o.invoer?.naam ?? '', 200)} ${ommuur(o.invoer?.url ?? '', 300)}</bron>`,
+          'Zoek naar RSS- of Atom-feeds, open-data-API\'s (JSON/XML), iCal-agenda\'s, DATEX II of andere gedocumenteerde koppelingen. Noem ook wie de data publiceert als dat een andere partij is (bijvoorbeeld NDW voor Rijkswaterstaat).',
+          'Geef alleen adressen die je in deze opdracht echt hebt gevonden. Geen inloggegevens, geen interne adressen.',
+          'Formaat: {"organisatie":{"naam":"…","domein":"…","land":"…","taal":"nl"},"kandidaten":[{"url":"https://…","soort":"rss|json|xml|ics|datex2|website","inhoud":"nieuws|evenementen|films|verkeer","toelichting":"…"}]}',
+        ].join('\n\n'),
+        maxZoek: 6,
+        context: { soort: 'bronontdekking', ontdekking: Number(o.id), gebruiker: o.gebruiker },
+      };
+    }
     if (inv.soort === 'achtergrond') {
       await db.query(`UPDATE nz_achtergronden SET status = 'bezig', gestart_at = now(), fout = NULL WHERE sleutel = $1`, [inv.sleutel]);
       const r = (await db.query(`SELECT invoer FROM nz_achtergronden WHERE sleutel = $1`, [inv.sleutel])).rows[0];
@@ -462,8 +478,31 @@ const onderzoek = {
       context: { soort: 'verfijnen', verfijning: Number(v.id), dossier: v.dossier, gebruiker: v.gebruiker },
     };
   },
-  async verwerk(db, json, { context, antwoord, config }) {
+  async verwerk(db, json, { context, antwoord, config, nu }) {
     const gevonden = new Set([...(antwoord.gevondenUrls ?? [])]);
+    if (context.soort === 'bronontdekking') {
+      // Voorstellen van het model worden pas kandidaat na een echte test met de connector.
+      const ctx = { ophalen: (u, o = {}) => veiligOphalen(u, { timeoutMs: 20000, ...o }), ophalenStroom: (u, o = {}) => veiligOphalen(u, { ...o, stroom: true }), env: process.env, nu };
+      const voorstellen = lijst(json.kandidaten, 8).map((k) => String(k?.url ?? '')).filter((u) => /^https?:\/\//.test(u));
+      const getest = [];
+      for (const url of voorstellen) {
+        try {
+          for (const k of await kandidatenUitAdres(url, ctx)) getest.push({ ...(await testKandidaat({ ...k, bron: 'ai', toelichting: 'Voorgesteld door AI, daarna getest' }, ctx)), ai_gevonden: gevonden.has(url) });
+        } catch (e) {
+          getest.push({ naam: url, connector: 'onbekend', config: { url }, bron: 'ai', status: 'fout', fout: String(e?.message ?? e).slice(0, 200) });
+        }
+      }
+      const o = (await db.query(`SELECT kandidaten FROM nz_bronontdekkingen WHERE id = $1`, [context.ontdekking])).rows[0];
+      const bestaand = o?.kandidaten ?? [];
+      const nieuw = getest.map((k, n) => ({ id: `a${n + 1}`, ...k }));
+      const org = json.organisatie ?? {};
+      await db.query(
+        `UPDATE nz_bronontdekkingen SET status = 'klaar', kandidaten = $2, organisatie = organisatie || $3, bijgewerkt_at = now() WHERE id = $1`,
+        [context.ontdekking, JSON.stringify([...bestaand, ...nieuw]), { naam: tekst(org.naam, 200) || undefined, land: tekst(org.land, 60) || undefined, taal: tekst(org.taal, 5) || undefined }],
+      );
+      await meld(db, context.gebruiker, { soort: 'ai', titel: `AI vond ${nieuw.filter((k) => k.status === 'werkt').length} werkende bronnen`, link: `/bronnen/ontdekking/${context.ontdekking}` });
+      return { voorgesteld: voorstellen.length, werkend: nieuw.filter((k) => k.status === 'werkt').length };
+    }
     if (context.soort === 'achtergrond') {
       const { inhoud, weggelaten } = controleer(json.dossier ? json : leesJson(antwoord.tekst), [...gevonden, ...context.bekend]);
       // Bronpoort: links naar niet-goedgekeurde uitgevers weghalen en die uitgevers ter beoordeling vastleggen.
@@ -510,6 +549,8 @@ const onderzoek = {
     if (taak.invoer?.soort === 'achtergrond') {
       await db.query(`UPDATE nz_achtergronden SET status = $3, fout = $2, klaar_at = CASE WHEN $3 = 'mislukt' THEN now() END WHERE sleutel = $1`,
         [taak.invoer.sleutel, String(e?.message ?? e).slice(0, 500), nogEens ? 'wachtend' : 'mislukt']);
+    } else if (taak.invoer?.soort === 'bronontdekking' && !nogEens) {
+      await db.query(`UPDATE nz_bronontdekkingen SET status = 'klaar', fout = $2, bijgewerkt_at = now() WHERE id = $1`, [taak.invoer.ontdekking, String(e?.message ?? e).slice(0, 300)]);
     } else if (taak.invoer?.verfijning && !nogEens) {
       await db.query(`UPDATE nz_dossier_verfijningen SET status = 'mislukt', tekst = $2 WHERE id = $1`, [taak.invoer.verfijning, String(e?.message ?? e).slice(0, 500)]);
     }

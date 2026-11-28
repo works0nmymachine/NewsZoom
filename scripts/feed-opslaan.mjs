@@ -23,17 +23,17 @@ export async function slaItemsOp(db, bron, items, { uitgever_id = null, taal = n
     const sleutel = titelSleutel(i.titel);
     const res = await db.query(
       `INSERT INTO nz_feeditems (bron, guid, url, titel, samenvatting, gepubliceerd, afbeelding, categorieen, adapter, extern_id,
-         canonieke_url, uitgever_id, taal, land, titel_sleutel)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+         canonieke_url, uitgever_id, taal, land, titel_sleutel, bestemmingen)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
        ON CONFLICT ${i.extern_id ? '(adapter, extern_id) WHERE extern_id IS NOT NULL' : '(bron, guid)'} DO UPDATE SET
          titel = EXCLUDED.titel, samenvatting = EXCLUDED.samenvatting, url = EXCLUDED.url, afbeelding = EXCLUDED.afbeelding,
-         categorieen = EXCLUDED.categorieen, titel_sleutel = EXCLUDED.titel_sleutel, gewijzigd_at = now()
+         categorieen = EXCLUDED.categorieen, titel_sleutel = EXCLUDED.titel_sleutel, bestemmingen = COALESCE(EXCLUDED.bestemmingen, nz_feeditems.bestemmingen), gewijzigd_at = now()
        WHERE nz_feeditems.titel IS DISTINCT FROM EXCLUDED.titel OR nz_feeditems.samenvatting IS DISTINCT FROM EXCLUDED.samenvatting
          OR nz_feeditems.afbeelding IS DISTINCT FROM EXCLUDED.afbeelding OR nz_feeditems.categorieen IS DISTINCT FROM EXCLUDED.categorieen
        RETURNING id, (xmax = 0) AS ingevoegd`,
       [bron, String(i.guid ?? i.extern_id ?? canoniek).slice(0, 500), String(i.url).slice(0, 1000), i.titel, i.samenvatting ?? '', i.gepubliceerd,
         i.afbeelding ?? null, i.categorieen ?? [], adapter, i.extern_id ?? null, String(canoniek).slice(0, 1000), i.uitgever_id ?? uitgever_id,
-        i.taal ?? taal, i.land ?? null, sleutel],
+        i.taal ?? taal, i.land ?? null, sleutel, i.bestemmingen ?? null],
     );
     const r = res.rows[0];
     if (!r?.ingevoegd) continue;

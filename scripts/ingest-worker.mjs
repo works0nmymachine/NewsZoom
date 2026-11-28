@@ -14,6 +14,8 @@ import { slaItemsOp } from './feed-opslaan.mjs';
 import { haalAlles } from './koersen-ophalen.mjs';
 import { domeinVan } from './nieuws/normaliseer.mjs';
 import { uitgeverVoor } from './nieuws/poort.mjs';
+import { routeer } from './bronnen/routering.mjs';
+import { bronnenAanDeBeurt, syncBron } from './bronnen/sync.mjs';
 import { veiligOphalen } from './veilig-ophalen.mjs';
 
 const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -81,7 +83,9 @@ async function haalBron(b, config) {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const tekst = await r.text();
     if (tekst.length > 5_000_000) throw new Error('Feed te groot');
-    const items = parseFeed(tekst).filter((i) => !negeren(i, config?.negeer));
+    // Routering per bericht: alleen naar de bestemmingen die bij de inhoud passen (en die aan staan).
+    const aan = new Set((await db.query(`SELECT bestemming FROM nz_bron_bestemmingen WHERE bron = $1 AND aan`, [b.id])).rows.map((x) => x.bestemming));
+    const items = parseFeed(tekst).filter((i) => !negeren(i, config?.negeer)).map((i) => ({ ...i, soort: 'artikel', bestemmingen: routeer({ ...i, soort: 'artikel' }, aan, { taal: b.taal }) }));
     const nieuw = await slaItemsOp(db, b.id, items, { uitgever_id: b.uitgever_id, taal: b.taal });
     await db.query(
       `UPDATE nz_feedbronnen SET laatste_controle = now(), laatste_succes = now(), laatste_fout = NULL, etag = $2, last_modified = $3,
@@ -99,7 +103,7 @@ async function haalBron(b, config) {
 async function rondeFeeds() {
   const config = await bronnenBijwerken();
   const ronde = await db.query(`INSERT INTO nz_ingest_rondes DEFAULT VALUES RETURNING id`);
-  const { rows } = await db.query(`SELECT * FROM nz_feedbronnen WHERE actief AND NOT gepauzeerd ORDER BY laatste_controle NULLS FIRST`);
+  const { rows } = await db.query(`SELECT * FROM nz_feedbronnen WHERE actief AND NOT gepauzeerd AND connector = 'rss' ORDER BY laatste_controle NULLS FIRST`);
   const telling = { gelukt: 0, mislukt: 0, nieuw: 0, fouten: [] };
   for (const b of rows) {
     const uitkomst = await haalBron(b, config.get(b.id));
@@ -163,6 +167,27 @@ async function rondeGdelt() {
   }
 }
 
+// Overige bronnen (JSON, iCal, JSON-LD, DATEX II, API's): elk volgens zijn eigen interval, met historie en backoff.
+const bronCtx = {
+  ophalen: (url, o = {}) => veiligOphalen(url, { timeoutMs: 30000, ...o, headers: { 'user-agent': UA, ...(o.headers ?? {}) } }),
+  ophalenStroom: (url, o = {}) => veiligOphalen(url, { ...o, stroom: true, headers: { 'user-agent': UA, ...(o.headers ?? {}) } }),
+  env: process.env,
+};
+async function rondeBronnen() {
+  for (const b of await bronnenAanDeBeurt(db, 4)) {
+    const r = await syncBron(db, b, bronCtx);
+    log('bron', b.id, r.status, r.info ?? r.fout ?? '');
+  }
+}
+
+async function lusBronnen() {
+  while (!gestopt) {
+    await veilig('bronnen', rondeBronnen);
+    await hartslag('bronnen');
+    for (let s = 0; s < 30 && !gestopt; s++) await new Promise((r) => setTimeout(r, 1000));
+  }
+}
+
 // AI-wachtrij: één taak tegelijk, los van de ingest. Zonder taak: 5 seconden wachten.
 async function lusAi() {
   const { vraagOpenAI } = await import('./llm/openai.mjs');
@@ -195,11 +220,13 @@ for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { gestopt = true; });
 
 await hartslag('ingest', { gestart: new Date().toISOString() });
 const ai = eenmalig ? Promise.resolve() : lusAi();
+const overigeBronnen = eenmalig ? Promise.resolve() : lusBronnen();
 
 let laatsteKoers = 0;
 do {
   await veilig('feeds', rondeFeeds);
   await veilig('gdelt', rondeGdelt);
+  if (eenmalig) await veilig('bronnen', rondeBronnen);
   await hartslag('ingest', { laatste_ronde: new Date().toISOString() });
   if (eenmalig) await veilig('planner', () => plan(db));
   if (Date.now() - laatsteKoers > KOERS_UREN * 3600_000) {
@@ -210,4 +237,5 @@ do {
   for (let s = 0; s < MINUTEN * 60 && !gestopt; s++) await new Promise((r) => setTimeout(r, 1000));
 } while (!gestopt);
 await ai;
+await overigeBronnen;
 await db.end();
