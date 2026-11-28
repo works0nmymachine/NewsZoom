@@ -7,10 +7,9 @@ import { redirect } from 'next/navigation';
 import { ontdek } from '../../scripts/bronnen/ontdekking.mjs';
 import { PASSEND } from '../../scripts/bronnen/routering.mjs';
 import { syncBron } from '../../scripts/bronnen/sync.mjs';
+import { bewaarKandidaten } from '../../scripts/bronnen/opslaan.mjs';
 import { EVENEMENT_CATEGORIEEN } from '../../scripts/connectors/categorie.mjs';
 import { zetInWachtrij } from '../../scripts/ai/wachtrij.mjs';
-import { domeinVan } from '../../scripts/nieuws/normaliseer.mjs';
-import { uitgeverVoor } from '../../scripts/nieuws/poort.mjs';
 import { veiligOphalen } from '../../scripts/veilig-ophalen.mjs';
 import { ontdekkingVan } from '@/lib/bronbeheer';
 import { pool } from '@/lib/db';
@@ -61,8 +60,6 @@ export async function bronOntdekkenMetAi(form: FormData) {
   redirect(`/bronnen/ontdekking/${id}`);
 }
 
-const slug = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
-
 /**
  * Stap 2: gekozen koppelingen opslaan met hun bestemmingen (expliciet). Een lid voegt toe in quarantaine;
  * een beheerder kan de uitgever direct goedkeuren. Daarna de eerste synchronisatie.
@@ -75,37 +72,15 @@ export async function ontdekkingOpslaan(form: FormData) {
   const gekozen = o.kandidaten.filter((k) => form.get(`kies_${k.id}`) === 'on' && (k.status === 'werkt' || k.status === 'leeg' || k.status === 'key-nodig'));
   if (!gekozen.length) redirect(`/bronnen/ontdekking/${id}?fout=niets`);
   const goedkeuren = g.rol === 'beheerder' && form.get('goedkeuren') === 'on';
-  const nieuweIds: string[] = [];
-  for (const k of gekozen) {
-    const url = String(k.config.url ?? '');
-    const homepage = o.invoer.url && domeinVan(o.invoer.url) === domeinVan(url) ? o.invoer.url : `https://${o.organisatie.domein ?? domeinVan(url)}`;
-    const uitgever = await uitgeverVoor(pool(), { url: homepage, naam: o.organisatie.naam || domeinVan(url), land: o.organisatie.land ?? null, taal: o.organisatie.taal ?? null, via: 'bron-toevoegen' });
-    if (uitgever && goedkeuren && uitgever.status !== 'goedgekeurd') {
-      await pool().query(`UPDATE nz_uitgevers SET status = 'goedgekeurd', besluit_bron = 'beheerder', besluit_door = $2, besluit_at = now() WHERE id = $1`, [uitgever.id, g.id]);
-    }
-    const inhoudtype = (k.inhoudtype ?? 'nieuws') as keyof typeof PASSEND;
-    const bronId = `o-${slug(o.organisatie.naam || domeinVan(url) || 'bron')}-${slug(k.naam).slice(0, 20)}-${crypto.randomUUID().slice(0, 4)}`;
-    const interval = Math.max(1, Math.min(10080, Number(form.get(`interval_${k.id}`)) || k.interval || ({ nieuws: 20, evenementen: 1440, films: 1440, verkeer: 5 } as Record<string, number>)[inhoudtype]));
-    const reikwijdte = form.get(`best_${k.id}_vandaag-lokaal`) === 'on' ? 'lokaal' : form.get(`best_${k.id}_vandaag-wereld`) === 'on' ? 'wereld' : form.get(`best_${k.id}_vandaag-nederland`) === 'on' ? 'nederland' : null;
-    await pool().query(
-      `INSERT INTO nz_feedbronnen (id, naam, homepage, feed_url, soort, reikwijdte, onderwerpen, taal, actief, herkomst, toegevoegd_door, connector, config, inhoudtype,
-         interval_minuten, volgende_sync_at, uitgever_id, ontdekking_id)
-       VALUES ($1, $2, $3, $4, 'journalistiek', $5, '{}', $6, true, 'gebruiker', $7, $8, $9, $10, $11, now(), $12, $13)`,
-      [bronId, `${o.organisatie.naam ? `${o.organisatie.naam}: ` : ''}${k.naam}`.slice(0, 200), homepage, url, reikwijdte, o.organisatie.taal ?? 'nl', g.id, k.connector,
-        k.config, inhoudtype, interval, uitgever?.id ?? null, id],
-    );
-    const categorie = String(form.get(`cat_${k.id}`) ?? '');
-    for (const b of PASSEND[inhoudtype]) {
-      const aan = form.get(`best_${k.id}_${b}`) === 'on';
-      const advies = k.aanbevelingen?.find((a) => a.bestemming === b);
-      await pool().query(
-        `INSERT INTO nz_bron_bestemmingen (bron, bestemming, aan, aanbevolen, reden, categorie) VALUES ($1, $2, $3, $4, $5, $6)`,
-        [bronId, b, aan, !!advies?.aanbevolen, advies?.reden ?? '', EVENEMENT_CATEGORIEEN.includes(categorie) && b === 'agenda-evenementen' ? categorie : null],
-      );
-    }
-    nieuweIds.push(bronId);
-  }
-  await pool().query(`UPDATE nz_bronontdekkingen SET status = 'opgeslagen', bijgewerkt_at = now() WHERE id = $1`, [id]);
+  const nieuweIds: string[] = await bewaarKandidaten(pool(), {
+    ontdekking: o, gebruiker: g.id, goedkeuren,
+    keuzes: gekozen.map((k) => ({
+      kandidaat: k,
+      bestemmingen: (PASSEND[(k.inhoudtype ?? 'nieuws') as keyof typeof PASSEND] ?? []).filter((b) => form.get(`best_${k.id}_${b}`) === 'on'),
+      categorie: String(form.get(`cat_${k.id}`) ?? ''),
+      interval: Number(form.get(`interval_${k.id}`)) || undefined,
+    })),
+  });
   // Eerste synchronisatie direct (begrensd); de worker neemt het daarna over.
   const ctx = await bronCtx();
   for (const bronId of nieuweIds.slice(0, 3)) {
