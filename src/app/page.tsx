@@ -106,7 +106,7 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
           <KlapSectie key={s.id} id={s.id} ingeklapt={s.ingeklapt}
             kop={<><h2>{s.soort === 'lokaal' && gebied ? `Lokaal: ${gebied.naam}` : s.titel}</h2><span className="zacht sectie-aantal">{lijst.length}</span></>}
             acties={<SectiePaneel s={s} bekend={lijst.map((k) => k.item.titel)} />}>
-            {s.soort === 'lokaal' && verkeer.map((v) => <VerkeerKaart key={`v${v.id}`} v={v} />)}
+            {s.soort === 'lokaal' && verkeer.map((v) => <VerkeerKaart key={`v${v.id}`} v={v} compact />)}
             {s.soort === 'lokaal' && verkeer.length > 0 && <p className="zacht"><Link href="/agenda">Alle verkeersinformatie</Link></p>}
             {lijst.length === 0 && !(s.soort === 'lokaal' && verkeer.length) && <LeegSectie s={s} />}
             {lijst.map((k) => (

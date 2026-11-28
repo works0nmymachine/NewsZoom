@@ -77,11 +77,22 @@ export async function verkeerVoorVandaag(gebied: { naam: string; lat: number; lo
   const alles = await verkeerItems(nu);
   const bestemmingen = await pool().query(`SELECT bron FROM nz_bron_bestemmingen WHERE bestemming = 'vandaag-lokaal' AND aan`).then((r) => new Set(r.rows.map((x) => x.bron))).catch(() => new Set<string>());
   const ctx = { gebied: { ...STANDAARD_GEBIED, ...gebied, termen: [...STANDAARD_GEBIED.termen, gebied.naam] }, nu };
+  const DAG = 86_400_000;
+  // Nieuwswaardig voor Vandaag: kort (hooguit twee weken) of net begonnen/net beginnend. Langlopende
+  // werkzaamheden staan in de Agenda, niet maandenlang bovenaan Vandaag.
+  const nieuwswaardig = (v: VerkeerItem) => {
+    const start = v.start ? new Date(v.start).getTime() : null;
+    const eind = v.eind ? new Date(v.eind).getTime() : null;
+    const kort = start != null && eind != null && eind - start <= 14 * DAG;
+    const vers = start != null && Math.abs(nu.getTime() - start) <= 2 * DAG;
+    return kort || vers;
+  };
+  const gewicht = (v: VerkeerItem) => (v.status === 'actief' ? 0 : 10) + (v.wegen.some((w) => /^A/.test(w)) ? 0 : 5) + (v.ernst === 'hoog' ? 0 : 2);
   return alles
-    .filter((v) => bestemmingen.has(v.bron) && (v.status === 'actief' || v.status === 'gepland'))
+    .filter((v) => bestemmingen.has(v.bron) && (v.status === 'actief' || v.status === 'gepland') && nieuwswaardig(v))
     .filter((v) => routeer({ soort: 'verkeer', ...v, type: v.type, opgeheven_at: v.opgeheven_at }, new Set(['vandaag-lokaal']), ctx).includes('vandaag-lokaal'))
-    .sort((a, b) => (a.status === b.status ? 0 : a.status === 'actief' ? -1 : 1))
-    .slice(0, 5);
+    .sort((a, b) => gewicht(a) - gewicht(b))
+    .slice(0, 3);
 }
 
 /** Bronnen voor een agenda-onderdeel met hun gezondheid: voor de status onderaan en voor lege schermen. */

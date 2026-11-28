@@ -18,9 +18,22 @@ export function wanneerVan(start: string | null, eind: string | null, heleDag = 
 }
 
 /** Eén verkeersmelding, compact: status, soort, wegen, tijd, plek en bron. */
-export function VerkeerKaart({ v, gevolgd = [] }: { v: VerkeerItem; gevolgd?: string[] }) {
+export function VerkeerKaart({ v, gevolgd = [], compact = false }: { v: VerkeerItem; gevolgd?: string[]; compact?: boolean }) {
+  if (compact) {
+    // Op Vandaag: één regel status en tijd, de titel, en een link naar de details in de Agenda.
+    return (
+      <article className={`kaart verkeer-kaart verkeer-compact status-${v.status} ernst-${v.ernst}`}>
+        <p className="evenement-datum">
+          <span className={`label verkeer-status-${v.status}`}>{STATUS_NAAM[v.status]}</span>
+          {v.wegen.map((w) => <span key={w} className="weg">{w}</span>)}
+          <span>{wanneerVan(v.start, v.eind)}</span>
+        </p>
+        <h3 className="kaart-titel"><a href={`/agenda?periode=maand${v.wegen[0] ? `&weg=${v.wegen[0]}` : ''}#v${v.id}`}>{v.titel}</a></h3>
+      </article>
+    );
+  }
   return (
-    <article className={`kaart verkeer-kaart status-${v.status} ernst-${v.ernst}`}>
+    <article id={`v${v.id}`} className={`kaart verkeer-kaart status-${v.status} ernst-${v.ernst}`}>
       <p className="evenement-datum">
         <span className={`label verkeer-status-${v.status}`}>{STATUS_NAAM[v.status]}</span>
         {v.wegen.map((w) => <span key={w} className={`weg${gevolgd.includes(w) ? ' weg-gevolgd' : ''}`}>{w}</span>)}

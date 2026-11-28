@@ -37,7 +37,13 @@ export default async function Bereikbaarheid({ searchParams }: { searchParams: Z
     .filter((v) => status === 'alle' || (status === 'actueel' ? v.status === 'actief' || v.status === 'gepland' : v.status === status))
     .filter((v) => v.status !== 'actief' ? inBereik({ start: v.start, eind: v.eind }, b, nu) || (status === 'alle' && v.status !== 'gepland') : true)
     .filter((v) => !soorten.length || soorten.includes(v.type))
-    .sort((a, c) => (a.status === 'actief' ? 0 : 1) - (c.status === 'actief' ? 0 : 1) || (c.ernst === 'hoog' ? 1 : 0) - (a.ernst === 'hoog' ? 1 : 0) || String(a.start).localeCompare(String(c.start)));
+    // Actief: gevolgde wegen en snelwegen eerst, dan ernst, dan het meest recent begonnen (langlopende werken zakken).
+    // Gepland: eerstvolgende eerst.
+    .sort((a, c) => (a.status === 'actief' ? 0 : 1) - (c.status === 'actief' ? 0 : 1)
+      || (c.wegen.some((w) => wegen.includes(w)) ? 1 : 0) - (a.wegen.some((w) => wegen.includes(w)) ? 1 : 0)
+      || (c.wegen.some((w) => /^A/.test(w)) ? 1 : 0) - (a.wegen.some((w) => /^A/.test(w)) ? 1 : 0)
+      || (c.ernst === 'hoog' ? 1 : 0) - (a.ernst === 'hoog' ? 1 : 0)
+      || (a.status === 'actief' ? String(c.start).localeCompare(String(a.start)) : String(a.start).localeCompare(String(c.start))));
   const actief = lijst.filter((v) => v.status === 'actief');
   const gepland = lijst.filter((v) => v.status === 'gepland');
   const voorbij = lijst.filter((v) => v.status === 'opgeheven' || v.status === 'geannuleerd');
@@ -96,9 +102,9 @@ export default async function Bereikbaarheid({ searchParams }: { searchParams: Z
               <input name="weg" placeholder="A10" maxLength={4} aria-label="Weg" className="smal" />
               <button className="chip">Volgen</button>
             </form>
-            <p className="snel-links">{['A10', 'A1', 'A2', 'A4', 'A9'].filter((w) => !wegen.includes(w)).map((w) => (
+            <div className="snel-links">{['A10', 'A1', 'A2', 'A4', 'A9'].filter((w) => !wegen.includes(w)).map((w) => (
               <form key={w} action={wegVolgen}><input type="hidden" name="weg" value={w} /><input type="hidden" name="terug" value={hier} /><button className="chip">+ {w}</button></form>
-            ))}</p>
+            ))}</div>
           </Paneel>
         </DockKnop>
         <DockKnop label="Filters">
