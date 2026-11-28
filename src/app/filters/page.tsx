@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { interesseWijzig, watchlistActie } from '@/app/acties';
+import { nietInteressantHerstellen, voorkeurAanpassen } from '@/app/acties-lezer';
+import { naamVoor } from '@/lib/profiel';
 import { AgendaKnop } from '@/components/agenda-knoppen';
 import { CategorieFilter } from '@/components/categorie-filter';
 import { Icoon } from '@/components/iconen';
@@ -20,7 +22,15 @@ type Sectie = keyof typeof SECTIES;
 export default async function Filters({ searchParams }: { searchParams: Promise<{ sectie?: string }> }) {
   const z = await searchParams;
   const sectie: Sectie = z.sectie && z.sectie in SECTIES ? (z.sectie as Sectie) : 'nieuws';
-  const { gebruiker, regels, inhoud } = await paginaContext();
+  const { gebruiker, regels, inhoud, profiel } = await paginaContext();
+  const naam = naamVoor(inhoud);
+  // "Niet interessant" en verbergen per scope samengevat; herstellen trekt alle signalen voor die scope in.
+  const afwijzingen = new Map<string, { scope: string; doel: string; n: number; soort: string }>();
+  for (const s of profiel.signalen.filter((x) => (x.soort === 'niet_interessant' || x.soort === 'verbergen') && x.scope !== 'artikel')) {
+    const k = `${s.scope}|${s.doel}`;
+    const oud = afwijzingen.get(k);
+    afwijzingen.set(k, { scope: s.scope, doel: s.doel, n: (oud?.n ?? 0) + 1, soort: oud?.soort === 'verbergen' ? 'verbergen' : s.soort });
+  }
   const [interesses, bronnen, watch, keuzes] = await Promise.all([
     interessesVan(gebruiker.id), alleBronnen(), watchlistVan(gebruiker.id), agendaKeuzes(gebruiker.id),
   ]);
@@ -49,6 +59,42 @@ export default async function Filters({ searchParams }: { searchParams: Promise<
       </nav>
 
       {sectie === 'nieuws' && <>
+      <section className="sectie" id="geleerd">
+        <h2>Wat NewsZoom heeft geleerd</h2>
+        {profiel.voorkeuren.length === 0 && afwijzingen.size === 0 && <p className="zacht">Nog niets. Voorkeuren ontstaan uit Interessant, Niet interessant en (zwak) wat je opent.</p>}
+        {afwijzingen.size > 0 && (
+          <ul className="regellijst">
+            {[...afwijzingen.values()].map((a) => (
+              <li key={`${a.scope}${a.doel}`}>
+                <form action={nietInteressantHerstellen} className="regelrij">
+                  <input type="hidden" name="scope" value={a.scope} /><input type="hidden" name="doel" value={a.doel} />
+                  <span className="regelrij-doel">{a.soort === 'verbergen' ? 'Verborgen' : `${a.n}× niet interessant`}: {naam(a.scope as never, a.doel.replace(/^lijn-/, ''))} <span className="zacht">({a.scope})</span></span>
+                  <button className="chip">Herstellen</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+        {profiel.voorkeuren.length > 0 && (
+          <ul className="regellijst">
+            {profiel.voorkeuren.map((v) => (
+              <li key={`${v.scope}${v.doel}`}>
+                <form action={voorkeurAanpassen} className="regelrij">
+                  <input type="hidden" name="scope" value={v.scope} /><input type="hidden" name="doel" value={v.doel} />
+                  <span className="regelrij-doel">{v.scope === 'term' ? `“${v.doel}”` : naam(v.scope, v.doel)} <span className="zacht">{v.bron === 'gebruiker' ? 'door jou' : v.bron === 'ai' ? 'geleerd' : ''}{v.uitleg ? ` · ${v.uitleg}` : ''}</span></span>
+                  <span className="regelrij-knoppen">
+                    <select name="gewicht" defaultValue={String(Math.round(v.gewicht * 2) / 2)} aria-label="Gewicht">
+                      <option value="1">Veel meer</option><option value="0.5">Meer</option><option value="0">Neutraal</option><option value="-0.5">Minder</option><option value="-1">Veel minder</option>
+                    </select>
+                    <button className="chip" name="wat" value="opslaan">Opslaan</button>
+                    <button className="chip chip-zacht" name="wat" value="verwijder">Verwijderen</button>
+                  </span>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       {regels.length === 0 && <p className="leeg">Geen filters actief. Je ziet alle berichten, gesorteerd op actualiteit en belang. Stel hieronder onderwerpen, bronnen of verhalen in.</p>}
       <details className="uitleg">
         <summary><Icoon naam="info" grootte={16} />Zo werken je keuzes</summary>

@@ -1,9 +1,18 @@
 // Van losse berichten naar kaarten: filterregels toepassen, scoren, hetzelfde nieuws bundelen en spreiden.
+import { bevestiging, type Bevestiging } from './bevestiging';
 import { beoordeel, type Beoordeling, type Regel } from './filters';
 import type { Item, Samengevoegd } from './inhoud';
-import { bundel, score, spreid, uurOud } from './rangorde';
+import { geschikt, persoonlijk, selectiviteit, type Persoonlijk, type Profiel, type Scope } from './persoonlijk';
+import { bundel, score, spreid, uurOud } from './rangorde.ts';
 
-export type Kaart = { item: Item; ook: Item[]; b: Beoordeling; score: number; nieuwst: string };
+export type Kaart = { item: Item; ook: Item[]; b: Beoordeling; score: number; nieuwst: string; p: Persoonlijk; bevestiging: Bevestiging };
+
+export type KaartOpties = {
+  breed?: boolean;
+  profiel?: Profiel;
+  naam?: (scope: Scope, doel: string) => string;
+  vertrouwen?: Map<string, number>;
+};
 
 const redactie = (i: Item) => i.uitgever ?? i.bron;
 
@@ -11,16 +20,26 @@ const redactie = (i: Item) => i.uitgever ?? i.bron;
  * Kaarten in volgorde van score. Breed = ook verborgen berichten (gedimd).
  * Een zoekterm negeert verberg-regels niet hier; dat doet de zoekpagina zelf.
  */
-export function kaarten(items: Item[], regels: Regel[], nu: Date, { breed = false } = {}): Kaart[] {
-  const beoordeeld = items.map((item) => ({ item, b: beoordeel(item, regels) })).filter((x) => breed || x.b.zichtbaar);
+export function kaarten(items: Item[], regels: Regel[], nu: Date, { breed = false, profiel, naam, vertrouwen }: KaartOpties = {}): Kaart[] {
+  const s = profiel ? selectiviteit(profiel.signalen) : 0;
+  const beoordeeld = items
+    .map((item) => ({ item, b: beoordeel(item, regels), p: persoonlijk(item, profiel, nu, naam) }))
+    .filter((x) => breed || (x.b.zichtbaar && geschikt(x.item, x.p, s)));
   const perId = new Map(beoordeeld.map((x) => [x.item.id, x]));
-  const opScore = [...beoordeeld].sort((a, z) => score(z.item, z.b.gewicht, nu) - score(a.item, a.b.gewicht, nu));
+  const sc = (x: (typeof beoordeeld)[number], extraBronnen = 0) => score(x.item, x.b.gewicht + x.p.extra, nu, extraBronnen) * x.p.factor;
+  const opScore = [...beoordeeld].sort((a, z) => sc(z) - sc(a));
+  const vertrouwd = (bron: string) => vertrouwen?.get(bron) ?? 0;
   return bundel(opScore.map((x) => x.item)).map(({ hoofd, ook }) => {
-    const b = perId.get(hoofd.id)!.b;
-    const redacties = new Set(ook.map(redactie).filter((r) => r !== redactie(hoofd)));
+    const x = perId.get(hoofd.id)!;
+    const onafhankelijk = new Set(ook.filter((o) => !o.syndicatie).map(redactie).filter((r) => r !== redactie(hoofd)));
     const nieuwst = [hoofd, ...ook].map((i) => i.gepubliceerd).sort().at(-1)!;
-    return { item: hoofd, ook, b, score: score(hoofd, b.gewicht, nu, redacties.size), nieuwst };
+    return { item: hoofd, ook, b: x.b, p: x.p, score: sc(x, onafhankelijk.size), nieuwst, bevestiging: bevestiging(hoofd, ook, vertrouwd) };
   }).sort((a, z) => z.score - a.score);
+}
+
+/** Nieuwste eerst (standaard) of meest relevant eerst. Publicatietijd telt, niet de volgorde van de uitgever. */
+export function sorteerKaarten(lijst: Kaart[], sortering: 'nieuwste' | 'relevant'): Kaart[] {
+  return sortering === 'relevant' ? [...lijst].sort((a, z) => z.score - a.score) : [...lijst].sort((a, z) => z.nieuwst.localeCompare(a.nieuwst));
 }
 
 /** De beste n kaarten, met spreiding over bronnen en hoogstens één kaart per verhaal. */

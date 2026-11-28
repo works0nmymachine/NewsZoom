@@ -165,3 +165,49 @@ Daarna zelf gevonden en opgelost:
 
 - Een echte aanroep van OpenAI of Claude (geen key in de ontwikkelomgeving). De eerste echte achtergrond na het zetten van de key is de test; controleer daarna de kosten in Instellingen tegen het dashboard van de provider.
 - Een externe site als bron toevoegen: de ontwikkelomgeving heeft alleen internet via een proxy, die `veilig-ophalen` bewust niet gebruikt. Op de server speelt dit niet.
+
+## 2026-11-28: 0.4.0 – intelligent nieuws (IMPLEMENTATION_PLAN)
+
+Alle zeven fases uit [IMPLEMENTATION_PLAN](IMPLEMENTATION_PLAN.md) zijn gebouwd, samen met de extra eisen: compacte mobiele UI, tien AI-functies die elk apart in te stellen zijn, uitgebreide modelkeuze (GPT-4.1, mini en nano), impactanalyse per artikel tegen het dossier, en ingeklapte artikellijsten met uitklapbare achtergrond. Niet uitgerold. Zie [CHANGELOG](../CHANGELOG.md) voor wat de lezer merkt.
+
+### Wat waar staat
+
+| Fase | Code |
+| --- | --- |
+| 1 Fundament | `db/migrations/0008_intelligent_nieuws.sql`, `src/lib/sessie.ts` (`rolVoor`, `vereisBeheerder`), `scripts/ai/wachtrij.mjs`, `scripts/ai/uitvoeren.mjs`, `nz_worker_status`, `/beheer`, `.github/workflows/ci.yml` |
+| 2 Bronnen | `scripts/nieuws/normaliseer.mjs`, `scripts/nieuws/poort.mjs`, `scripts/feed-opslaan.mjs`, `scripts/adapters/gdelt.mjs`, `src/lib/bevestiging.ts`, `/beheer/bronnen`, `/meldingen` |
+| 3 AI Control Center | `scripts/ai/taken.mjs` (register, vaste regels, prompt), `scripts/ai/functies.mjs` (tien functies), `scripts/ai/planner.mjs`, `scripts/llm/prijzen.mjs` (modellen), `/beheer/ai`, `/scan/[id]` |
+| 4 Personalisatie | `src/lib/persoonlijk.ts`, `src/lib/profiel.ts`, `src/lib/selectie.ts`, `/a/[id]` (openen), `src/components/signaal-knoppen.tsx`, Mijn filters → Wat NewsZoom heeft geleerd |
+| 5 Volgen en dossiers | `src/lib/verhaallijnen.ts`, `scripts/nieuws/verhaallijnen.mjs`, `/volgen`, `/volgen/[id]`, `/dossier/[sleutel]`, `src/components/impact.tsx` |
+| 6 Vandaag | `src/app/page.tsx`, `src/lib/secties.ts`, `src/lib/snelkoppelingen.ts`, `src/components/klap-sectie.tsx`, `src/components/bewaar-formulier.tsx`, `/instellingen/secties` |
+| 7 Validatie | `src/lib/*.test.ts` (o.a. `ai-integratie.test.ts`, `persoonlijk.test.ts`, `scripts-puur.test.ts`), `vitest.config.ts` |
+
+### Eigen keuzes
+
+- **Beheerders** via `NZ_BEHEERDERS` (e-mail) op de server; zonder die variabele kan in productie niemand gedeelde instellingen wijzigen. Lokaal is de testgebruiker beheerder.
+- **Bestaande feeds** zijn bij de migratie goedgekeurd met besluit "migratie" (zichtbaar in Bronnen beoordelen → Bij migratie goedgekeurd). Feeds in `data/feeds.json` gelden als besluit van de eigenaar. Al het andere (GDELT, Bron toevoegen door een lid, links uit Scan en onderzoek) komt in quarantaine.
+- **Ruwe data apart van afgeleide data**: `nz_feeditems` blijft ruw; classificatie, breaking en samenvatting staan in `nz_artikel_analyse`, persoonlijke scores in `nz_relevantie`.
+- **Regels eerst**: trefwoorden, bundeling en afbakening werken zonder model; AI alleen voor de rest. Zonder API-key werkt alles behalve de AI-stappen. Embeddings zijn niet gebouwd.
+- **Drempels** (afstelbaar, niet getest met echt gebruik): Niet interessant ×0,5 per keer, halfwaarde 30 dagen; impliciet maximaal +0,4; AI-relevantie ±0,6; geleerde voorkeur ±0,8; selectiviteit groeit tot 0,5 bij 100 expliciete signalen; verhaalkoppeling vanaf score 3 (twijfel 1–2, AI koppelt vanaf zekerheid 0,7); breaking-kandidaat vanaf 3 onafhankelijke uitgevers in 3 uur (zonder AI pas vanaf 5); snelkoppeling vanaf score 5, verdringen bij 1,5× zo vaak, hooguit twee.
+- **Standaardmodellen**: zuinig GPT-4.1 mini, gebalanceerd GPT-4.1, geavanceerd GPT-6.2 Sol; Claude Haiku/Sonnet/Opus 5.5 bij Anthropic. Budget per functie telt op tot $10.
+- **CI** alleen handmatig (`workflow_dispatch`), net als de deploy: een push draait niets.
+- **Snelkoppelingen** op Vandaag; andere schermen houden hun vaste knoppen.
+
+### Getest
+
+- Lint, typecheck, productiebuild.
+- 131 unit- en integratietests (1 overgeslagen zonder `NZ_TEST_DB`), waaronder tegen PostgreSQL 16 met een eigen testdatabase: idempotente wachtrij en backoff; alle AI-paden met een nep-model (classificatie regels-eerst, samenvatting uit cache, budget per functie op, 80%-pauze voor achtergrondwerk, functie uit, geen key, model dat niet kan zoeken, Scan met bronpoort en beheerdersmelding, dossier alleen met bewijs en incrementeel, impact, Verfijnen met bronpoort); dedup en syndicatie; bronpoort in de app; regelkoppeling met behoud van afwijzingen; breaking-kandidaten; isolatie tussen accounts; beheerdersrol.
+- Migratie `0008` op een bestaande database met 1053 artikelen: alle feeds en artikelen kregen een uitgever, niets verloren.
+- Worker lokaal met echte feeds: ingest, normalisatie, planner en AI-lus. Zonder key: regels classificeerden 126 artikelen, AI-taken stopten met "Geen API-key", ingest liep door, hartslag van beide lussen actueel.
+- Productiebuild in de browser op 390 px: 17 schermen zonder foutpagina, horizontale scroll of consolefouten. Doorlopen: secties, sortering, Meer laden ter plekke, Niet interessant met Ongedaan maken, sectiepaneel met expliciet opslaan, volgen met conceptafbakening en opslaan als versie, impact aanvragen, uitgever goedkeuren, AI-functie opslaan als versie en test starten, secties bewerken, quarantainebericht niet vindbaar.
+
+### Niet getest en blokkades
+
+- **Echte AI-aanroepen**: geen OpenAI- of Anthropic-key in de ontwikkelomgeving. Model-ID's, prijzen en webzoek-kosten (GPT-4.1: $25 per 1000) komen uit de prijslijst in de code en zijn niet tegen de providers gecontroleerd. Nodig: key op de server, dan per functie **Test uitvoeren** en de kosten vergelijken met het providerdashboard.
+- **GDELT live**: `api.gdeltproject.org` was vanuit de ontwikkelomgeving niet bereikbaar (time-out). De adapter is getest met het gedocumenteerde antwoordformaat. Volume, kosten en kwaliteit moeten op de server worden gemeten; de adapter staat standaard uit.
+- **World News API, AP, Reuters**: niet gebouwd (voorwaarden, dekking en opslagrechten eerst beoordelen).
+- **Precisie** van classificatie, koppeling, breaking en relevantie is niet gemeten met echte data; daarvoor zijn echte AI-uitvoer en een gelabelde set nodig.
+- **Android/Capacitor**: geen Android SDK lokaal; APK niet gebouwd. De app laadt de live site, dus de nieuwe UI komt mee na een deploy; terugknop en toetsenbord in de WebView niet getest.
+- **Migratie en terugdraaien op een kopie van productie**: niet gedaan (geen toegang). `deploy.sh` maakt vóór de migratie een back-up; terugdraaien = vorige release plus herstel van die back-up.
+- **CI-workflow** zelf niet gedraaid (handmatig, kost Actions-minuten).
+- **Onderzoek (Verfijnen, achtergrond) en Scan** gebruiken het webzoeken van de provider; zonder key niet getest met echte resultaten.

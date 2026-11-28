@@ -8,7 +8,19 @@ import { pool } from './db';
 export const SESSIE_COOKIE = 'nz_sessie';
 const GELDIG_DAGEN = 180;
 
-export type Gebruiker = { id: string; email: string | null };
+export type Rol = 'lid' | 'beheerder';
+export type Gebruiker = { id: string; email: string | null; rol: Rol };
+
+/**
+ * Wie is beheerder? De e-mailadressen in NZ_BEHEERDERS (komma's). Zonder die variabele is buiten productie de
+ * lokale testgebruiker beheerder; in productie dan niemand, zodat gedeelde instellingen dicht blijven.
+ */
+export function rolVoor(email: string | null, env: Record<string, string | undefined> = process.env): Rol {
+  const lijst = (env.NZ_BEHEERDERS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+  if (email && lijst.includes(email.toLowerCase())) return 'beheerder';
+  if (!lijst.length && env.NODE_ENV !== 'production' && email === 'test@lokaal') return 'beheerder';
+  return 'lid';
+}
 
 const hash = (token: string) => createHash('sha256').update(token).digest();
 
@@ -44,17 +56,33 @@ export const huidigeGebruiker = cache(async (): Promise<Gebruiker | null> => {
   const token = (await cookies()).get(SESSIE_COOKIE)?.value;
   if (!token || token.length > 100) return null;
   const { rows } = await pool().query(
-    `SELECT g.id, g.email FROM nz_sessies s JOIN nz_gebruikers g ON g.id = s.gebruiker
+    `SELECT g.id, g.email, g.rol FROM nz_sessies s JOIN nz_gebruikers g ON g.id = s.gebruiker
      WHERE s.token_hash = $1 AND s.verloopt_at > now()`,
     [hash(token)],
   );
-  return rows[0] ?? null;
+  const g = rows[0];
+  if (!g) return null;
+  // De rol volgt de serverconfiguratie; de kolom wordt bijgewerkt zodat de worker beheerders kan vinden.
+  const rol = rolVoor(g.email);
+  if (rol !== g.rol) await pool().query(`UPDATE nz_gebruikers SET rol = $2 WHERE id = $1`, [g.id, rol]);
+  return { id: g.id, email: g.email, rol };
 });
 
 export async function vereisGebruiker(): Promise<Gebruiker> {
   const g = await huidigeGebruiker();
   if (!g) redirect('/inloggen');
   return g;
+}
+
+/** Alleen beheerders: gedeelde AI-instellingen, budget en bronbeleid. Server-side, voor elke wijziging. */
+export async function vereisBeheerder(): Promise<Gebruiker> {
+  const g = await vereisGebruiker();
+  if (g.rol !== 'beheerder') throw new GeenToegang();
+  return g;
+}
+
+export class GeenToegang extends Error {
+  constructor() { super('Alleen een beheerder kan dit wijzigen.'); }
 }
 
 export async function stopSessie() {

@@ -8,7 +8,7 @@ import type { Actie, DoelSoort } from '@/lib/filters';
 import { GEBIEDEN } from '@/lib/gebieden';
 import { inhoud } from '@/lib/inhoud';
 import { ACTIES, DOEL_SOORTEN, regelsVan, wisRegel, zetRegel } from '@/lib/regels';
-import { vereisGebruiker } from '@/lib/sessie';
+import { vereisBeheerder, vereisGebruiker } from '@/lib/sessie';
 
 export type RegelUitkomst = {
   vorige: Actie | null;
@@ -41,6 +41,16 @@ export async function regelWijzigen(soort: DoelSoort, id: string, actie: Actie |
     if (o && aantal >= 3 && !regels.some((r) => r.doelSoort === 'onderwerp' && r.doelId === o)) {
       suggestie = { onderwerp: o, naam: inhoud().onderwerpen.get(o)?.naam ?? o, aantal };
     }
+  }
+  // Volgen van een verhaal: ook een verhaallijn (afbakening en levend dossier). Ontvolgen haalt hem weg.
+  if (soort === 'verhaal' && actie === 'meer') {
+    const v = inhoud().verhalen.get(id);
+    if (v) {
+      const { maakVerhaallijn } = await import('@/lib/verhaallijnen');
+      await maakVerhaallijn(g.id, { titel: v.titel, ref: id, trefwoorden: [...new Set((v.koppel ?? []).flat())] });
+    }
+  } else if (soort === 'verhaal' && vorige === 'meer') {
+    await pool().query(`DELETE FROM nz_verhaallijnen WHERE gebruiker = $1 AND verhaal_ref = $2`, [g.id, id]);
   }
   refresh();
   return { vorige, suggestie };
@@ -209,14 +219,18 @@ export async function achtergrondAanvragen(form: FormData) {
     if (r) invoer = invoerVoorBericht(r.item, r.inhoud);
   }
   if (!invoer) throw new Error('Onbekend verhaal of bericht');
-  // Een lopende opdracht niet opnieuw starten; een klare of mislukte wel.
+  // Een lopende opdracht niet opnieuw starten; een klare of mislukte wel. De AI-wachtrij voert hem uit als
+  // functie 'Diepgaand onderzoek', met de instellingen en het budget van die functie.
+  const sleutel = `${soort}:${id}`;
   await pool().query(
     `INSERT INTO nz_achtergronden (sleutel, status, invoer, aangevraagd_door) VALUES ($1, 'wachtend', $2, $3)
      ON CONFLICT (sleutel) DO UPDATE SET status = 'wachtend', invoer = EXCLUDED.invoer, aangevraagd_door = EXCLUDED.aangevraagd_door,
        aangevraagd_at = now(), gestart_at = NULL, fout = NULL
      WHERE nz_achtergronden.status IN ('klaar', 'mislukt')`,
-    [`${soort}:${id}`, invoer, g.id],
+    [sleutel, invoer, g.id],
   );
+  const { zetInWachtrij } = await import('../../scripts/ai/wachtrij.mjs');
+  await zetInWachtrij(pool(), { taak: 'onderzoek', sleutel: `achtergrond:${sleutel}`, invoer: { soort: 'achtergrond', sleutel }, gebruiker: g.id, opnieuw: true });
   revalidatePath(terug.split('?')[0]);
   redirect(terug);
 }
@@ -270,6 +284,12 @@ export async function bronToevoegen(form: FormData) {
   if (bestaand.rows.length) naarBronnen({ doel, bron: 'bestaat' }, anker);
 
   const d = DOELEN[doel];
+  // Bronpoort: een beheerder keurt direct goed; een lid zet de uitgever in quarantaine tot een beheerder beslist.
+  const { uitgeverVoor } = await import('../../scripts/nieuws/poort.mjs');
+  const uitgever = await uitgeverVoor(pool(), { url: v.homepage, naam: naamInvoer || v.titel || titel, via: 'bron-toevoegen' });
+  if (uitgever && g.rol === 'beheerder' && uitgever.status !== 'goedgekeurd') {
+    await pool().query(`UPDATE nz_uitgevers SET status = 'goedgekeurd', besluit_bron = 'beheerder', besluit_door = $2, besluit_at = now() WHERE id = $1`, [uitgever.id, g.id]);
+  }
   const host = new URL(v.homepage).hostname.replace(/^www\./, '');
   const id = `g-${host.replace(/[^a-z0-9]+/gi, '-').toLowerCase().slice(0, 40)}-${crypto.randomUUID().slice(0, 6)}`;
   const naam = (naamInvoer || v.titel || titel || host).slice(0, 200);
@@ -279,13 +299,15 @@ export async function bronToevoegen(form: FormData) {
      VALUES ($1, $2, $3, $4, 'journalistiek', $5, $6, $7, true, 'gebruiker', $8, now(), now())`,
     [id, naam, v.homepage, v.feedUrl, d.reikwijdte, d.gebied, d.onderwerpen, g.id],
   );
-  const nieuw = await slaItemsOp(pool(), id, v.items);
+  await pool().query(`UPDATE nz_feedbronnen SET uitgever_id = $2 WHERE id = $1`, [id, uitgever?.id ?? null]);
+  const nieuw = await slaItemsOp(pool(), id, v.items, { uitgever_id: uitgever?.id ?? null });
   revalidatePath('/', 'layout');
-  naarBronnen({ doel, bron: nieuw ? 'toegevoegd' : 'leeg', n: String(nieuw) }, anker);
+  const goedgekeurd = g.rol === 'beheerder' || uitgever?.status === 'goedgekeurd';
+  naarBronnen({ doel, bron: !goedgekeurd ? 'quarantaine' : nieuw ? 'toegevoegd' : 'leeg', n: String(nieuw) }, anker);
 }
 
 export async function bronWijzig(form: FormData) {
-  await vereisGebruiker();
+  await vereisBeheerder();
   const id = String(form.get('id') ?? '').slice(0, 200);
   const wat = String(form.get('wat'));
   const doel = String(form.get('doel') ?? '').replace(/[^a-z]/g, '');
@@ -300,7 +322,7 @@ export async function bronWijzig(form: FormData) {
 }
 
 export async function aiInstellen(form: FormData) {
-  await vereisGebruiker();
+  await vereisBeheerder();
   const { prijslijst } = await import('../../scripts/llm/prijzen.mjs');
   const lijst = prijslijst() as Record<string, { modellen: Record<string, unknown> }>;
   const provider = String(form.get('provider'));
@@ -317,6 +339,7 @@ export async function aiInstellen(form: FormData) {
     const model = String(form.get(`${p}_model`) ?? '');
     if (lijst[p]?.modellen[model]) await zet(`${p}_model`, model);
   }
-  revalidatePath('/instellingen');
-  naarInstellingen({ ai: 'opgeslagen' }, 'ai');
+  revalidatePath('/', 'layout');
+  const terug = String(form.get('terug') ?? '') === '/beheer/ai' ? '/beheer/ai' : '/instellingen';
+  redirect(`${terug}?ai=opgeslagen#ai`);
 }

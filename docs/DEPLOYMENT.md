@@ -51,3 +51,10 @@ Houd de huidige (`/srv/newszoom/app/.env`) en de vorige tag.
 - Nieuwe feed toevoegen: in de app via **Menu → Bronnen** (per doel, met Bron toevoegen), of vast in `data/feeds.json` (committen en deployen). Zie [BRONNEN](BRONNEN.md).
 - Na een release: open **Menu → Bronnen** en controleer dat de feeds werken en de laatste ophaalronde recent is.
 - AI-achtergrond: zet `OPENAI_API_KEY` (en eventueel `ANTHROPIC_API_KEY`) volgens [SERVER_SETUP §5.1](SERVER_SETUP.md#51-geheimen), dan `newszoom-stack up`. Provider, model en budget wijzig je in **Menu → AI en budget**. In de logs van de worker staat per opdracht `achtergrond … klaar` met de kosten, of `MISLUKT` met de reden.
+
+## 0.4.0
+
+- Zet vóór de deploy `NZ_BEHEERDERS` in `.env.newszoom` (jouw craftstudio-e-mailadres), anders kan niemand de AI-instellingen en het bronbeleid wijzigen.
+- Migratie `0008` keurt de bestaande feeds goed met besluit "migratie". Controleer ze na de deploy in **Menu → Bronnen beoordelen → Bij migratie goedgekeurd**.
+- Controles zonder uitrol (handmatig, kost Actions-minuten): `gh workflow run ci.yml --repo works0nmymachine/NewsZoom --ref main`.
+- Na de deploy: **Menu → Monitoring** toont de hartslag van ingest en AI-wachtrij; **Menu → AI Control Center** per functie **Test uitvoeren**.

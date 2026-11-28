@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { interesseOpslaan, interesseWijzig } from '@/app/acties';
+import { interesseVoorstel } from '@/app/acties-lezer';
+import { verhaallijnenVan } from '@/lib/profiel';
 import { BerichtKaart } from '@/components/bericht-kaart';
 import { Kop } from '@/components/kop';
 import { VerhaalKaart } from '@/components/verhaal-kaart';
@@ -18,15 +20,18 @@ const nieuwsteEerst = (a: Item, b: Item) => b.gepubliceerd.localeCompare(a.gepub
 
 export default async function MijnNieuws({ searchParams }: { searchParams: Zoek }) {
   const z = await searchParams;
-  const { gebruiker, regels, inhoud } = await paginaContext();
-  const interesses = await interessesVan(gebruiker.id);
+  const { gebruiker, regels, inhoud, opties } = await paginaContext();
+  const [interesses, lijnen, voorstellen] = await Promise.all([
+    interessesVan(gebruiker.id), verhaallijnenVan(gebruiker.id),
+    pool().query(`SELECT id, titel, uitleg FROM nz_interessevoorstellen WHERE gebruiker = $1 AND status = 'open' ORDER BY aangemaakt_at DESC LIMIT 3`, [gebruiker.id]).then((r) => r.rows).catch(() => []),
+  ]);
   const lees = await pool().query(`SELECT verhaal, gelezen_at FROM nz_leesmomenten WHERE gebruiker = $1`, [gebruiker.id]);
   const gelezen = new Map<string, Date>(lees.rows.map((r) => [r.verhaal, r.gelezen_at]));
 
   const verhalen = [...inhoud.verhalen.values()].filter((v) => gevolgd({ verhaal: v.id, onderwerpen: v.onderwerpen, bron: '' }, regels));
   const volgOnderwerpen = regels.filter((r) => r.doelSoort === 'onderwerp' && r.actie === 'meer');
   const volgVerhaalIds = new Set(verhalen.map((v) => v.id));
-  const losseBerichten = kaarten(inhoud.items.filter((i) => (!i.verhaal || !volgVerhaalIds.has(i.verhaal)) && gevolgd(i, regels)), regels, new Date()).slice(0, 15);
+  const losseBerichten = kaarten(inhoud.items.filter((i) => (!i.verhaal || !volgVerhaalIds.has(i.verhaal)) && gevolgd(i, regels)), regels, new Date(), opties).slice(0, 15);
 
   const bewerk = z.interesse ? interesses.find((i) => i.id === Number(z.interesse)) : undefined;
   const concept = z.naam ? {
@@ -36,6 +41,33 @@ export default async function MijnNieuws({ searchParams }: { searchParams: Zoek 
   return (
     <main className="pagina">
       <Kop titel="Mijn Nieuws" sub="Verhalen, onderwerpen en interesses die je volgt" />
+
+      {voorstellen.length > 0 && (
+        <section className="sectie">
+          <h2>Misschien ook interessant</h2>
+          <ul className="compact-lijst">
+            {voorstellen.map((v: { id: number; titel: string; uitleg: string }) => (
+              <li key={v.id}>
+                <form action={interesseVoorstel} className="regelrij">
+                  <input type="hidden" name="id" value={v.id} />
+                  <span className="regelrij-doel"><strong>{v.titel}</strong> <span className="zacht">{v.uitleg}</span></span>
+                  <span className="regelrij-knoppen">
+                    <button className="chip" name="wat" value="volgen">Volgen</button>
+                    <button className="chip chip-zacht" name="wat" value="afwijzen">Nee</button>
+                  </span>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {lijnen.length > 0 && (
+        <section className="sectie">
+          <div className="sectie-kop"><h2>Volgen</h2><Link href="/volgen">Alles</Link></div>
+          <p className="snel-links">{lijnen.slice(0, 8).map((l) => <Link key={l.id} className="chip" href={`/dossier/${encodeURIComponent(`verhaallijn:${l.id}`)}`}>{l.titel}{l.status === 'concept' ? ' · concept' : ''}</Link>)}</p>
+        </section>
+      )}
 
       <section className="sectie">
         <h2>Gevolgde verhalen</h2>

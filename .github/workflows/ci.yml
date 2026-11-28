@@ -1,0 +1,43 @@
+# Controles zonder uitrol: lint, typecheck, tests (ook tegen PostgreSQL met migraties) en build.
+# Alleen handmatig, zoals de deploy (een push draait niets; Actions-minuten sparen).
+name: CI NewsZoom
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: newszoom
+          POSTGRES_PASSWORD: newszoom
+          POSTGRES_DB: newszoom
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U newszoom" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://newszoom:newszoom@localhost:5432/newszoom
+      NZ_TEST_DB: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Schema's zoals op de server
+        run: |
+          psql "$DATABASE_URL" -c "CREATE SCHEMA IF NOT EXISTS newszoom; CREATE SCHEMA IF NOT EXISTS newszoom_jobs; ALTER ROLE newszoom SET search_path = newszoom, public;"
+      - name: Migraties (twee keer: idempotent)
+        run: node scripts/migrate.mjs && node scripts/migrate.mjs
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build

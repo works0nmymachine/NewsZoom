@@ -1,5 +1,50 @@
 # Changelog
 
+## [0.4.0] – 28 november 2026: intelligent nieuws
+
+Uitvoering van [IMPLEMENTATION_PLAN](docs/IMPLEMENTATION_PLAN.md). Niet uitgerold. Migratie `0008_intelligent_nieuws.sql` draait bij de deploy. Zet vóór de deploy `NZ_BEHEERDERS` op de server.
+
+### Fundament
+- Rollen: beheerders (`NZ_BEHEERDERS`) wijzigen AI, budget en bronbeleid; elke wijziging wordt server-side gecontroleerd.
+- Eén duurzame AI-wachtrij voor alle functies: idempotent per sleutel, prioriteit, drie pogingen met backoff (1, 4, 16 min), vastgelopen taken terug in de rij. Kosten per functie, model en promptversie.
+- Monitoring (Menu → Monitoring): hartslag van ingest en AI-lus, wachtrij per functie, fouten met Opnieuw proberen, GDELT-status.
+- Geen stille terugval op de voorbeeldset: lukt het laden van live nieuws niet, dan staat dat op Vandaag.
+- CI-workflow (handmatig): lint, typecheck, tests tegen PostgreSQL met migraties (twee keer), build. Geen uitrol.
+
+### Bronnen
+- Uitgevers met goedkeuring: nieuwe uitgevers (uit GDELT, Bron toevoegen, Scan of onderzoek) staan in quarantaine en verschijnen nergens tot een beheerder ze goedkeurt. Bronnen beoordelen met bewijs en voorbeelden; goedkeuren, afwijzen, een week uitstellen, ook meerdere tegelijk.
+- Meldingen in de app met ongelezen-teller; wachtende bronnen als één gebundelde melding.
+- Vertrouwen per uitgever (−2..2) verandert alleen de bevestigingseis; belangrijk nieuws met te weinig onafhankelijke uitgevers krijgt het label *Nog niet bevestigd*. Overgenomen persbureauberichten tellen niet als onafhankelijk.
+- Genormaliseerde artikelen: canonieke URL, uitgever, taal, kopsleutel; geen dubbele opslag van hetzelfde adres; syndicatie gemarkeerd.
+- GDELT als begrensde ontdekstroom (standaard uit): checkpoint, batch per ronde, dagquotum.
+
+### AI Control Center
+- Tien functies in één kader: classificatie, persoonlijke relevantie, verhaalkoppeling, breaking news, voorkeuren leren, samenvatting, tijdlijn en dossier (met impactanalyse), diepgaand onderzoek (Verfijnen), interesses ontdekken, Scan met AI. Per functie: modus, model, eigen instructies (met promptvoorbeeld), trigger, maandbudget, maximale uitvoer, test, versiegeschiedenis en standaard herstellen.
+- Uitgebreide modelkeuze: GPT-4.1, GPT-4.1 mini en GPT-4.1 nano (nano kan niet zoeken), GPT-4o en 4o mini, naast de bestaande modellen.
+- Vaste regels (veiligheid, bewijs, formaat, bronbeleid, budget) altijd in de prompt en door de code gecontroleerd; artikeltekst afgebakend als gegevens.
+- Budget per functie en voor de hele app; boven 80% pauzeert automatisch achtergrondwerk.
+- Regels eerst (trefwoorden, bundeling), model alleen voor de rest.
+
+### Personalisatie
+- Signalen: Interessant, Niet interessant (per bericht, verhaal, onderwerp of bron; stapelt en vervalt), verbergen; openen en zoeken als zwak, begrensd signaal. Ongedaan maken overal.
+- Geleerde voorkeuren zichtbaar en aanpasbaar in Mijn filters.
+- Waarom zie ik dit? met de echte factoren en hun effect.
+- Begint breed, wordt selectiever; groot nieuws en breaking blijven zichtbaar; één ontdekkingsplek per sectie.
+
+### Volgen en dossiers
+- Volgen van een verhaal of brede interesse (vrije tekst) begint direct, met een conceptafbakening. Afbakening inline bewerken naast voorbeelden die erbij horen en erbuiten vallen; expliciet opslaan, versies.
+- Hoort niet bij dit verhaal: alleen voor dat dossier, met Ongedaan maken.
+- Levend dossier uit opgeslagen, goedgekeurde bronnen: kort overzicht, belangrijkste gebeurtenissen, volledige geschiedenis ingeklapt; Verfijnen voegt bevindingen met bronnen toe.
+- Impactanalyse per artikel tegen het dossier: nieuw of herhaling, ernst, voor wie, onzeker.
+
+### Vandaag en interface
+- Breaking bovenaan, dan Volgen en de secties; eigen secties, volgorde, verbergen, aantal, inklappen; Meer laden op dezelfde pagina.
+- Nieuwste eerst standaard, Relevant met één tik. Tekst eerst; afbeeldingen en lettergrootte instelbaar.
+- Sectie-instellingen als paneel over Vandaag, met AI-instructies per sectie en Scan met AI.
+- Adaptieve snelkoppelingen (hooguit twee, met drempel en hysterese, vastpinnen en terugzetten).
+- Expliciet opslaan met waarschuwing bij niet-opgeslagen wijzigingen. Compactere kaarten op de telefoon.
+
+
 ## [0.3.0] – 28 november 2026
 
 Niet uitgerold. Migraties `0006_actualiteit.sql` en `0007_ai_en_bronnen.sql` draaien bij de deploy.

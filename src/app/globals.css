@@ -396,3 +396,117 @@ input:focus, textarea:focus, select:focus, .knop:focus-visible, .chip:focus-visi
 .cat-chip .cat-aantal { font-size: 0.75rem; color: var(--zacht); }
 .cat-rij { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0; }
 .cat-rij form { margin: 0; }
+
+/* ---------- 0.4: intelligent nieuws ---------- */
+html[data-letter="klein"] { font-size: 93.75%; }
+html[data-letter="groot"] { font-size: 112.5%; }
+
+/* Kop: meldingen */
+.bel { position: relative; }
+.teller { position: absolute; top: 2px; right: 0; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--fout); color: #fff; font-size: 0.68rem; font-weight: 700; line-height: 17px; text-align: center; }
+.melding-lijst { list-style: none; padding: 0; margin: 0.5rem 0; }
+.melding-lijst li { border-bottom: 1px solid var(--lijn); }
+.melding-lijst form { margin: 0; }
+.melding-knop { display: grid; gap: 0.1rem; width: 100%; text-align: left; background: none; border: 0; padding: 0.6rem 0.2rem; font: inherit; color: var(--tekst); cursor: pointer; }
+.melding-lijst .ongelezen .melding-knop strong::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 999px; background: var(--accent); margin-right: 0.4rem; vertical-align: middle; }
+.melding-lijst .gelezen { opacity: 0.7; }
+
+/* Compacte lijsten en rijen */
+.compact-lijst { list-style: none; padding: 0; margin: 0.3rem 0; }
+.compact-lijst > li { padding: 0.4rem 0; border-bottom: 1px solid var(--lijn); font-size: 0.9rem; }
+.compact-lijst > li:last-child { border-bottom: 0; }
+.compact-lijst form { display: inline; margin-left: 0.4rem; }
+.snel-links { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; margin: 0.4rem 0; }
+.velden-rij { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.5rem; }
+.twee-kolommen { display: grid; grid-template-columns: 1fr; gap: 0.5rem; }
+@media (min-width: 640px) { .twee-kolommen { grid-template-columns: 1fr 1fr; } }
+.formulier input:not([type="checkbox"]):not([type="radio"]), .formulier textarea { width: 100%; font: inherit; padding: 0.45rem 0.55rem; border: 1px solid var(--lijn); border-radius: 8px; background: var(--vlak); color: var(--tekst); }
+.formulier label.inline { display: flex; align-items: center; gap: 0.5rem; }
+.formulier label.inline select { width: auto; }
+input.smal { width: 4.2rem !important; }
+.keuze.klein span { min-height: 26px; font-size: 0.75rem; padding: 0.1rem 0.5rem; margin-left: 0.4rem; }
+
+/* Expliciet opslaan */
+.bewaar-balk { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.4rem; }
+.niet-opgeslagen { font-size: 0.8rem; font-weight: 700; color: var(--fout); }
+form[data-gewijzigd="ja"] { outline: 2px dashed color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 4px; border-radius: 6px; }
+.vast-onder { position: sticky; bottom: calc(var(--tabbalk) + 8px + env(safe-area-inset-bottom)); background: var(--vlak); border: 1px solid var(--lijn); border-radius: 12px; padding: 0.45rem 0.6rem; box-shadow: var(--schaduw-hoog); z-index: 5; }
+
+/* Bronnen beoordelen */
+.beoordeel-lijst { list-style: none; padding: 0; margin: 0.5rem 0; }
+.beoordeel-rij { padding: 0.55rem 0; border-bottom: 1px solid var(--lijn); }
+.beoordeel-kop { display: flex; gap: 0.5rem; align-items: baseline; cursor: pointer; }
+.beoordeel-kop input { width: 18px; height: 18px; flex: none; }
+.beoordeel-bewijs { margin: 0.15rem 0 0 1.6rem; font-size: 0.8rem; }
+.beoordeel-voorbeelden { margin-left: 1.6rem; font-size: 0.85rem; }
+.vertrouwen { display: inline-flex; gap: 0.3rem; margin: 0.3rem 0 0 1.6rem; }
+.vertrouwen select { font: inherit; font-size: 0.82rem; padding: 0.2rem; border-radius: 8px; border: 1px solid var(--lijn); background: var(--vlak); color: var(--tekst); }
+
+/* AI Control Center */
+.functie-lijst { list-style: none; padding: 0; margin: 0; }
+.functie { border: 1px solid var(--lijn); border-radius: var(--radius); background: var(--vlak); margin: 0.4rem 0; padding: 0.55rem 0.75rem; }
+.functie > summary { cursor: pointer; list-style: none; display: grid; gap: 0.1rem; }
+.functie > summary::-webkit-details-marker { display: none; }
+.functie-kop { display: flex; justify-content: space-between; gap: 0.5rem; align-items: center; }
+.functie-sub { font-size: 0.8rem; }
+.geavanceerd { margin: 0.4rem 0; }
+.geavanceerd > summary { cursor: pointer; font-size: 0.85rem; font-weight: 600; color: var(--accent); }
+.prompt-voorbeeld pre, pre.uitvoer { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.72rem; background: var(--vlak-2); border-radius: 8px; padding: 0.5rem; max-height: 18rem; overflow: auto; }
+
+/* Kaart: factoren, breaking, snelkoppelingen */
+.factoren { list-style: none; padding: 0 !important; margin: 0.3rem 0; font-size: 0.85rem; }
+.factoren li { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.15rem 0; border-bottom: 1px dotted var(--lijn); }
+.label-breaking { background: var(--fout); color: #fff; }
+.snelknop { display: inline-flex; align-items: center; gap: 0.25rem; border: 1px solid var(--lijn); background: var(--vlak); color: var(--tekst); border-radius: 999px; font: inherit; font-size: 0.76rem; padding: 0.15rem 0.55rem; min-height: 30px; cursor: pointer; text-decoration: none; }
+.kaart-knoppen form { margin: 0; display: inline; }
+
+/* Impactanalyse */
+.impact { margin-top: 0.4rem; }
+.impact-kop { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0 0 0.3rem; }
+.impact-kop .label { margin-left: 0; }
+.label-ernst-groot { background: var(--fout); color: #fff; }
+.label-ernst-middel { background: var(--accent-zacht, var(--vlak-2)); }
+
+/* Volgen en afbakening */
+.voorbeelden { border: 1px solid var(--lijn); border-radius: 10px; padding: 0.4rem 0.6rem; margin: 0.3rem 0; }
+.voorbeelden legend { font-weight: 700; font-size: 0.82rem; padding: 0 0.3rem; }
+.voorbeeld-rij { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.3rem 0.6rem; padding: 0.35rem 0; border-bottom: 1px solid var(--lijn); }
+.voorbeeld-rij:last-child { border-bottom: 0; }
+.voorbeeld-titel { flex: 1 1 14rem; font-size: 0.88rem; }
+.segment-keuze { position: relative; }
+.segment-keuze input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.segment-keuze span { display: inline-flex; align-items: center; min-height: 30px; padding: 0.15rem 0.65rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+.segment-keuze input:checked + span { background: var(--accent); color: var(--accent-tekst); }
+.segment-keuze input:focus-visible + span { outline: 2px solid var(--accent); }
+.tijdlijn .bewijs a { color: var(--zacht); }
+
+/* Vandaag: secties */
+.vandaag-balk { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin: 0.2rem 0 0.4rem; font-size: 0.85rem; }
+.vandaag-sectie { position: relative; margin: 0.9rem 0; }
+.vandaag-sectie > details > summary { list-style: none; cursor: pointer; padding-right: 2.6rem; display: flex; align-items: baseline; gap: 0.5rem; justify-content: flex-start; }
+.vandaag-sectie > details > summary::-webkit-details-marker { display: none; }
+.vandaag-sectie > details > summary::after { content: "▾"; color: var(--zacht); font-size: 0.8rem; transition: transform 0.15s; }
+.vandaag-sectie > details:not([open]) > summary::after { transform: rotate(-90deg); }
+.sectie-aantal { font-size: 0.8rem; }
+.sectie-acties { position: absolute; top: -0.35rem; right: 0; }
+.vandaag-sectie[data-soort="breaking"] .kaart { border-left: 3px solid var(--fout); }
+.meer-laden { margin: 0.3rem 0 0; text-align: center; }
+.vandaag-voet { text-align: center; margin-top: 1.5rem; }
+.secties-tabel td, .secties-tabel th { vertical-align: middle; }
+.scan-lijst { list-style: none; padding: 0; }
+
+/* Nieuw: even oplichten, dan vervagen */
+.kaart-nieuw { animation: nieuw-vervaag 6s ease-out 1 both; }
+@keyframes nieuw-vervaag { from { box-shadow: inset 3px 0 0 var(--nieuw), 0 0 0 2px color-mix(in srgb, var(--nieuw) 35%, transparent); } to { box-shadow: inset 3px 0 0 var(--nieuw), var(--schaduw); } }
+@media (prefers-reduced-motion: reduce) { .kaart-nieuw { animation: none; } }
+
+/* Compact op de telefoon */
+@media (max-width: 640px) {
+  .pagina { padding-left: 0.75rem; padding-right: 0.75rem; }
+  .kop h1 { font-size: 1.35rem; }
+  .sectie { margin: 0.9rem 0; }
+  .kaart { padding: 0.6rem 0.75rem 0.45rem; margin: 0.4rem 0; }
+  .kaart-titel { font-size: 0.98rem; }
+  .blok { padding: 0.7rem 0.8rem; }
+  .kaart-samenvatting { font-size: 0.9rem; }
+}

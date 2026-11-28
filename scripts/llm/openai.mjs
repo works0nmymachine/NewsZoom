@@ -1,4 +1,4 @@
-// OpenAI via de officiële SDK: Responses API met de web_search tool.
+// OpenAI via de officiële SDK: Responses API, met de web_search tool alleen als maxZoek > 0.
 import OpenAI from 'openai';
 
 export async function vraagOpenAI({ model, systeem, prompt, maxUitvoer, maxZoek, apiKey = process.env.OPENAI_API_KEY }) {
@@ -7,8 +7,7 @@ export async function vraagOpenAI({ model, systeem, prompt, maxUitvoer, maxZoek,
     model,
     instructions: systeem,
     input: prompt,
-    tools: [{ type: 'web_search' }],
-    max_tool_calls: maxZoek,
+    ...(maxZoek > 0 ? { tools: [{ type: 'web_search' }], max_tool_calls: maxZoek } : {}),
     max_output_tokens: maxUitvoer,
   });
   const u = r.usage ?? {};

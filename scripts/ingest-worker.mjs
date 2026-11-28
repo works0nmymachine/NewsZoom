@@ -1,15 +1,20 @@
-// Ingest-worker: haalt de bronnen uit data/feeds.json periodiek op en bewaart nieuwe of gewijzigde
-// berichten in nz_feeditems. Houdt per bron de laatste (geslaagde) controle bij. Haalt ook koersen op.
-// Voert ook aangevraagde achtergronddossiers uit (nz_achtergronden), binnen het maandbudget.
-// Gebruik: node scripts/ingest-worker.mjs [--once]
+// Ingest-worker: haalt de bronnen uit data/feeds.json periodiek op (RSS/Atom), optioneel GDELT als brede
+// ontdekstroom, en bewaart genormaliseerde artikelen. Houdt per bron de laatste controle bij en haalt koersen op.
+// Daarnaast, los van de ingest: de planner (regels en automatische AI-taken) en de AI-wachtrij. Een AI-fout
+// stopt de ingest nooit. Gebruik: node scripts/ingest-worker.mjs [--once]
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import pg from 'pg';
+import { haal as haalGdelt } from './adapters/gdelt.mjs';
+import { plan } from './ai/planner.mjs';
+import { voerTaakUit } from './ai/uitvoeren.mjs';
+import { pakVolgende } from './ai/wachtrij.mjs';
 import { negeren, parseFeed } from './feed-parser.mjs';
-import { haalAlles } from './koersen-ophalen.mjs';
-import { maakAchtergrond } from './achtergrond.mjs';
-import { veiligOphalen } from './veilig-ophalen.mjs';
 import { slaItemsOp } from './feed-opslaan.mjs';
+import { haalAlles } from './koersen-ophalen.mjs';
+import { domeinVan } from './nieuws/normaliseer.mjs';
+import { uitgeverVoor } from './nieuws/poort.mjs';
+import { veiligOphalen } from './veilig-ophalen.mjs';
 
 const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), '..');
 const MINUTEN = Number(process.env.NZ_INGEST_MINUTEN ?? 20);
@@ -18,8 +23,17 @@ const BEWAAR_DAGEN = Number(process.env.NZ_BEWAAR_DAGEN ?? 60);
 const UA = process.env.NZ_USER_AGENT ?? 'Mozilla/5.0 (compatible; NewsZoom/0.1; +https://newszoom.craftstudio.work)';
 const eenmalig = process.argv.includes('--once');
 
-const db = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+const db = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 3 });
 const log = (...a) => console.log(new Date().toISOString(), ...a);
+const VERSIE = process.env.APP_COMMIT ?? 'onbekend';
+
+async function hartslag(naam, info = {}) {
+  await db.query(
+    `INSERT INTO nz_worker_status (naam, versie, info) VALUES ($1, $2, $3)
+     ON CONFLICT (naam) DO UPDATE SET hartslag_at = now(), versie = EXCLUDED.versie, info = nz_worker_status.info || EXCLUDED.info`,
+    [naam, VERSIE, info],
+  ).catch(() => {});
+}
 
 async function bronnenBijwerken() {
   const { bronnen } = JSON.parse(await readFile(path.join(ROOT, 'data', 'feeds.json'), 'utf8'));
@@ -31,6 +45,18 @@ async function bronnenBijwerken() {
          gebied = $7, onderwerpen = $8, taal = $9, uitgever = $10, actief = true`,
       [b.id, b.naam, b.homepage, b.feed, b.soort, b.reikwijdte, b.gebied ?? null, b.onderwerpen ?? [], b.taal ?? 'nl', b.uitgever ?? null],
     );
+  }
+  // Uitgevers van geconfigureerde feeds: vastgelegd in de repo door de eigenaar, dus goedgekeurd met besluit_bron
+  // 'configuratie'. Bestaande uitgevers houden hun status (een afwijzing blijft staan).
+  for (const b of bronnen) {
+    const domein = domeinVan(b.homepage);
+    if (!domein) continue;
+    await db.query(
+      `INSERT INTO nz_uitgevers (domein, naam, taal, status, ontdekt_via, besluit_bron, besluit_at) VALUES ($1, $2, $3, 'goedgekeurd', 'configuratie', 'configuratie', now())
+       ON CONFLICT (domein) DO NOTHING`,
+      [domein, b.uitgever ?? b.naam, b.taal ?? 'nl'],
+    );
+    await db.query(`UPDATE nz_feedbronnen SET uitgever_id = (SELECT id FROM nz_uitgevers WHERE domein = $2) WHERE id = $1 AND uitgever_id IS NULL`, [b.id, domein]);
   }
   // Alleen bronnen uit het bestand uitzetten; bronnen die gebruikers toevoegden blijven staan.
   await db.query(`UPDATE nz_feedbronnen SET actief = false WHERE herkomst = 'bestand' AND NOT (id = ANY($1))`, [bronnen.map((b) => b.id)]);
@@ -56,7 +82,7 @@ async function haalBron(b, config) {
     const tekst = await r.text();
     if (tekst.length > 5_000_000) throw new Error('Feed te groot');
     const items = parseFeed(tekst).filter((i) => !negeren(i, config?.negeer));
-    const nieuw = await slaItemsOp(db, b.id, items);
+    const nieuw = await slaItemsOp(db, b.id, items, { uitgever_id: b.uitgever_id, taal: b.taal });
     await db.query(
       `UPDATE nz_feedbronnen SET laatste_controle = now(), laatste_succes = now(), laatste_fout = NULL, etag = $2, last_modified = $3,
          laatste_aantal = $4 WHERE id = $1`,
@@ -112,34 +138,54 @@ async function rondeKoersen() {
   }
 }
 
-// Achtergrond op aanvraag: één opdracht tegelijk; een vastgelopen opdracht gaat na 20 minuten terug in de rij.
-async function volgendeAchtergrond() {
-  await db.query(`UPDATE nz_achtergronden SET status = 'wachtend', gestart_at = NULL
-                   WHERE status = 'bezig' AND gestart_at < now() - interval '20 minutes'`);
-  const { rows } = await db.query(
-    `UPDATE nz_achtergronden SET status = 'bezig', gestart_at = now(), fout = NULL
-     WHERE sleutel = (SELECT sleutel FROM nz_achtergronden WHERE status = 'wachtend' ORDER BY aangevraagd_at LIMIT 1 FOR UPDATE SKIP LOCKED)
-     RETURNING sleutel, invoer`,
-  );
-  const opdracht = rows[0];
-  if (!opdracht) return false;
-  log('achtergrond', opdracht.sleutel, 'gestart');
+// GDELT: alleen als een beheerder de adapter heeft aangezet (nz_adapter_status). Begrensd en hervatbaar.
+async function rondeGdelt() {
+  const st = (await db.query(`SELECT * FROM nz_adapter_status WHERE adapter = 'gdelt'`)).rows[0];
+  if (!st?.aan) return;
   try {
-    const { vraagOpenAI } = await import('./llm/openai.mjs');
-    const { vraagAnthropic } = await import('./llm/anthropic.mjs');
-    const vandaag = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam' }).format(new Date());
-    const r = await maakAchtergrond(db, opdracht, { aanroepen: { openai: vraagOpenAI, anthropic: vraagAnthropic }, vandaag });
+    const ophalen = (url) => veiligOphalen(url, { headers: { 'user-agent': UA, accept: 'application/json' }, timeoutMs: 30000, maxBytes: 5_000_000 });
+    const r = await haalGdelt(st.checkpoint, st.instellingen, { ophalen });
+    let nieuw = 0;
+    for (const a of r.artikelen) {
+      const u = await uitgeverVoor(db, { url: a.canonieke_url, naam: a.domein, land: a.land, taal: a.taal, via: 'gdelt' });
+      if (!u || u.status === 'afgewezen') continue; // afgewezen uitgevers blijven buiten
+      await db.query(`UPDATE nz_uitgevers SET aantal_artikelen = aantal_artikelen + 1 WHERE id = $1`, [u.id]);
+      nieuw += await slaItemsOp(db, null, [{ ...a, uitgever_id: u.id }], { adapter: 'gdelt' });
+    }
     await db.query(
-      `UPDATE nz_achtergronden SET status = 'klaar', inhoud = $2, provider = $3, model = $4, kosten_usd = $5, klaar_at = now() WHERE sleutel = $1`,
-      [opdracht.sleutel, r.inhoud, r.provider, r.model, r.kosten_usd],
+      `UPDATE nz_adapter_status SET checkpoint = $1, laatste_run_at = now(), laatste_fout = NULL, laatste_aantal = $2, totaal = totaal + $2 WHERE adapter = 'gdelt'`,
+      [r.checkpoint, nieuw],
     );
-    log('achtergrond', opdracht.sleutel, 'klaar', r.provider, r.model, `$${r.kosten_usd}`);
+    log('gdelt', r.info, `nieuw ${nieuw}`);
   } catch (e) {
-    const fout = String(e?.message ?? e).slice(0, 500);
-    await db.query(`UPDATE nz_achtergronden SET status = 'mislukt', fout = $2, klaar_at = now() WHERE sleutel = $1`, [opdracht.sleutel, fout]);
-    log('achtergrond', opdracht.sleutel, 'MISLUKT', fout);
+    await db.query(`UPDATE nz_adapter_status SET laatste_run_at = now(), laatste_fout = $1 WHERE adapter = 'gdelt'`, [String(e?.message ?? e).slice(0, 300)]);
+    log('gdelt', 'MISLUKT', e?.message ?? e);
   }
-  return true;
+}
+
+// AI-wachtrij: één taak tegelijk, los van de ingest. Zonder taak: 5 seconden wachten.
+async function lusAi() {
+  const { vraagOpenAI } = await import('./llm/openai.mjs');
+  const { vraagAnthropic } = await import('./llm/anthropic.mjs');
+  const aanroepen = { openai: vraagOpenAI, anthropic: vraagAnthropic };
+  let laatstePlan = 0;
+  while (!gestopt) {
+    try {
+      if (Date.now() - laatstePlan > 60_000) {
+        const gepland = await plan(db);
+        if (gepland.length) log('planner', gepland.join(', '));
+        laatstePlan = Date.now();
+        await hartslag('ai', { laatste_plan: new Date().toISOString() });
+      }
+      const taak = await pakVolgende(db);
+      if (!taak) { await new Promise((r) => setTimeout(r, 5000)); continue; }
+      const r = await voerTaakUit(db, taak, { aanroepen });
+      log('ai', taak.taak, taak.sleutel, r.status, r.kosten_usd != null ? `$${r.kosten_usd}` : '', r.fout ?? '');
+    } catch (e) {
+      log('ai', 'MISLUKT', e?.message ?? e);
+      await new Promise((r) => setTimeout(r, 10000));
+    }
+  }
 }
 
 const veilig = (naam, fn) => fn().catch((e) => log(naam, 'MISLUKT', e?.message ?? e));
@@ -147,17 +193,15 @@ const veilig = (naam, fn) => fn().catch((e) => log(naam, 'MISLUKT', e?.message ?
 let gestopt = false;
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { gestopt = true; });
 
-async function lusAchtergronden() {
-  while (!gestopt) {
-    const gedaan = await volgendeAchtergrond().catch((e) => { log('achtergrond', 'MISLUKT', e?.message ?? e); return false; });
-    if (!gedaan) await new Promise((r) => setTimeout(r, 5000));
-  }
-}
-const achtergronden = eenmalig ? Promise.resolve() : lusAchtergronden();
+await hartslag('ingest', { gestart: new Date().toISOString() });
+const ai = eenmalig ? Promise.resolve() : lusAi();
 
 let laatsteKoers = 0;
 do {
   await veilig('feeds', rondeFeeds);
+  await veilig('gdelt', rondeGdelt);
+  await hartslag('ingest', { laatste_ronde: new Date().toISOString() });
+  if (eenmalig) await veilig('planner', () => plan(db));
   if (Date.now() - laatsteKoers > KOERS_UREN * 3600_000) {
     await veilig('koersen', rondeKoersen);
     laatsteKoers = Date.now();
@@ -165,5 +209,5 @@ do {
   if (eenmalig) break;
   for (let s = 0; s < MINUTEN * 60 && !gestopt; s++) await new Promise((r) => setTimeout(r, 1000));
 } while (!gestopt);
-await achtergronden;
+await ai;
 await db.end();

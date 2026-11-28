@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { Meldingen } from '@/components/meldingen';
 import { Nav } from '@/components/nav';
 import { Verversen } from '@/components/verversen';
+import { instellingenVan } from '@/lib/instellingen';
 import { huidigeGebruiker } from '@/lib/sessie';
 import './globals.css';
 
@@ -27,8 +28,9 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [gebruiker, jar] = await Promise.all([huidigeGebruiker().catch(() => null), cookies()]);
   const thema = jar.get('nz_thema')?.value;
+  const letter = gebruiker ? (await instellingenVan(gebruiker.id)).lettergrootte : 'normaal';
   return (
-    <html lang="nl" data-theme={thema === 'licht' ? 'light' : thema === 'donker' ? 'dark' : undefined}>
+    <html lang="nl" data-theme={thema === 'licht' ? 'light' : thema === 'donker' ? 'dark' : undefined} data-letter={letter !== 'normaal' ? letter : undefined}>
       <body className={gebruiker ? 'met-tabbalk' : undefined}>
         <Meldingen>
           {children}

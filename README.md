@@ -4,7 +4,7 @@ Volg wat je boeit. Zie wat er verandert.
 
 NewsZoom is een concept voor een persoonlijke nieuwsapp. Je kiest zelf welke onderwerpen en verhalen in je feed komen. Bij iedere update kun je uitzoomen naar de afgelopen week, de afgelopen maanden of het hele verhaal. In Finance doe je hetzelfde voor koersbewegingen en het nieuws eromheen. In Agenda zie je geplande evenementen, reisinformatie en filmreleases die bij je voorkeuren passen. Met de Uitagenda ontdek je wat er vandaag, deze week of deze maand te doen is in een stad of land.
 
-**Status (28 november 2026):** versie 0.1 draait op https://newszoom.craftstudio.work. Versie 0.3.0 staat op `main`, lokaal getest, nog niet uitgerold: actueel nieuws uit 30 feeds, onderwerpen en bundeling, filteren met Ongedaan maken, zoeken, nieuwe navigatie (0.2.0), plus achtergrond op aanvraag met AI (budget en tokenteller), bronnen per doel toevoegen, filters per sectie en agendacategorieën met kleur en pictogram (0.3.0). Zie [CHANGELOG](CHANGELOG.md).
+**Status (28 november 2026):** versie 0.1 draait op https://newszoom.craftstudio.work. Versie 0.4.0 staat op `main`, lokaal getest, nog niet uitgerold. 0.4.0: intelligent nieuws volgens [IMPLEMENTATION_PLAN](docs/IMPLEMENTATION_PLAN.md) (AI Control Center met tien functies, bronnen met goedkeuring, personalisatie, levende dossiers, nieuwe Vandaag). Eerder: actueel nieuws uit 30 feeds, onderwerpen en bundeling, filteren met Ongedaan maken, zoeken, nieuwe navigatie (0.2.0), plus achtergrond op aanvraag met AI (budget en tokenteller), bronnen per doel toevoegen, filters per sectie en agendacategorieën met kleur en pictogram (0.3.0). Zie [CHANGELOG](CHANGELOG.md).
 
 ## Zo ziet het eruit
 

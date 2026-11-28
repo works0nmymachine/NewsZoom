@@ -6,14 +6,21 @@ import { useEffect, useRef, useState } from 'react';
 import { Icoon, type IcoonNaam } from './iconen';
 
 export const MENU: { href: string; naam: string; icoon: IcoonNaam }[] = [
+  { href: '/volgen', naam: 'Volgen', icoon: 'volgen' },
   { href: '/filters', naam: 'Mijn filters', icoon: 'filter' },
   { href: '/bronnen', naam: 'Bronnen', icoon: 'bronnen' },
   { href: '/instellingen', naam: 'Instellingen', icoon: 'instellingen' },
   { href: '/instellingen#ai', naam: 'AI en budget', icoon: 'info' },
 ];
 
+const BEHEER: typeof MENU = [
+  { href: '/beheer/ai', naam: 'AI Control Center', icoon: 'ai' },
+  { href: '/beheer/bronnen', naam: 'Bronnen beoordelen', icoon: 'bronnen' },
+  { href: '/beheer', naam: 'Monitoring', icoon: 'grafiek' },
+];
+
 /** Menu rechtsboven: filters, bronnen, instellingen en uitloggen. Sluit met Escape, een tik ernaast of na navigatie. */
-export function HoofdMenu() {
+export function HoofdMenu({ beheerder = false }: { beheerder?: boolean }) {
   const [open, zetOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const pad = usePathname();
@@ -32,7 +39,7 @@ export function HoofdMenu() {
       </button>
       {open && (
         <div className="menu-lijst" id="hoofdmenu">
-          {MENU.map((m) => (
+          {[...MENU, ...(beheerder ? BEHEER : [])].map((m) => (
             <Link key={m.href} href={m.href} className="menu-item" aria-current={!m.href.includes('#') && pad.startsWith(m.href) ? 'page' : undefined} onClick={() => zetOpen(false)}>
               <Icoon naam={m.icoon} />{m.naam}
             </Link>

@@ -24,6 +24,12 @@ const PADEN = {
   plus: <path d="M12 5v14M5 12h14" />,
   min: <path d="M5 12h14" />,
   laag: <><path d="M12 4l9 5-9 5-9-5z" /><path d="M3 14l9 5 9-5" /></>,
+  bel: <><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 20a2 2 0 0 0 4 0" /></>,
+  ai: <><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" /><path d="M18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z" /></>,
+  volgen: <><path d="M5 4h14v16l-7-4-7 4z" /></>,
+  duim: <><path d="M7 11v9H4v-9zM7 11l4-7a2 2 0 0 1 3 2l-1 4h6a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 17.8 20H7" /></>,
+  nietduim: <><path d="M7 13V4H4v9zM7 13l4 7a2 2 0 0 0 3-2l-1-4h6a2 2 0 0 0 2-2.3l-1.2-6A2 2 0 0 0 17.8 4H7" /></>,
+  speld: <><path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7" /></>,
 } as const;
 
 export type IcoonNaam = keyof typeof PADEN;

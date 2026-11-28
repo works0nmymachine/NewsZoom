@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { pool } from '@/lib/db';
 import { bronVoorstellen } from '@/app/acties';
 import { BerichtKaart } from '@/components/bericht-kaart';
 import { Icoon } from '@/components/iconen';
@@ -29,11 +30,13 @@ const lijst = (v: string | string[] | undefined) => (Array.isArray(v) ? v : v ? 
 
 export default async function Ontdekken({ searchParams }: { searchParams: Zoek }) {
   const p = await searchParams;
-  const { gebruiker, regels, inhoud } = await paginaContext();
+  const { gebruiker, regels, inhoud, opties } = await paginaContext();
   const [vers, instellingen, vorigBezoek] = await Promise.all([versheid(), instellingenVan(gebruiker.id), bezoek(gebruiker.id)]);
   const nu = new Date();
 
   const q = (een(p.q) ?? '').trim().slice(0, 100);
+  // Zoeken is een zwak signaal voor de personalisatie (begrensd; zie src/lib/persoonlijk.ts).
+  if (q.length >= 3) await pool().query(`INSERT INTO nz_signalen (gebruiker, soort, scope, doel) VALUES ($1, 'zoek', 'term', $2)`, [gebruiker.id, q.slice(0, 80)]).catch(() => {});
   const rWaarde = een(p.r);
   const r = (rWaarde && rWaarde in REIKWIJDTE ? rWaarde : q ? 'alles' : 'nederland') as keyof typeof REIKWIJDTE;
   const breed = een(p.weergave) === 'breed';
@@ -73,7 +76,7 @@ export default async function Ontdekken({ searchParams }: { searchParams: Zoek }
   }
 
   // Een zoekterm negeert je verberg-regels: wat je zoekt, wil je vinden. Die berichten krijgen een label.
-  const alles = kaarten(items, regels, nu, { breed: breed || !!q });
+  const alles = kaarten(items, regels, nu, { ...opties, breed: breed || !!q });
   const verborgen = !breed && !q ? items.filter((i) => !beoordeel(i, regels).zichtbaar).length : 0;
   const belangrijkst = gefilterd ? [] : top(alles.filter((k) => k.b.zichtbaar), 5);
   // De lijst staat per dag; daarom op tijd snijden, zodat "Meer berichten" onderaan aanvult.

@@ -22,6 +22,8 @@ COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
 COPY --from=build --chown=node:node /app/scripts ./scripts
+# Pure modules (herkenning, rangorde) die de worker deelt met de app; Node 22 leest .ts zonder build.
+COPY --from=build --chown=node:node /app/src/lib ./src/lib
 COPY --from=build --chown=node:node /app/db ./db
 COPY --from=build --chown=node:node /app/data ./data
 COPY --from=worker-deps --chown=node:node /w/node_modules ./scripts/node_modules

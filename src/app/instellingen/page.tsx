@@ -1,7 +1,12 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { gebiedKiezen, themaKiezen } from '@/app/acties';
+import { snelkoppelingInstellen, weergaveOpslaan } from '@/app/acties-lezer';
 import { AiInstellingen } from '@/components/ai-instellingen';
+import { BewaarFormulier } from '@/components/bewaar-formulier';
+import { pool } from '@/lib/db';
+import { SNELACTIES } from '@/lib/snelkoppelingen';
+import { snelkoppelingenVoor } from '@/lib/secties';
 import { Icoon } from '@/components/iconen';
 import { Kop } from '@/components/kop';
 import { OpslaanKnop } from '@/components/opslaan-knop';
@@ -12,9 +17,11 @@ import pakket from '../../../package.json';
 
 export const metadata = { title: 'Instellingen · NewsZoom' };
 
-export default async function Instellingen({ searchParams }: { searchParams: Promise<{ ai?: string }> }) {
+export default async function Instellingen({ searchParams }: { searchParams: Promise<{ ai?: string; weergave?: string }> }) {
   const z = await searchParams;
   const g = await vereisGebruiker();
+  const snel = await snelkoppelingenVoor(g.id, 'vandaag');
+  const gebruik = (await pool().query(`SELECT actie, aantal, vastgepind FROM nz_actiegebruik WHERE gebruiker = $1 AND scherm = 'vandaag'`, [g.id]).catch(() => ({ rows: [] }))).rows as { actie: string; aantal: number; vastgepind: boolean }[];
   const [instellingen, jar] = await Promise.all([instellingenVan(g.id), cookies()]);
   const thema = jar.get('nz_thema')?.value ?? 'systeem';
   const commit = process.env.APP_COMMIT?.slice(0, 7);
@@ -51,7 +58,47 @@ export default async function Instellingen({ searchParams }: { searchParams: Pro
         </form>
       </section>
 
+      <section className="sectie" id="weergave">
+        <h2>Lezen</h2>
+        {z.weergave && <p className="gelukt" role="status">Opgeslagen.</p>}
+        <BewaarFormulier action={weergaveOpslaan} className="formulier blok">
+          <fieldset className="filtergroep"><legend>Volgorde op Vandaag</legend><div className="keuzes">
+            <label className="keuze"><input type="radio" name="sortering" value="nieuwste" defaultChecked={instellingen.sortering === 'nieuwste'} /><span>Nieuwste eerst</span></label>
+            <label className="keuze"><input type="radio" name="sortering" value="relevant" defaultChecked={instellingen.sortering === 'relevant'} /><span>Meest relevant</span></label>
+          </div></fieldset>
+          <fieldset className="filtergroep"><legend>Lettergrootte</legend><div className="keuzes">
+            {[['klein', 'Klein'], ['normaal', 'Normaal'], ['groot', 'Groot']].map(([k, n]) => (
+              <label key={k} className="keuze"><input type="radio" name="lettergrootte" value={k} defaultChecked={instellingen.lettergrootte === k} /><span>{n}</span></label>
+            ))}
+          </div></fieldset>
+          <label className="keuze"><input type="checkbox" name="afbeeldingen" defaultChecked={instellingen.afbeeldingen} /><span>Kleine afbeeldingen tonen (standaard alleen tekst)</span></label>
+          <label className="keuze"><input type="checkbox" name="geschiedenis" defaultChecked={instellingen.geschiedenis} /><span>Leesgeschiedenis bijhouden</span></label>
+        </BewaarFormulier>
+        <p className="zacht"><Link href="/instellingen/secties">Secties van Vandaag aanpassen</Link> · <Link href="/volgen">Gevolgde verhalen</Link></p>
+      </section>
+
+      <section className="sectie" id="snelkoppelingen">
+        <h2>Snelkoppelingen</h2>
+        <p className="zacht">Acties die je vaak via ⋯ gebruikt, verschijnen vanzelf als knop op de kaarten (hooguit twee, op een vaste plek). Vastpinnen kan ook.</p>
+        <ul className="compact-lijst">
+          {(Object.keys(SNELACTIES) as (keyof typeof SNELACTIES)[]).map((a) => {
+            const u = gebruik.find((x) => x.actie === a);
+            return (
+              <li key={a}>
+                <form action={snelkoppelingInstellen} className="regelrij">
+                  <input type="hidden" name="scherm" value="vandaag" /><input type="hidden" name="actie" value={a} />
+                  <span className="regelrij-doel">{SNELACTIES[a]} <span className="zacht">{u ? `${u.aantal}× gebruikt` : 'niet gebruikt'}{snel.includes(a) ? ' · nu als knop' : ''}</span></span>
+                  <button className="chip" name="wat" value={u?.vastgepind ? 'los' : 'pin'} aria-pressed={!!u?.vastgepind}>{u?.vastgepind ? 'Vastgepind' : 'Vastpinnen'}</button>
+                </form>
+              </li>
+            );
+          })}
+        </ul>
+        <form action={snelkoppelingInstellen}><input type="hidden" name="scherm" value="vandaag" /><button className="chip chip-zacht" name="wat" value="reset">Alles terugzetten</button></form>
+      </section>
+
       <AiInstellingen status={z.ai} />
+      {g.rol === 'beheerder' && <p className="snel-links"><Link className="chip" href="/beheer/ai">AI Control Center</Link><Link className="chip" href="/beheer/bronnen">Bronnen beoordelen</Link><Link className="chip" href="/beheer">Monitoring</Link></p>}
 
       <section className="sectie">
         <h2>Nieuws</h2>

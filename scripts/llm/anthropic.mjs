@@ -15,7 +15,7 @@ export async function vraagAnthropic({ model, systeem, prompt, maxUitvoer, maxZo
       max_tokens: maxUitvoer,
       system: systeem,
       messages,
-      tools: [{ type: 'web_search_20260209', name: 'web_search', max_uses: maxZoek }],
+      ...(maxZoek > 0 ? { tools: [{ type: 'web_search_20260209', name: 'web_search', max_uses: maxZoek }] } : {}),
       output_config: { effort: 'medium' },
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',

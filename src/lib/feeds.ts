@@ -47,35 +47,67 @@ const ontsleutel = (t: string) => t
 const herkend = new Map<string, { onderwerpen: Herkomst[]; verhaal?: string }>();
 let herkendVoor: Samengevoegd | null = null;
 
-/** Voorbeeldset plus berichten van de afgelopen 7 dagen uit de ingest-worker, met onderwerpen en verhalen. */
+type Rij = {
+  id: string; bron: string | null; url: string; titel: string; samenvatting: string; gepubliceerd: Date; opgehaald_at: Date; afbeelding: string | null;
+  categorieen: string[] | null; taal: string | null; land: string | null; syndicatie_van: string | null; uitgever_id: string; uitgever_naam: string;
+  uitgever_domein: string; vertrouwen: number; ai_onderwerpen: string[] | null; ai_belang: string | null; breaking: boolean | null;
+  breaking_reden: string | null; ai_samenvatting: string | null;
+};
+
+/**
+ * Voorbeeldset plus berichten van de afgelopen 7 dagen, met onderwerpen en verhalen. Alleen berichten van
+ * goedgekeurde uitgevers (bronpoort). Lukt het laden niet, dan staat dat in liveFout: geen stille terugval.
+ */
 export const inhoudMetFeeds = cache(async (): Promise<Samengevoegd> => {
   const basis = inhoud();
-  const bronnen = await feedBronnen();
-  if (!bronnen.length) return basis;
-  const { rows } = await pool().query(
-    `SELECT id, bron, url, titel, samenvatting, gepubliceerd, afbeelding, categorieen FROM nz_feeditems
-     WHERE gepubliceerd > now() - interval '7 days' AND gepubliceerd < now() + interval '1 hour'
-     ORDER BY gepubliceerd DESC LIMIT 2000`,
-  );
+  let bronnen: FeedBron[];
+  let rows: Rij[];
+  try {
+    bronnen = (await pool().query(`SELECT * FROM nz_feedbronnen WHERE actief ORDER BY naam`)).rows;
+    rows = (await pool().query(
+      `SELECT f.id, f.bron, f.url, f.titel, f.samenvatting, f.gepubliceerd, f.opgehaald_at, f.afbeelding, f.categorieen, f.taal, f.land,
+         f.syndicatie_van, u.id AS uitgever_id, u.naam AS uitgever_naam, u.domein AS uitgever_domein, u.vertrouwen,
+         a.onderwerpen AS ai_onderwerpen, a.belang AS ai_belang, a.breaking, a.breaking_reden, a.samenvatting AS ai_samenvatting
+       FROM nz_feeditems f
+       JOIN nz_uitgevers u ON u.id = f.uitgever_id AND u.status = 'goedgekeurd'
+       LEFT JOIN nz_artikel_analyse a ON a.artikel = f.id
+       WHERE f.gepubliceerd > now() - interval '7 days' AND f.gepubliceerd < now() + interval '1 hour'
+       ORDER BY f.gepubliceerd DESC LIMIT 2500`,
+    )).rows;
+  } catch (e) {
+    return { ...basis, liveFout: `Live nieuws kon niet worden geladen (${String((e as Error)?.message ?? e).slice(0, 120)}). Je ziet alleen de voorbeeldset.` };
+  }
   const config = feedConfig();
   const perBron = new Map(bronnen.map((b) => [b.id, { ...b, uitgever: config.get(b.id)?.uitgever ?? b.uitgever }]));
   const koppelbaar = [...basis.verhalen.values()].filter((v) => v.koppel?.length);
   const bekend = new Set(basis.items.map((i) => i.url));
   const zelfdeRedactie = new Set<string>();
   const items: Item[] = [];
+  const alleBronnen = new Map(basis.bronnen);
+  const vertrouwen = new Map<string, number>();
   if (herkend.size > 20000 || herkendVoor !== basis) { herkend.clear(); herkendVoor = basis; }
   for (const r of rows) {
     r.titel = ontsleutel(r.titel);
     r.samenvatting = ontsleutel(r.samenvatting ?? '');
-    const b = perBron.get(r.bron);
-    if (!b || bekend.has(r.url)) continue;
-    if (negeren({ titel: r.titel, categorieen: r.categorieen ?? [] }, config.get(r.bron)?.negeer)) continue;
+    // Feedbericht: eigenschappen van de feed. Zonder feed (GDELT): een bron per uitgever.
+    const feed = r.bron ? perBron.get(r.bron) : undefined;
+    if (r.bron && !feed) continue;
+    const bronId = feed ? feed.id : `u-${r.uitgever_id}`;
+    const b = feed ?? {
+      id: bronId, naam: r.uitgever_naam, homepage: `https://${r.uitgever_domein}`, soort: 'journalistiek', gebied: null, onderwerpen: [],
+      reikwijdte: (r.land === 'Netherlands' || r.land === 'NL' ? 'nederland' : 'wereld') as Item['reikwijdte'], taal: (r.taal === 'en' ? 'en' : 'nl') as 'nl' | 'en',
+      uitgever: r.uitgever_naam,
+    };
+    if (!alleBronnen.has(bronId)) alleBronnen.set(bronId, { id: bronId, naam: b.naam, url: b.homepage, soort: b.soort as never, gebied: b.gebied ?? undefined });
+    vertrouwen.set(bronId, Number(r.vertrouwen ?? 0));
+    if (bekend.has(r.url)) continue;
+    if (feed && negeren({ titel: r.titel, categorieen: r.categorieen ?? [] }, config.get(feed.id)?.negeer)) continue;
     // Dezelfde kop van dezelfde redactie in twee feeds (NOS en NOS Buitenland): één keer tonen.
     const sleutel = `${b.uitgever ?? b.id}|${zonderAccenten(r.titel).toLowerCase()}`;
     if (zelfdeRedactie.has(sleutel)) continue;
     zelfdeRedactie.add(sleutel);
     bekend.add(r.url);
-    const cacheSleutel = [r.id, r.titel, r.samenvatting, (r.categorieen ?? []).join(','), b.reikwijdte, b.taal, b.onderwerpen.join(',')].join('|');
+    const cacheSleutel = [r.id, r.titel, r.samenvatting, (r.categorieen ?? []).join(','), b.reikwijdte, b.taal, b.onderwerpen.join(','), (r.ai_onderwerpen ?? []).join(',')].join('|');
     let h = herkend.get(cacheSleutel);
     if (!h) {
       const verhaal = koppelVerhaal({ titel: r.titel, samenvatting: r.samenvatting }, koppelbaar);
@@ -84,24 +116,28 @@ export const inhoudMetFeeds = cache(async (): Promise<Samengevoegd> => {
         titel: r.titel, samenvatting: r.samenvatting, categorieen: r.categorieen ?? [], reikwijdte: b.reikwijdte,
         bronOnderwerpen: b.onderwerpen, taal: b.taal,
       });
-      const viaVerhaal: Herkomst[] = (v?.onderwerpen ?? []).filter((o) => !eigen.some((e) => e.id === o)).map((id) => ({ id, via: 'verhaal' }));
-      h = { onderwerpen: [...eigen, ...viaVerhaal], verhaal };
+      // AI-classificatie vult aan waar de trefwoorden niets herkenden; de regels gaan voor.
+      const viaAi: Herkomst[] = (r.ai_onderwerpen ?? []).filter((o) => !eigen.some((e) => e.id === o)).map((id) => ({ id, via: 'ai' }));
+      const viaVerhaal: Herkomst[] = (v?.onderwerpen ?? []).filter((o) => !eigen.some((e) => e.id === o) && !viaAi.some((e) => e.id === o)).map((id) => ({ id, via: 'verhaal' }));
+      h = { onderwerpen: [...eigen, ...viaAi, ...viaVerhaal], verhaal };
       herkend.set(cacheSleutel, h);
     }
+    const aiBelang = r.ai_belang != null ? Number(r.ai_belang) : null;
     items.push({
-      id: `feed-${r.id}`, titel: r.titel, bron: r.bron, uitgever: b.uitgever ?? undefined, url: r.url,
+      id: `feed-${r.id}`, titel: r.titel, bron: bronId, uitgever: b.uitgever ?? undefined, url: r.url,
       gepubliceerd: new Date(r.gepubliceerd).toISOString(), samenvatting: r.samenvatting,
       soort: b.soort === 'overheid' || b.soort === 'bedrijf' ? 'mededeling' : 'journalistiek',
-      belang: feedBelang(h), reikwijdte: b.reikwijdte, gebied: b.gebied ?? undefined, onderwerpen: h.onderwerpen.map((o) => o.id),
-      herkomst: 'feed', taal: b.taal ?? 'nl', afbeelding: r.afbeelding ?? undefined, waaromOnderwerp: h.onderwerpen,
-      verhaal: h.verhaal, gekoppeld: !!h.verhaal,
+      belang: feedBelang(h) + (aiBelang ? (aiBelang - 1) * 0.5 : 0), reikwijdte: b.reikwijdte, gebied: b.gebied ?? undefined,
+      onderwerpen: h.onderwerpen.map((o) => o.id), herkomst: 'feed', taal: b.taal ?? 'nl', afbeelding: r.afbeelding ?? undefined,
+      waaromOnderwerp: h.onderwerpen, verhaal: h.verhaal, gekoppeld: !!h.verhaal, uitgeverId: Number(r.uitgever_id),
+      syndicatie: !!r.syndicatie_van, breaking: r.breaking ? (r.breaking_reden ?? 'Breaking') : undefined,
+      aiSamenvatting: r.ai_samenvatting ?? undefined, opgehaald: new Date(r.opgehaald_at).toISOString(),
     });
   }
-  const alleBronnen = new Map(basis.bronnen);
   for (const b of bronnen) {
     if (!alleBronnen.has(b.id)) alleBronnen.set(b.id, { id: b.id, naam: b.naam, url: b.homepage, soort: b.soort as never, gebied: b.gebied ?? undefined });
   }
-  return { ...basis, bronnen: alleBronnen, items: [...basis.items, ...items] };
+  return { ...basis, bronnen: alleBronnen, items: [...basis.items, ...items], vertrouwen };
 });
 
 /**

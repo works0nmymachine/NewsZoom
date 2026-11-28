@@ -20,6 +20,7 @@ const MELDING: Record<string, { tekst: (n: string) => string; fout?: boolean }> 
   leeg: { tekst: () => 'Feed gevonden en toegevoegd, maar er stonden nog geen (nieuwe) berichten in.' },
   voorstel: { tekst: () => 'Geen automatisch te volgen feed gevonden. De bron is als voorstel bewaard.' },
   bestaat: { tekst: () => 'Deze feed wordt al gevolgd.', fout: true },
+  quarantaine: { tekst: (n) => `Feed gevonden (${n} berichten). De uitgever is nieuw en staat in quarantaine tot een beheerder hem goedkeurt; tot dan zie je de berichten niet.` },
   geweigerd: { tekst: () => 'Dit adres is niet toegestaan (alleen publieke websites via http of https, standaardpoort).', fout: true },
   onbereikbaar: { tekst: () => 'De website reageerde niet of gaf een fout. Controleer het adres.', fout: true },
   url: { tekst: () => 'Het webadres moet beginnen met http:// of https://.', fout: true },

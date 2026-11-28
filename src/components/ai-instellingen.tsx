@@ -1,5 +1,8 @@
+import Link from 'next/link';
 import { aiInstellen } from '@/app/acties';
 import { aiOverzicht } from '@/lib/ai-gebruik';
+import { huidigeGebruiker } from '@/lib/sessie';
+import { BewaarFormulier } from './bewaar-formulier';
 import { wanneer } from '@/lib/weergave';
 
 const usd = (x: number) => `$${x.toFixed(x < 1 ? 3 : 2)}`;
@@ -7,12 +10,13 @@ const getal = (x: number) => new Intl.NumberFormat('nl-NL').format(x);
 export const PROVIDER_NAAM: Record<string, string> = { openai: 'OpenAI', anthropic: 'Claude (Anthropic)' };
 
 /** AI en budget: tokenteller van deze maand, provider- en modelkeuze, budget en de laatste aanroepen. */
-export async function AiInstellingen({ status }: { status?: string }) {
-  const ai = await aiOverzicht();
+export async function AiInstellingen({ status, terug = '/instellingen' }: { status?: string; terug?: string }) {
+  const [ai, g] = await Promise.all([aiOverzicht(), huidigeGebruiker()]);
+  const beheerder = g?.rol === 'beheerder';
   return (
     <section className="sectie" id="ai">
       <h2>AI en budget</h2>
-      <p className="zacht">Gebruikt voor <strong>Achtergrond laten samenstellen</strong>. Deze instellingen gelden voor de hele app.</p>
+      <p className="zacht">Eén maandbudget voor de tien AI-functies; per functie stel je model en eigen budget in het <Link href="/beheer/ai">AI Control Center</Link> in. Geldt voor de hele app.</p>
       {status === 'opgeslagen' && <p className="gelukt">Opgeslagen.</p>}
       {status === 'budget' && <p className="fout">Het budget moet tussen 0 en 500 dollar liggen.</p>}
       {!ai.ok ? <p className="fout">De AI-tabellen ontbreken nog; draai de migratie.</p> : <>
@@ -37,34 +41,27 @@ export async function AiInstellingen({ status }: { status?: string }) {
           </p>
         </div>
 
-        <form action={aiInstellen} className="formulier blok">
-          <label>Taalmodel
-            <select name="provider" defaultValue={ai.gekozen === 'automatisch' ? (ai.actief?.provider ?? 'openai') : ai.gekozen}>
-              <option value="openai">OpenAI{ai.keys.openai ? '' : ' (geen key op de server)'}</option>
-              <option value="anthropic">Claude (Anthropic){ai.keys.anthropic ? '' : ' (geen key op de server)'}</option>
-              <option value="uit">Uit</option>
-            </select>
-          </label>
-          <label>Model bij OpenAI
-            <select name="openai_model" defaultValue={ai.modellen.openai}>
-              {Object.entries(ai.lijst.openai.modellen).map(([m, p]) => <option key={m} value={m}>{m}: ${p.invoer} / ${p.uitvoer} per miljoen tokens</option>)}
-            </select>
-          </label>
-          <label>Model bij Claude
-            <select name="anthropic_model" defaultValue={ai.modellen.anthropic}>
-              {Object.entries(ai.lijst.anthropic.modellen).map(([m, p]) => <option key={m} value={m}>{m}: ${p.invoer} / ${p.uitvoer} per miljoen tokens</option>)}
-            </select>
-          </label>
-          <label>Maandbudget in dollar
-            <input name="budget" inputMode="decimal" defaultValue={String(ai.budget)} />
-          </label>
-          <p className="zacht" style={{ margin: 0 }}>
-            Nu actief: {ai.actief ? `${PROVIDER_NAAM[ai.actief.provider]} met ${ai.actief.model}` : 'geen (geen key of uitgezet)'}.
-            Een key zet je op de server in <code>.env.newszoom</code> (<code>OPENAI_API_KEY</code> of <code>ANTHROPIC_API_KEY</code>), nooit hier.
-            Webzoeken kost bij beide ${ai.lijst.openai.zoeken_per_1000} per 1000 zoekopdrachten.
-          </p>
-          <button className="knop knop-hoofd">Opslaan</button>
-        </form>
+        {beheerder ? (
+          <BewaarFormulier action={aiInstellen} className="formulier blok">
+            <input type="hidden" name="terug" value={terug} />
+            <div className="velden-rij">
+              <label>Standaardprovider
+                <select name="provider" defaultValue={ai.gekozen === 'automatisch' ? (ai.actief?.provider ?? 'openai') : ai.gekozen}>
+                  <option value="openai">OpenAI{ai.keys.openai ? '' : ' (geen key)'}</option>
+                  <option value="anthropic">Claude{ai.keys.anthropic ? '' : ' (geen key)'}</option>
+                  <option value="uit">Alle AI uit</option>
+                </select>
+              </label>
+              <label>Maandbudget ($)<input name="budget" inputMode="decimal" defaultValue={String(ai.budget)} /></label>
+            </div>
+            <p className="zacht" style={{ margin: 0 }}>
+              Keys staan op de server in <code>.env.newszoom</code> (<code>OPENAI_API_KEY</code>, <code>ANTHROPIC_API_KEY</code>), nooit in de app.
+              Boven 80% van het budget pauzeert automatisch achtergrondwerk; verzoeken van lezers gaan door tot 100%.
+            </p>
+          </BewaarFormulier>
+        ) : (
+          <p className="zacht">Alleen een beheerder wijzigt het budget en de AI-instellingen.</p>
+        )}
 
         {ai.laatste.length > 0 && (
           <details className="blok">

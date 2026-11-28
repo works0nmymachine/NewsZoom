@@ -1,6 +1,6 @@
 // Volgorde van berichten: belang en persoonlijke regels, met tijdsverval, bundeling van hetzelfde
 // nieuws uit meerdere bronnen en spreiding over bronnen en verhalen. Pure functies, getest.
-import { zonderAccenten } from './herkenning';
+import { zonderAccenten } from './herkenning.ts';
 
 /** Na zoveel uur telt een bericht nog half zo zwaar. */
 export const HALFWAARDE_UUR = 18;

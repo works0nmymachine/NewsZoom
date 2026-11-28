@@ -4,7 +4,7 @@
 // ziekenhuisopname). Accenten tellen niet mee (Oekraïne = Oekraine). Bij twijfel: niet toekennen.
 
 export type Reikwijdte = 'nederland' | 'wereld' | 'lokaal';
-export type Herkomst = { id: string; via: 'bron' | 'categorie' | 'trefwoord' | 'verhaal'; term?: string };
+export type Herkomst = { id: string; via: 'bron' | 'categorie' | 'trefwoord' | 'verhaal' | 'ai'; term?: string };
 
 type OnderwerpDef = { id: string; naam: string; termen: string[]; categorie?: string[]; alleen?: Reikwijdte[] };
 

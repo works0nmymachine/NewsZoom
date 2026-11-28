@@ -27,6 +27,11 @@ export type Item = {
   afbeelding?: string;
   waaromOnderwerp?: Herkomst[]; // feedberichten: waarom elk onderwerp is toegekend
   gekoppeld?: boolean; // feedbericht automatisch aan een lopend verhaal gekoppeld
+  uitgeverId?: number; // nz_uitgevers.id (alleen feed- en GDELT-berichten)
+  syndicatie?: boolean; // overgenomen kop van een andere uitgever: geen onafhankelijke bevestiging
+  breaking?: string; // reden, als het bericht als breaking news is beoordeeld
+  aiSamenvatting?: string;
+  opgehaald?: string; // ingesttijd; gepubliceerd blijft de tijd van de uitgever
 };
 
 export type Samengevoegd = {
@@ -35,6 +40,8 @@ export type Samengevoegd = {
   verhalen: Map<string, Verhaal>;
   items: Item[];
   peildatum: string | null; // nieuwste publicatiedatum in de voorbeeldset
+  liveFout?: string; // live nieuws kon niet worden geladen: de app toont dit, geen stille terugval
+  vertrouwen?: Map<string, number>; // vertrouwen per bron-id (−2..2), voor de bevestigingseis
 };
 
 let cache: { sleutel: string; waarde: Samengevoegd } | null = null;

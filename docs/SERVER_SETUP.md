@@ -277,6 +277,7 @@ nano /srv/newszoom/app/.env.newszoom
 | OPENAI_API_KEY | API-key van platform.openai.com, voor Achtergrond laten samenstellen | Zodra je AI wilt gebruiken |
 | ANTHROPIC_API_KEY | API-key van console.anthropic.com | Optioneel |
 | NZ_LLM_BUDGET_USD | Maandbudget in dollar (standaard 10; ook in de app te wijzigen) | Niet nodig |
+| NZ_BEHEERDERS | E-mailadres(sen) van beheerders, met komma's. Alleen zij wijzigen AI-instellingen, budget en bronbeleid | **Vanaf 0.4.0, vóór de deploy** |
 
 Geen aanhalingstekens rond waarden: Docker `env_file` neemt ze letterlijk over. Nooit de service-role key.
 

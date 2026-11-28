@@ -45,6 +45,8 @@ De eigenaar keurde de verbeterlijst goed ("Bouw alles"). Gebouwd in 0.2.0, zie [
 - Meer/Minder/Verbergen zonder paginasprong, met Ongedaan maken; zoeken toont ook verborgen berichten.
 - Niet in deze ronde: pushmeldingen, offline-modus, native terugknop en delen, vertalen en AI-duiding.
 
+- **Intelligent nieuws (28 november 2026, 0.4.0):** uitvoering van IMPLEMENTATION_PLAN. Beheerders via `NZ_BEHEERDERS`; bestaande feeds goedgekeurd bij migratie (te controleren), nieuwe uitgevers altijd in quarantaine; vertrouwen bepaalt alleen de bevestigingseis; tien AI-functies elk apart in te stellen met eigen budget binnen $10 per maand; geen geplande web-scan, alleen Scan met AI en Verfijnen op verzoek; GDELT standaard uit; CI alleen handmatig. Drempels staan in [BUILD_LOG](BUILD_LOG.md) en zijn afstelbaar.
+
 ## Voorstellen
 
 - Hostpoort 8096, te bevestigen bij de serverinventaris.

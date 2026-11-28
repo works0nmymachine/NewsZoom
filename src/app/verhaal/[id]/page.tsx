@@ -2,12 +2,14 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AutoAchtergrondStatus } from '@/components/auto-achtergrond';
 import { BerichtKaart } from '@/components/bericht-kaart';
+import { ImpactBlok } from '@/components/impact';
 import { Kop } from '@/components/kop';
 import { VolgKnoppen } from '@/components/volg-knoppen';
 import { aiBeschikbaar, alsDossier, autoAchtergrond } from '@/lib/achtergrond';
 import { pool } from '@/lib/db';
 import type { Laag, Link as BronLink } from '@/lib/inhoud-types';
 import { paginaContext } from '@/lib/pagina';
+import { impactVan } from '@/lib/verhaallijnen';
 import { kaarten, perDag } from '@/lib/selectie';
 import { alineas, datumKort, wanneer } from '@/lib/weergave';
 
@@ -63,6 +65,10 @@ export default async function VerhaalPagina({ params, searchParams }: { params: 
   const nieuwereFeed = berichten.filter((b) => b.herkomst === 'feed' && (!dossierDatum || b.gepubliceerd > dossierDatum));
   const actueel = geopend ?? berichten[0];
   const bronNaam = (l: BronLink) => inhoud.bronnen.get(l.bron)?.naam ?? l.bron;
+  // Impact van het geopende bericht: tegen het handmatige dossier, of tegen het levende dossier van de verhaallijn.
+  const lijn = (await pool().query(`SELECT id, status FROM nz_verhaallijnen WHERE gebruiker = $1 AND verhaal_ref = $2`, [gebruiker.id, id]).catch(() => ({ rows: [] }))).rows[0];
+  const dossierSleutel = verhaal.dossier ? `verhaal:${id}` : lijn ? `verhaallijn:${lijn.id}` : null;
+  const impact = actueel && dossierSleutel ? await impactVan(actueel.id, dossierSleutel) : null;
 
   return (
     <main className="pagina">
@@ -106,10 +112,13 @@ export default async function VerhaalPagina({ params, searchParams }: { params: 
       </section>
 
       {actueel && (
-        <details className="blok sectie">
-          <summary><strong>Wat verandert dit?</strong></summary>
+        <details className="blok sectie" id="impact" open={!!impact?.impact || impact?.taak?.status === 'wachtend' || impact?.taak?.status === 'bezig'}>
+          <summary><strong>Wat verandert dit bericht?</strong></summary>
           {actueel.nieuw && actueel.nieuw !== actueel.samenvatting && <p>{actueel.nieuw}</p>}
-          <p className="zacht">Een specifieke analyse van dit bericht ten opzichte van het hele dossier is nog niet beschikbaar.</p>
+          {dossierSleutel
+            ? <ImpactBlok impact={impact?.impact ?? null} taak={impact?.taak ?? null} artikel={actueel.id} dossier={dossierSleutel}
+                terug={`/verhaal/${id}?bericht=${encodeURIComponent(actueel.id)}#impact`} beschikbaar={aiBeschikbaar()} />
+            : <p className="zacht">Er is nog geen dossier om mee te vergelijken. Volg dit verhaal; NewsZoom bouwt dan een dossier op.</p>}
           {watVerandert && <details>
             <summary>Eerdere analyse van het dossier</summary>
             {alineas(watVerandert.tekst).map((a, n) => <p key={n}>{a}</p>)}
@@ -117,6 +126,12 @@ export default async function VerhaalPagina({ params, searchParams }: { params: 
             <Bronnen links={watVerandert.bronnen} naam={bronNaam} />
           </details>}
         </details>
+      )}
+      {lijn && (
+        <p className="zacht snel-links">
+          <Link href={`/volgen/${lijn.id}`}>Afbakening{lijn.status === 'concept' ? ' (concept)' : ''}</Link>
+          <Link href={`/dossier/${encodeURIComponent(`verhaallijn:${lijn.id}`)}`}>Levend dossier</Link>
+        </p>
       )}
 
       {nieuwereFeed.length > 0 && (

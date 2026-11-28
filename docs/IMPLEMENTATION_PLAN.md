@@ -1,6 +1,6 @@
 # NewsZoom — implementation plan: intelligent news and personal reading
 
-Date: 2026-11-28. Status: agreed product direction and proposed engineering plan; not implemented.
+Date: 2026-11-28. Status: implemented in v0.4.0 on main (not deployed). What was built, tested and what remains blocked: [BUILD_LOG](BUILD_LOG.md#2026-11-28-040--intelligent-nieuws-implementation_plan).
 Baseline: main (documented v0.3.0), including changes since last deployment. Keep the existing Next.js app, PostgreSQL/Supabase, Docker worker, PWA and Capacitor shell. Do not deploy automatically. Reconcile with current migrations and code before implementation.
 
 ## Product goals

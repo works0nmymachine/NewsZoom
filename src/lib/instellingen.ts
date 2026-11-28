@@ -3,17 +3,25 @@ import { cache } from 'react';
 import { pool } from './db';
 import { GEBIEDEN, type Gebied } from './gebieden';
 
-export type Instellingen = { gebied: Gebied | null; gebiedGekozen: boolean; startKlaar: boolean };
+export type Instellingen = {
+  gebied: Gebied | null; gebiedGekozen: boolean; startKlaar: boolean;
+  sortering: 'nieuwste' | 'relevant'; afbeeldingen: boolean; lettergrootte: 'klein' | 'normaal' | 'groot'; geschiedenis: boolean;
+};
+const WEERGAVE = { sortering: 'nieuwste', afbeeldingen: false, lettergrootte: 'normaal', geschiedenis: false } as const;
 
 /** Persoonlijke instellingen. Zonder keuze is Amsterdam het lokale gebied (de enige proefregio). */
 export const instellingenVan = cache(async (gebruiker: string): Promise<Instellingen> => {
   try {
-    const { rows } = await pool().query(`SELECT gebied, start_klaar_at FROM nz_instellingen WHERE gebruiker = $1`, [gebruiker]);
+    const { rows } = await pool().query(`SELECT * FROM nz_instellingen WHERE gebruiker = $1`, [gebruiker]);
     const r = rows[0];
     const gebied = r?.gebied === 'geen' ? null : GEBIEDEN.find((g) => g.id === r?.gebied) ?? GEBIEDEN[0];
-    return { gebied, gebiedGekozen: !!r?.gebied, startKlaar: !!r?.start_klaar_at };
+    return {
+      gebied, gebiedGekozen: !!r?.gebied, startKlaar: !!r?.start_klaar_at,
+      sortering: r?.sortering ?? WEERGAVE.sortering, afbeeldingen: r?.afbeeldingen ?? WEERGAVE.afbeeldingen,
+      lettergrootte: r?.lettergrootte ?? WEERGAVE.lettergrootte, geschiedenis: r?.geschiedenis ?? WEERGAVE.geschiedenis,
+    };
   } catch {
-    return { gebied: GEBIEDEN[0], gebiedGekozen: false, startKlaar: true };
+    return { gebied: GEBIEDEN[0], gebiedGekozen: false, startKlaar: true, ...WEERGAVE };
   }
 });
 

@@ -1,84 +1,150 @@
 import Link from 'next/link';
+import { scanStarten, sectieInstellen, sorteringWisselen } from '@/app/acties-lezer';
 import { BerichtKaart } from '@/components/bericht-kaart';
+import { BewaarFormulier } from '@/components/bewaar-formulier';
+import { Icoon } from '@/components/iconen';
+import { KlapSectie } from '@/components/klap-sectie';
 import { Kop } from '@/components/kop';
-import { VerhaalKaart } from '@/components/verhaal-kaart';
+import { Paneel } from '@/components/paneel';
 import { versheid } from '@/lib/feeds';
 import { gevolgd } from '@/lib/filters';
 import { noemtGebied } from '@/lib/gebieden';
 import type { Item } from '@/lib/inhoud';
 import { bezoek, instellingenVan } from '@/lib/instellingen';
 import { paginaContext } from '@/lib/pagina';
-import { kaarten, reden, recent, top, type Kaart } from '@/lib/selectie';
+import { metOntdekking } from '@/lib/persoonlijk';
+import { sectiesVan, snelkoppelingenVoor, type Sectie } from '@/lib/secties';
+import { kaarten, reden, recent, sorteerKaarten, top, type Kaart } from '@/lib/selectie';
 import { datumLang, tijd } from '@/lib/weergave';
 
 const UREN = 36; // Vandaag toont het nieuws van de afgelopen anderhalve dag; is dat te weinig, dan het nieuwste
+const normaal = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-export default async function Vandaag() {
-  const { gebruiker, regels, inhoud } = await paginaContext();
-  const [vers, instellingen, vorigBezoek] = await Promise.all([versheid(), instellingenVan(gebruiker.id), bezoek(gebruiker.id)]);
+type Zoek = Promise<{ meer?: string }>;
+
+/**
+ * Vandaag: breaking bovenaan (compact), daarna Volgen en de secties van de lezer, in eigen volgorde en aantallen.
+ * Standaard nieuwste eerst onder de geschikte berichten; Meest relevant via de schakelaar. Meer laden blijft op
+ * deze pagina. Elk bericht staat maar in één sectie.
+ */
+export default async function Vandaag({ searchParams }: { searchParams: Zoek }) {
+  const z = await searchParams;
+  const { gebruiker, regels, inhoud, profiel, opties } = await paginaContext();
+  const [vers, instellingen, vorigBezoek, secties, snel] = await Promise.all([
+    versheid(), instellingenVan(gebruiker.id), bezoek(gebruiker.id), sectiesVan(gebruiker.id), snelkoppelingenVoor(gebruiker.id, 'vandaag'),
+  ]);
   const nu = new Date();
-  // Elk bericht staat maar in één sectie: wat eerder op de pagina staat, valt later weg.
+  const [meerId, meerN] = (z.meer ?? '').split(':');
   const getoond = new Set<string>();
-  const sectie = (filter: (i: Item) => boolean, n: number) => {
-    const k = top(kaarten(recent(inhoud.items.filter((i) => filter(i) && !getoond.has(i.id)), nu, UREN, n * 2), regels, nu), n);
-    for (const x of k) for (const i of [x.item, ...x.ook]) getoond.add(i.id);
-    return k;
+  const relevant = instellingen.sortering === 'relevant';
+  const gebied = instellingen.gebied;
+  const gevolgdeLijn = (i: Item) => (profiel.verhaallijnen.get(i.id)?.length ?? 0) > 0;
+
+  const filterVoor = (s: Sectie): ((i: Item) => boolean) => {
+    switch (s.soort) {
+      case 'breaking': return (i) => !!i.breaking && (nu.getTime() - new Date(i.gepubliceerd).getTime()) < 12 * 3_600_000;
+      case 'volgen': return (i) => gevolgdeLijn(i);
+      case 'nederland': return (i) => i.reikwijdte === 'nederland';
+      case 'wereld': return (i) => i.reikwijdte === 'wereld';
+      case 'lokaal': return (i) => !!gebied && i.reikwijdte === 'lokaal' && i.gebied === (gebied.ouder ?? gebied.id) && noemtGebied(`${i.titel} ${i.samenvatting}`, gebied);
+      case 'interesses': return (i) => gevolgd(i, regels) && !gevolgdeLijn(i);
+      case 'eigen': {
+        const termen = (s.filter.zoektermen ?? []).map(normaal).filter((t) => t.length >= 2);
+        const ond = s.filter.onderwerpen ?? [];
+        return (i) => ond.some((o) => i.onderwerpen.includes(o)) || termen.some((t) => normaal(`${i.titel} ${i.samenvatting}`).includes(t));
+      }
+    }
   };
 
-  const nederland = sectie((i) => i.reikwijdte === 'nederland', 4);
-  const wereld = sectie((i) => i.reikwijdte === 'wereld', 4);
-  const volgVerhalen = [...inhoud.verhalen.values()].filter((v) => gevolgd({ verhaal: v.id, onderwerpen: v.onderwerpen, bron: '' }, regels));
-  const volgtOnderwerp = regels.some((r) => r.actie === 'meer' && r.doelSoort !== 'verhaal');
-  const uitInteresses = volgtOnderwerp ? sectie((i) => gevolgd(i, regels) && !volgVerhalen.some((v) => v.id === i.verhaal), 3) : [];
-  const gebied = instellingen.gebied;
-  const lokaal = gebied ? sectie((i) => i.reikwijdte === 'lokaal' && i.gebied === (gebied.ouder ?? gebied.id) && noemtGebied(`${i.titel} ${i.samenvatting}`, gebied), 3) : [];
+  const zichtbaar = secties.filter((s) => !s.verborgen && (s.soort !== 'lokaal' || gebied));
+  const blokken = zichtbaar.map((s) => {
+    const n = meerId === s.id ? Math.min(60, Number(meerN) || s.aantal) : s.aantal;
+    const kandidaten = kaarten(recent(inhoud.items.filter((i) => filterVoor(s)(i) && !getoond.has(i.id)), nu, s.soort === 'volgen' ? 24 * 7 : UREN, n * 3), regels, nu, opties);
+    let lijst: Kaart[];
+    let ontdekking: Kaart | null = null;
+    if (relevant) {
+      const r = metOntdekking(top(kandidaten, n + 1), kandidaten, (k) => k.p.positief, (k) => k.item.belang, n);
+      lijst = r.lijst;
+      ontdekking = r.ontdekking;
+    } else {
+      lijst = sorteerKaarten(kandidaten, 'nieuwste').slice(0, n);
+    }
+    for (const k of lijst) for (const i of [k.item, ...k.ook]) getoond.add(i.id);
+    return { s, lijst, meer: kandidaten.length > lijst.length, n, ontdekking };
+  });
   const nieuw = vorigBezoek ? inhoud.items.filter((i) => new Date(i.gepubliceerd) > vorigBezoek).length : 0;
 
-  const lijst = (k: Kaart[]) => k.map((x) => (
-    <BerichtKaart key={x.item.id} item={x.item} ook={x.ook} b={x.b} reden={reden(x, inhoud)} inhoud={inhoud} regels={regels} nieuwSinds={vorigBezoek} compact />
-  ));
-
   return (
-    <main className="pagina">
+    <main className="pagina vandaag">
       <Kop titel="Vandaag" sub={datumLang(nu)} versheid={vers} />
+      {inhoud.liveFout && <p className="fout melding" role="alert">{inhoud.liveFout}</p>}
       {!instellingen.startKlaar && regels.length === 0 && (
         <div className="melding start-melding">
           <strong>Stel je nieuws in.</strong> Kies onderwerpen en je gebied; duurt een minuut. <Link href="/start">Instellen</Link>
         </div>
       )}
-      {vorigBezoek && nieuw > 0 && (
-        <p className="zacht nieuw-regel"><span className="label label-nieuw">Nieuw</span> {nieuw} {nieuw === 1 ? 'bericht' : 'berichten'} sinds je vorige bezoek om {tijd(vorigBezoek)}</p>
-      )}
+      <div className="vandaag-balk">
+        {vorigBezoek && nieuw > 0 ? <span className="zacht"><span className="label label-nieuw">Nieuw</span> {nieuw} sinds {tijd(vorigBezoek)}</span> : <span />}
+        <form action={sorteringWisselen} className="segment" role="group" aria-label="Volgorde">
+          <button className="segment-knop" name="sortering" value="nieuwste" aria-pressed={!relevant}>Nieuwste</button>
+          <button className="segment-knop" name="sortering" value="relevant" aria-pressed={relevant}>Relevant</button>
+        </form>
+      </div>
 
-      <Sectie titel="Nederland" meer="/ontdekken?r=nederland">{lijst(nederland)}</Sectie>
-      <Sectie titel="Wereld" meer="/ontdekken?r=wereld">{lijst(wereld)}</Sectie>
-
-      <Sectie titel="Uit je interesses" meer="/mijn-nieuws">
-        {volgVerhalen.length === 0 && uitInteresses.length === 0
-          ? <p className="leeg">Je volgt nog niets. Kies bij een bericht ⋯ → <strong>Meer</strong>, of <Link href="/start">kies onderwerpen</Link>.</p>
-          : <>
-              {volgVerhalen.slice(0, 3).map((v) => <VerhaalKaart key={v.id} verhaal={v} inhoud={inhoud} />)}
-              {lijst(uitInteresses)}
-            </>}
-      </Sectie>
-
-      {gebied && (
-        <Sectie titel={`Lokaal: ${gebied.naam}`} meer={`/ontdekken?r=lokaal&gebied=${gebied.id}`}>
-          {lokaal.length ? lijst(lokaal) : <p className="leeg">Geen recente berichten over {gebied.naam}. <Link href={`/ontdekken?r=lokaal&gebied=${gebied.id}#bronnen`}>Bronnen in dit gebied</Link></p>}
-        </Sectie>
-      )}
+      {blokken.map(({ s, lijst, meer, n, ontdekking }) => {
+        if (s.soort === 'breaking' && lijst.length === 0) return null;
+        return (
+          <KlapSectie key={s.id} id={s.id} ingeklapt={s.ingeklapt}
+            kop={<><h2>{s.soort === 'lokaal' && gebied ? `Lokaal: ${gebied.naam}` : s.titel}</h2><span className="zacht sectie-aantal">{lijst.length}</span></>}
+            acties={<SectiePaneel s={s} bekend={lijst.map((k) => k.item.titel)} />}>
+            {lijst.length === 0 && <LeegSectie s={s} />}
+            {lijst.map((k) => (
+              <BerichtKaart key={k.item.id} item={k.item} ook={k.ook} b={k.b} p={k.p} bevestiging={k.bevestiging} reden={k === ontdekking ? 'Ontdekking: buiten je interesses' : reden(k, inhoud)}
+                inhoud={inhoud} regels={regels} nieuwSinds={vorigBezoek} compact snel={snel} scherm="vandaag" afbeeldingen={instellingen.afbeeldingen}
+                lijnen={profiel.verhaallijnen.get(k.item.id)} />
+            ))}
+            {meer && <p className="meer-laden"><Link className="knop knop-klein knop-zacht" scroll={false} replace href={`/?meer=${s.id}:${n + s.aantal}#sectie-${s.id}`}>Meer laden</Link></p>}
+          </KlapSectie>
+        );
+      })}
+      <p className="zacht vandaag-voet"><Link href="/instellingen/secties">Secties aanpassen</Link> · <Link href="/volgen">Volgen</Link></p>
     </main>
   );
 }
 
-function Sectie({ titel, meer, children }: { titel: string; meer: string; children: React.ReactNode }) {
+function LeegSectie({ s }: { s: Sectie }) {
+  if (s.soort === 'volgen') return <p className="leeg">Je volgt nog niets. <Link href="/volgen">Volg een verhaal of interesse</Link>.</p>;
+  if (s.soort === 'interesses') return <p className="leeg">Nog niets. Kies bij een bericht ⋯ → <strong>Meer</strong> of <strong>Interessant</strong>, of <Link href="/start">kies onderwerpen</Link>.</p>;
+  if (s.soort === 'eigen') return <p className="leeg">Geen recente berichten voor deze sectie.</p>;
+  return <p className="leeg">Geen recente berichten.</p>;
+}
+
+/** Instellingen van één sectie, als paneel over de pagina: dezelfde centrale instellingen als in Instellingen. */
+function SectiePaneel({ s, bekend }: { s: Sectie; bekend: string[] }) {
   return (
-    <section className="sectie">
-      <div className="sectie-kop">
-        <h2>{titel}</h2>
-        <Link href={meer}>Alles</Link>
-      </div>
-      {children}
-    </section>
+    <Paneel titel={s.titel} icoon="meer" label={`Opties voor ${s.titel}`}>
+      {s.soort !== 'breaking' && s.soort !== 'volgen' && (
+        <form action={scanStarten} className="paneel-sectie">
+          <input type="hidden" name="sectie" value={s.id} />
+          <input type="hidden" name="bekend" value={bekend.join('\n')} />
+          <p className="zacht">Laat AI op het web zoeken naar ontwikkelingen die deze sectie mist. Kost budget; alleen op jouw verzoek.</p>
+          <button className="knop knop-klein"><Icoon naam="ai" grootte={16} />Scan met AI</button>
+        </form>
+      )}
+      <BewaarFormulier action={sectieInstellen} className="formulier paneel-sectie">
+        <input type="hidden" name="id" value={s.id} />
+        <label>Naam<input name="titel" defaultValue={s.titel} maxLength={60} /></label>
+        <label>Aantal berichten<input type="number" name="aantal" min={1} max={30} defaultValue={s.aantal} /></label>
+        {s.soort === 'eigen' && <label>Zoektermen (komma&apos;s)<input name="zoektermen" defaultValue={(s.filter.zoektermen ?? []).join(', ')} /></label>}
+        <label className="keuze"><input type="checkbox" name="ingeklapt" defaultChecked={s.ingeklapt} /><span>Standaard ingeklapt</span></label>
+        <label className="keuze"><input type="checkbox" name="verborgen" defaultChecked={s.verborgen} /><span>Verbergen op Vandaag</span></label>
+        <details className="geavanceerd">
+          <summary>AI-instructies voor deze sectie</summary>
+          <textarea name="ai_instructies" rows={3} maxLength={1000} defaultValue={s.ai_instructies} placeholder="Bijvoorbeeld: meer nadruk op economische gevolgen" aria-label="AI-instructies" />
+          <p className="zacht">Gebruikt door Persoonlijke relevantie en Scan met AI, binnen de vaste regels.</p>
+        </details>
+      </BewaarFormulier>
+      <p className="paneel-links"><Link href="/instellingen/secties">Alle secties</Link><Link href={`/ontdekken${s.soort === 'nederland' || s.soort === 'wereld' || s.soort === 'lokaal' ? `?r=${s.soort}` : ''}`}>In Ontdekken</Link></p>
+    </Paneel>
   );
 }

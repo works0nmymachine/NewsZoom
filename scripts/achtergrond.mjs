@@ -54,7 +54,7 @@ export function leesJson(tekst) {
   const schoon = tekst.replace(/```(?:json)?/g, '');
   const eind = schoon.lastIndexOf('}');
   if (eind < 0) throw new Error('Geen JSON in het antwoord.');
-  for (let begin = schoon.lastIndexOf('{', eind); begin >= 0; begin = schoon.lastIndexOf('{', begin - 1)) {
+  for (let begin = schoon.lastIndexOf('{', eind); begin >= 0; begin = begin === 0 ? -1 : schoon.lastIndexOf('{', begin - 1)) {
     try {
       const v = JSON.parse(schoon.slice(begin, eind + 1));
       if (v && typeof v === 'object' && v.dossier) return v;

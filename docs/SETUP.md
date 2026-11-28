@@ -1,6 +1,6 @@
 # NewsZoom: projectopzet
 
-Bijgewerkt 28 november 2026. **Status: 0.1 draait op de server; 0.3.0 staat op `main`, lokaal getest, nog niet uitgerold.** Zie [BUILD_LOG](BUILD_LOG.md) en [CHANGELOG](../CHANGELOG.md).
+Bijgewerkt 28 november 2026. **Status: 0.1 draait op de server; 0.4.0 staat op `main`, lokaal getest, nog niet uitgerold.** Zie [BUILD_LOG](BUILD_LOG.md) en [CHANGELOG](../CHANGELOG.md).
 
 ## Architectuur
 
@@ -55,6 +55,13 @@ Bijgewerkt 28 november 2026. **Status: 0.1 draait op de server; 0.3.0 staat op `
 | `nz_app_instellingen` | Instellingen voor de hele app: provider, model, budget |
 | `nz_llm_gebruik` | Tokenteller: één rij per aanroep van een taalmodel (tokens, zoekopdrachten, kosten) |
 | `nz_achtergronden` | Automatische achtergronden met wachtrijstatus |
+| `nz_ai_taken`, `nz_ai_taakconfig`, `nz_ai_taakversies` | AI-wachtrij (idempotent, retries), configuratie en versies per AI-functie |
+| `nz_uitgevers`, `nz_adapter_status`, `nz_meldingen` | Uitgevers met goedkeuring en vertrouwen, GDELT-checkpoint, meldingen in de app |
+| `nz_artikel_analyse`, `nz_relevantie` | Afgeleide gegevens per artikel (classificatie, breaking, samenvatting) en persoonlijke AI-scores |
+| `nz_signalen`, `nz_geleerde_voorkeuren`, `nz_interessevoorstellen` | Personalisatie: signalen, geleerde voorkeuren, voorstellen |
+| `nz_verhaallijnen`, `nz_verhaallijn_versies`, `nz_artikel_koppelingen` | Gevolgde verhalen, afbakening met versies, koppelingen (ook afgewezen) |
+| `nz_dossiers`, `nz_dossier_gebeurtenissen`, `nz_dossier_verfijningen`, `nz_artikel_impact` | Levende dossiers, verfijningen en impactanalyse |
+| `nz_secties`, `nz_actiegebruik`, `nz_snelkoppelingen`, `nz_worker_status` | Secties van Vandaag, adaptieve snelkoppelingen, hartslag van de worker |
 | `nz_watchlist`, `nz_agendakeuzes` | Watchlist en volgen/verbergen in Agenda |
 | `nz_ingest_rondes` | Logboek per ophaalronde (14 dagen bewaard), voor de pagina Bronnen |
 | `nz_bezoeken` | Laatste moment van het vorige bezoek, voor het label Nieuw |
