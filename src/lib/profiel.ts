@@ -1,6 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
-import { pool } from './db';
+import { alsGebruiker, pool } from './db';
 import type { Samengevoegd } from './inhoud';
 import type { Profiel, Scope, Signaal, Voorkeur } from './persoonlijk';
 
@@ -8,7 +8,7 @@ export type Verhaallijn = { id: string; titel: string; omschrijving: string; soo
 
 export const verhaallijnenVan = cache(async (gebruiker: string): Promise<Verhaallijn[]> => {
   try {
-    const { rows } = await pool().query(`SELECT id, titel, omschrijving, soort, verhaal_ref, status, versie FROM nz_verhaallijnen WHERE gebruiker = $1 ORDER BY aangemaakt_at DESC`, [gebruiker]);
+    const { rows } = await alsGebruiker(gebruiker, (c) => c.query(`SELECT id, titel, omschrijving, soort, verhaal_ref, status, versie FROM nz_verhaallijnen WHERE gebruiker = $1 ORDER BY aangemaakt_at DESC`, [gebruiker]));
     return rows.map((r) => ({ ...r, id: String(r.id) }));
   } catch {
     return [];

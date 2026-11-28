@@ -1,5 +1,5 @@
 import 'server-only';
-import { pool } from './db';
+import { alsGebruiker, pool } from './db';
 
 export type WorkerStatus = { naam: string; hartslag_at: Date; versie: string | null; info: Record<string, unknown> };
 export type TaakTelling = { taak: string; status: string; n: number };
@@ -52,7 +52,7 @@ export type Melding = { id: number; soort: string; titel: string; tekst: string;
 
 export async function meldingenVan(gebruiker: string): Promise<Melding[]> {
   try {
-    const { rows } = await pool().query(`SELECT * FROM nz_meldingen WHERE gebruiker = $1 ORDER BY gelezen_at NULLS FIRST, bijgewerkt_at DESC LIMIT 50`, [gebruiker]);
+    const { rows } = await alsGebruiker(gebruiker, (c) => c.query(`SELECT * FROM nz_meldingen WHERE gebruiker = $1 ORDER BY gelezen_at NULLS FIRST, bijgewerkt_at DESC LIMIT 50`, [gebruiker]));
     return rows.map((r) => ({ ...r, id: Number(r.id) }));
   } catch {
     return [];
@@ -61,7 +61,7 @@ export async function meldingenVan(gebruiker: string): Promise<Melding[]> {
 
 export async function ongelezen(gebruiker: string): Promise<number> {
   try {
-    const { rows } = await pool().query(`SELECT count(*)::int AS n FROM nz_meldingen WHERE gebruiker = $1 AND gelezen_at IS NULL`, [gebruiker]);
+    const { rows } = await alsGebruiker(gebruiker, (c) => c.query(`SELECT count(*)::int AS n FROM nz_meldingen WHERE gebruiker = $1 AND gelezen_at IS NULL`, [gebruiker]));
     return rows[0].n;
   } catch {
     return 0;
