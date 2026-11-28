@@ -58,3 +58,16 @@ Houd de huidige (`/srv/newszoom/app/.env`) en de vorige tag.
 - Migratie `0008` keurt de bestaande feeds goed met besluit "migratie". Controleer ze na de deploy in **Menu → Bronnen beoordelen → Bij migratie goedgekeurd**.
 - Controles zonder uitrol (handmatig, kost Actions-minuten): `gh workflow run ci.yml --repo works0nmymachine/NewsZoom --ref main`.
 - Na de deploy: **Menu → Monitoring** toont de hartslag van ingest en AI-wachtrij; **Menu → AI Control Center** per functie **Test uitvoeren**.
+
+## 0.5.0
+
+- Migraties `0009` (bronnen, bestemmingen, agenda, verkeer, modelregister, instructies, RLS) en `0010` (sortering Belang) draaien in `deploy.sh`. `0009` zet RLS aan op alle `nz_`-tabellen; de app en worker werken zonder lezer-instelling zoals voorheen. Controleer na de deploy dat de app-rol geen superuser of `BYPASSRLS` is, anders is de lezer-isolatie (`alsGebruiker`) alleen een extra filter:
+
+~~~bash
+docker exec newszoom-app-1 node -e "const {Client}=require('pg');const c=new Client({connectionString:process.env.DATABASE_URL});c.connect().then(()=>c.query('select rolsuper, rolbypassrls from pg_roles where rolname=current_user')).then(r=>{console.log(r.rows[0]);c.end()})"
+~~~
+
+- De worker haalt nu ook grote NDW-bestanden op (planning ~15 MB gzip). `docker-compose.yml` geeft de ingest-container 512 MB (`NODE_OPTIONS=--max-old-space-size=384`); lokaal gemeten piek ~360 MB.
+- Na de deploy, als beheerder: **Menu → Bronnen → Bron toevoegen** → "Rijkswaterstaat" → kies de koppelingen (bijvoorbeeld afsluitingen en planning) met bestemming Agenda → Bereikbaarheid (en eventueel Vandaag → Lokaal) → vink *uitgever direct goedkeuren* aan → Opslaan. Doe hetzelfde voor Melkweg (Uitgaan) en Pathé Tuschinski (Films). Zonder bronnen tonen de agenda-schermen de voorbeeldset met een melding.
+- **Menu → AI Control Center → Modellen → Beschikbare modellen ophalen** controleert welke modellen de providers aanbieden (vraagt de API-keys). Vul ontbrekende prijzen in met bron.
+- Optioneel: `NS_API_KEY` en `TMDB_API_KEY` ([SERVER_SETUP §5.1](SERVER_SETUP.md#51-geheimen)).

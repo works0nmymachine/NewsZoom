@@ -54,3 +54,11 @@ Gecontroleerd op 28 november 2026. Deze bronnen staan wel in de voorbeeldset en 
 2. Voeg een regel toe aan `data/feeds.json` met `id`, `naam`, `homepage`, `feed`, `soort`, `reikwijdte`, `taal`, eventueel `gebied`, `onderwerpen`, `uitgever` en `negeer` (titelpatronen of feedcategorieën die niet worden opgeslagen).
 3. Lokaal: `npm run ingest -- --once` en kijk in **Menu → Bronnen**. Achter een proxy: `NODE_USE_ENV_PROXY=1 npm run ingest -- --once`.
 4. Committen en deployen. De worker neemt de lijst bij de volgende ronde over; een bron die uit de lijst verdwijnt, wordt inactief.
+
+## Connectoren, register en bestemmingen (0.5.0)
+
+- **Register** (`data/bronnenregister.json`): bekende organisaties met hun feeds en aanbieders, bijvoorbeeld Rijkswaterstaat met vier NDW-koppelingen (actueel beeld, afsluitingen, planning, brugopeningen). Zoeken op "NDW" leidt naar Rijkswaterstaat. Organisaties zonder bruikbare koppeling staan er met de reden in (GVB, Van A naar Beter, Paradiso, I amsterdam).
+- **Connectoren** (`scripts/connectors/`): `rss`, `json`, `ics`, `jsonld`, `xml`, `datex2`, `ns`, `tmdb`. Een onbekende API vraagt een eigen adapter; dat meldt de ontdekking in plaats van te doen alsof het werkt.
+- **Testen**: elke koppeling wordt echt opgehaald (via de SSRF-veilige ophaler), met voorbeelden, kwaliteit (titel, datum, link) en versheid. Verouderde data (zoals de evenementen-opendata van Amsterdam, laatst 2022) krijgt het oordeel *verouderd*.
+- **Bestemmingen** (`nz_bron_bestemmingen`): per bron aan of uit, met aanbeveling en reden. Per item beslist `scripts/bronnen/routering.mjs` op inhoud. Verkeer wordt bij het lezen opnieuw gerouteerd, omdat de status met de tijd verandert.
+- **Sync** (`scripts/bronnen/sync.mjs`): per bron een interval, geschiedenis in `nz_bron_syncs`, backoff bij fouten, melding na drie fouten, momentopnames (wat niet meer in de feed staat is opgeheven), ontdubbeling over aanbieders (NDW-referentie of zelfde plek, dag en soort).

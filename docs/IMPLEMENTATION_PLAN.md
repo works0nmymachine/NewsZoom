@@ -1,6 +1,6 @@
 # NewsZoom — implementation plan: intelligent news and personal reading
 
-Date: 2026-11-28. Status: implemented in v0.4.0 on main (not deployed). What was built, tested and what remains blocked: [BUILD_LOG](BUILD_LOG.md#2026-11-28-040--intelligent-nieuws-implementation_plan).
+Date: 2026-11-28. Status: implemented in v0.4.0 and extended in v0.5.0 (source discovery and destinations, agenda on real data, AI Control Center models and costs, story page A–E) on main; not deployed. What was built, tested and what remains blocked: [BUILD_LOG](BUILD_LOG.md#2026-11-28-050--bronnen-agenda-op-echte-data-ai-control-center).
 Baseline: main (documented v0.3.0), including changes since last deployment. Keep the existing Next.js app, PostgreSQL/Supabase, Docker worker, PWA and Capacitor shell. Do not deploy automatically. Reconcile with current migrations and code before implementation.
 
 ## Product goals

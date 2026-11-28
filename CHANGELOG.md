@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.5.0] – 28 november 2026: bronnen, agenda op echte data, AI Control Center
+
+Niet uitgerold. Migraties `0009_bronnen_agenda_rls.sql` en `0010_sortering_belang.sql` draaien bij de deploy. Zie [DEPLOYMENT](docs/DEPLOYMENT.md#050).
+
+### Bronnen
+- Elke bron toevoegen op naam, website, RSS- of API-adres. NewsZoom zoekt de organisatie op (register met o.a. Rijkswaterstaat → NDW, NS, Gemeente Amsterdam, Melkweg, Pathé), vindt koppelingen op de pagina (RSS, iCal, JSON-LD, Next.js-data), test elke koppeling echt en toont voorbeelden, kwaliteit en versheid. Op verzoek zoekt AI naar officiële databronnen (die worden ook getest).
+- Herbruikbare connectoren: RSS/Atom, JSON (met paginering), iCalendar, JSON-LD (evenementen en films), XML, DATEX II (NDW, ook als stroom voor grote bestanden), NS en TMDB (met key).
+- Bestemmingen per bron (Vandaag Lokaal/Nederland/Wereld/eigen, Agenda Evenementen/Bereikbaarheid/Films, Volgen): aanbevolen en voorgeselecteerd met voorbeelden per bestemming, expliciet opslaan, later te wijzigen. Routering per item op inhoud: een geplande A10-afsluiting gaat naar de Agenda, een actieve ook naar Vandaag.
+- Bronbeheer met compacte rijen en ⋯-menu; detail met gezondheid (laatst gelukt, laatste poging, aantal, versheid, fouten), bestemmingen, pauzeren, opnieuw verbinden, alleen deze koppeling verwijderen, synchronisatiegeschiedenis.
+- Sync per bron met eigen interval (verkeer 5 min, agenda dagelijks), exponentiële backoff, melding voor beheerders na drie fouten op rij. Nieuwe uitgevers blijven verborgen tot goedkeuring.
+
+### Agenda
+- Bereikbaarheid op echte NDW-data: actief, gepland, opgeheven en geannuleerd, altijd met de status van nu. Ontdubbeld over aanbieders. Gevolgde wegen (A10, A1, A2, A4, A9 of eigen). Filters: periode (vandaag t/m maand, eigen data), plaats en straal, wegen, status, soort.
+- Belangrijke verstoringen in de buurt verschijnen compact op Vandaag → Lokaal zolang ze spelen; langlopende werken blijven in de Agenda.
+- Uitgaan en Films uit de database (Melkweg, Pathé via JSON-LD), met filters voor periode, plek, categorie, prijs en gezin. Geen verzonnen voorstellingstijden. Lege lijsten zeggen waarom: geen bronnen, storing, filters of niets.
+
+### AI Control Center
+- Per functie ook: systeeminstructie (vervangt de standaard taakinstructie, vaste regels blijven), taaksjabloon, invoer- en uitvoerlimiet, modus Periodiek, geschatte kosten per aanroep, tokens deze maand, zuiniger alternatief.
+- Modellen: GPT-5, GPT-5 mini en nano, Claude Sonnet 4.5 en Haiku 4.5 erbij; modellen ophalen bij OpenAI en Anthropic (beschikbaarheid), handmatig model-ID met prijs en bron. Zonder betrouwbare prijs is een model niet te kiezen en wordt een aanroep geweigerd: geen verzonnen prijzen meer.
+- Gebruik en kosten: per dag, per maand en per model (tokens in/cache/uit). Budgetmeldingen bij 80% en 100% en bij een functielimiet.
+- Eigen AI-instructies per sectie, onderwerp en gevolgd verhaal, gevalideerd en met versies.
+
+### Verhalen
+- Verhaalpagina in vijf delen: huidig artikel met korte samenvatting, achtergrond (tijdlijn, betrokkenen en plaatsen, dieper graven), Wat verandert er (ingeklapt), laatste en alle artikelen (ingeklapt).
+- Dossier met achtergrond, betrokkenen en plaatsen, incrementeel bijgewerkt. Impact per artikel: wat is nieuw, wat veranderd, wat gelijk, waarom het ertoe doet, verandert het het beeld.
+- Afbakening met personen, organisaties, locaties en historische context. Feedback per artikel (hoort erbij, niet, relevanter, minder relevant) stuurt het koppelen bij. Verfijnen op context, gebeurtenis, organisatie, bewering of periode.
+
+### Overig
+- Sortering Belang naast Nieuwste en Meest relevant; sectie Technologie standaard (ingeklapt); leespositie op Vandaag terug na terugnavigeren.
+- Meldingen: breaking news (opt-in, hooguit 3 per dag), budget, bronstoringen.
+- RLS op alle tabellen; persoonlijke tabellen geforceerd per lezer (`alsGebruiker`).
+- Hersteld: de verkeers- en agendaquery faalde stil op parametertypes (lege lijsten); hydratatiefout door formulieren in alinea's.
+
 ## [0.4.0] – 28 november 2026: intelligent nieuws
 
 Uitvoering van [IMPLEMENTATION_PLAN](docs/IMPLEMENTATION_PLAN.md). Niet uitgerold. Migratie `0008_intelligent_nieuws.sql` draait bij de deploy. Zet vóór de deploy `NZ_BEHEERDERS` op de server.

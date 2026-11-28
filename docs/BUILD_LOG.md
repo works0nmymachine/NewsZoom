@@ -211,3 +211,35 @@ Alle zeven fases uit [IMPLEMENTATION_PLAN](IMPLEMENTATION_PLAN.md) zijn gebouwd,
 - **Migratie en terugdraaien op een kopie van productie**: niet gedaan (geen toegang). `deploy.sh` maakt vóór de migratie een back-up; terugdraaien = vorige release plus herstel van die back-up.
 - **CI-workflow** zelf niet gedraaid (handmatig, kost Actions-minuten).
 - **Onderzoek (Verfijnen, achtergrond) en Scan** gebruiken het webzoeken van de provider; zonder key niet getest met echte resultaten.
+
+## 2026-11-28: 0.5.0 – bronnen, agenda op echte data, AI Control Center
+
+Opdracht: de resterende functionaliteit (bronontdekking en bestemmingen, agenda-ingest, AI-instellingen, verhaalpagina, meldingen, tests). Wat er is gebouwd staat in de [CHANGELOG](../CHANGELOG.md). Niet uitgerold.
+
+### Eigen keuzes
+
+- **Register plus ontdekking** in plaats van vrij zoeken: bekende organisaties staan in `data/bronnenregister.json` met geteste koppelingen; voor de rest leest NewsZoom de opgegeven pagina (RSS, iCal, JSON-LD, Next.js-data) en, op verzoek, zoekt AI naar officiële bronnen. Alles wordt echt opgehaald en getest voor het kan worden opgeslagen.
+- **NDW als verkeersbron** van Rijkswaterstaat (organisatie en aanbieder apart getoond). NDW-meldingen hebben geen wegnummerveld; wegen komen uit de tekst (`A10`, `S116`). Werkt voor de planning en afsluitingen; het actuele beeld noemt vaak geen weg en wordt dan op plek getoond.
+- **Status bij het lezen**: actief, gepland of opgeheven wordt bij elke weergave berekend uit start, eind, annulering en opheffing. Een momentopname (actueel beeld, afsluitingen) heft op wat niet meer in de feed staat. Zo blijft niets ten onrechte actief.
+- **Vandaag → Lokaal** krijgt alleen verstoringen die kort duren (≤ 14 dagen) of net begonnen zijn, ernstig zijn en in de buurt of op een gebiedsweg liggen; hooguit drie, snelwegen eerst. Langlopende werken staan in de Agenda.
+- **Geen verzonnen prijzen**: een onbekend model kost niet meer "het duurste"; zonder prijs (ingebouwd, of handmatig met bron) weigert NewsZoom het model en de aanroep. Gedateerde versies (`gpt-4.1-mini-2025-04-14`) krijgen de prijs van het basismodel.
+- **Systeeminstructie** vervangt alleen de taakinstructie; de vaste regels (veiligheid, bewijs, formaat, bronbeleid) en het JSON-formaat blijven altijd staan. Instructies die regels willen opheffen of naar geheimen vragen worden geweigerd.
+- **RLS**: aan op alle `nz_`-tabellen; persoonlijke tabellen met `FORCE` en een policy op `nz.gebruiker`. Zonder die instelling (worker, beheer) ziet de app alles zoals voorheen; met `alsGebruiker` alleen de eigen rijen. Werkt alleen als de app-rol geen superuser of BYPASSRLS is (zie DEPLOYMENT 0.5.0).
+
+### Getest
+
+- Lint, typecheck, productiebuild.
+- 166 tests, waarvan de databasetests tegen PostgreSQL 16 (testdatabase met alle migraties). Nieuw: NDW-fixture uit echte data met een A10-afsluiting; status in de tijd; wegnummers; routering (verkeer, artikelen, evenementen) en aanbevelingen; agendafilters; iCal; register en aanbieder; kwaliteit en versheid; backoff; sync met fouten, backoff en beheerdersmelding; ontdubbelen van evenementen; RLS (ook met een superuser zoals in CI, via een rolwissel); AI: periodieke modus, modellen ophalen (nep-provider), budget- en breakingmeldingen, systeeminstructie en taaksjabloon, invoerlimiet, onbekende prijs geweigerd en handmatige prijs geaccepteerd; instructies met validatie en versies; dossier met achtergrond, betrokkenen en plaatsen (incrementeel); impact met nieuw/gelijk/waarom; koppelen met entiteiten en feedback.
+- Integratiestromen: **A** Rijkswaterstaat → ontdekken → vier geteste koppelingen met voorbeelden → opslaan met Agenda → sync → A10-afsluiting in de Agenda (gepland vóór, actief tijdens). **B** nieuwe uitgever via RSS → quarantaine en beheerdersmelding → sync, niet zichtbaar → goedkeuren → zichtbaar met routering naar Lokaal. **C** Israël–Gaza-verhaal → dossier met achtergrond en betrokkenen → impact van een nieuw artikel → incrementeel bijwerken, verhaalinstructie in de prompt (nep-model). **D** GPT-4.1 mini voor classificatie → test → juiste model, 1000/200 tokens en de juiste kosten geboekt. **E** A10 van twee aanbieders → één melding met twee bronnen → niet op Vandaag zolang gepland, wel als actief → opgeheven in beide → weg van Vandaag.
+- Echte data lokaal: NDW actueel beeld (775 situaties, 3 s), afsluitingen (58 in de regio), planning (1177 in de regio, 18 s, piek ~360 MB), Melkweg (256 evenementen), Pathé Tuschinski (20 films). Ontdubbeling over NDW-feeds: 82 dubbel.
+- Productiebuild in de browser op 390 px met die data: 18 schermen zonder foutpagina, horizontale scroll of consolefouten. Bereikbaarheid 140 kaarten (A10-weekendafsluiting bovenaan), Uitgaan 79, Films 21, 38 bronrijen, AI Control Center met tien functies, modellen en gebruik; Vandaag → Lokaal met twee verstoringen. Daarbij gevonden en hersteld: de verkeers- en agendaquery faalde stil op parametertypes (lege lijsten), een hydratatiefout door formulieren in een alinea, en een lang adres dat horizontaal scrolde.
+
+### Niet getest en blokkades
+
+- **Echte AI-aanroepen**: nog steeds geen OpenAI- of Anthropic-key in de ontwikkelomgeving. Modellen ophalen, Test uitvoeren, AI-bronontdekking, Verfijnen en Scan zijn alleen met een nep-provider getest. De prijzen van GPT-5 en Claude 4.5 komen uit de openbare prijspagina's (augustus 2025 en 2025) en zijn niet opnieuw gecontroleerd; GPT-6-modellen staan alleen in de lijst als de provider ze teruggeeft en er een prijs bij komt.
+- **NS en TMDB**: connectoren gebouwd, niet getest zonder `NS_API_KEY` en `TMDB_API_KEY`.
+- **Zonder bruikbare koppeling**: Van A naar Beter (geen publieke API), I amsterdam, Paradiso, Uitkrant (verbinding geweigerd), Eventbrite en Meetup (API met account en voorwaarden), Zuidas (geen feed gevonden). GVB-storingen kunnen via OVapi GTFS-realtime, maar daarvoor is een protobuf-adapter nodig die niet gebouwd is. De evenementen-opendata van Amsterdam werkt, maar is verouderd (2022) en wordt zo gemarkeerd.
+- **Film-voorstellingstijden**: niet beschikbaar in de gevonden bronnen; NewsZoom toont alleen releasedatum en bioscoop, geen verzonnen tijden.
+- **Precisie** van routering, koppeling met feedback en verkeersselectie voor Vandaag is gecontroleerd op voorbeelden, niet gemeten op een gelabelde set.
+- **Android/Capacitor**: geen Android SDK; APK niet gebouwd. Swipe, terugknop en toetsenbord in de WebView niet getest.
+- **Migraties op een kopie van productie** en de **CI-workflow** zelf: niet gedraaid (geen toegang; handmatige workflow).
