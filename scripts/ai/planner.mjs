@@ -1,12 +1,86 @@
 // Plant automatisch werk: regels draaien altijd (koppelen, breaking-kandidaten); AI-taken alleen voor functies
-// die aan staan in de modus 'automatisch', idempotent per tijdvak. Er is geen geplande web-scan.
+// die aan staan in de modus 'automatisch' (bij nieuw werk, per kort tijdvak) of 'periodiek' (vast ritme,
+// trigger.periode_minuten). Idempotent per tijdvak. Er is geen geplande web-scan. Daarnaast meldingen voor
+// budgetwaarschuwingen en (opt-in) breaking news.
 import { bundel } from '../../src/lib/rangorde.ts';
+import { besteedDezeMaand, budgetUsd } from '../llm/budget.mjs';
+import { maandVan } from '../llm/prijzen.mjs';
 import { KOPPEL_DREMPEL, scoreAfbakening, TWIJFEL_DREMPEL } from '../nieuws/verhaallijnen.mjs';
 import { ARTIKEL_SQL } from './functies.mjs';
 import { laadConfig, zetInWachtrij } from './wachtrij.mjs';
 
 const vak = (nu, minuten) => Math.floor(nu.getTime() / (minuten * 60_000));
-const actief = (c) => c.aan && c.modus === 'automatisch';
+const actief = (c) => c.aan && (c.modus === 'automatisch' || c.modus === 'periodiek');
+const periodiek = (c) => c.modus === 'periodiek';
+
+/** Eén melding per sleutel, ook als de vorige al gelezen is (budget, breaking): geen herhaling. */
+async function meldEenmalig(db, gebruikers, { soort, titel, tekst = '', link = null, sleutel }) {
+  for (const g of gebruikers) {
+    await db.query(
+      `INSERT INTO nz_meldingen (gebruiker, soort, titel, tekst, link, groep_sleutel)
+       SELECT $1, $2, $3, $4, $5, $6 WHERE NOT EXISTS (SELECT 1 FROM nz_meldingen WHERE gebruiker = $1 AND groep_sleutel = $6)`,
+      [g, soort, String(titel).slice(0, 200), String(tekst).slice(0, 1000), link, sleutel],
+    );
+  }
+}
+
+/** Budgetwaarschuwingen voor beheerders: 80% en 100% van het maandbudget, en per functie bij het bereiken van de limiet. */
+export async function budgetMeldingen(db, nu = new Date(), env = process.env) {
+  const maand = maandVan(nu);
+  const beheerders = (await db.query(`SELECT id FROM nz_gebruikers WHERE rol = 'beheerder'`)).rows.map((r) => r.id);
+  if (!beheerders.length) return [];
+  const gemeld = [];
+  const budget = await budgetUsd(db, env);
+  const besteed = await besteedDezeMaand(db, maand);
+  for (const drempel of [100, 80]) {
+    if (budget > 0 && besteed >= (budget * drempel) / 100) {
+      await meldEenmalig(db, beheerders, {
+        soort: 'budget', sleutel: `budget:${maand}:${drempel}`, link: '/beheer/ai',
+        titel: drempel === 100 ? 'AI-budget op' : `AI-budget ${drempel}% gebruikt`,
+        tekst: `$${besteed.toFixed(2)} van $${budget.toFixed(2)} deze maand. ${drempel === 100 ? 'AI-taken wachten tot volgende maand of een hoger budget.' : 'Niet-essentiële taken worden uitgesteld.'}`,
+      });
+      gemeld.push(`budget-${drempel}`);
+      break;
+    }
+  }
+  const { rows } = await db.query(
+    `SELECT c.taak, c.budget_usd::float8 AS budget, coalesce(sum(coalesce(g.kosten_usd, g.geschat_usd)), 0)::float8 AS besteed
+     FROM nz_ai_taakconfig c LEFT JOIN nz_llm_gebruik g ON g.taak = c.taak AND g.maand = $1 AND (g.status <> 'mislukt' OR g.kosten_usd IS NOT NULL)
+     WHERE c.budget_usd > 0 GROUP BY c.taak, c.budget_usd`,
+    [maand],
+  ).catch(() => ({ rows: [] }));
+  for (const r of rows) {
+    if (r.besteed >= r.budget) {
+      await meldEenmalig(db, beheerders, { soort: 'budget', sleutel: `budget:${maand}:taak:${r.taak}`, link: `/beheer/ai#${r.taak}`, titel: `Limiet bereikt voor ${r.taak}`, tekst: `$${r.besteed.toFixed(2)} van $${r.budget.toFixed(2)}. Deze functie wacht tot volgende maand.` });
+      gemeld.push(`taak-${r.taak}`);
+    }
+  }
+  return gemeld;
+}
+
+/** Breaking news als melding, alleen voor wie dat aanzette, alleen bevestigd breaking (meerdere uitgevers), max 3 per dag. */
+export async function breakingMeldingen(db) {
+  const { rows: artikelen } = await db.query(
+    `SELECT a.artikel, f.titel FROM nz_artikel_analyse a JOIN nz_feeditems f ON f.id = a.artikel
+     JOIN nz_uitgevers u ON u.id = f.uitgever_id AND u.status = 'goedgekeurd'
+     WHERE a.breaking AND f.gepubliceerd > now() - interval '6 hours' ORDER BY f.gepubliceerd DESC LIMIT 5`,
+  );
+  if (!artikelen.length) return 0;
+  const { rows: lezers } = await db.query(
+    `SELECT i.gebruiker, (SELECT count(*)::int FROM nz_meldingen m WHERE m.gebruiker = i.gebruiker AND m.soort = 'breaking' AND m.aangemaakt_at > now() - interval '1 day') AS vandaag
+     FROM nz_instellingen i WHERE i.meldingen_breaking`,
+  );
+  let n = 0;
+  for (const l of lezers) {
+    let ruimte = 3 - l.vandaag;
+    for (const a of artikelen) {
+      if (ruimte-- <= 0) break;
+      await meldEenmalig(db, [l.gebruiker], { soort: 'breaking', sleutel: `breaking:${a.artikel}`, titel: a.titel, tekst: 'Breaking: door meerdere onafhankelijke uitgevers gemeld.', link: `/a/${a.artikel}` });
+      n++;
+    }
+  }
+  return n;
+}
 
 /** Actieve lezers: bezoek in de afgelopen drie dagen. */
 async function actieveLezers(db) {
@@ -55,7 +129,8 @@ export async function plan(db, nu = new Date()) {
   const log = [];
   const cfg = {};
   for (const t of ['classificatie', 'relevantie', 'matching', 'breaking', 'voorkeuren', 'dossier', 'interesses']) cfg[t] = await laadConfig(db, t);
-  const minuten = (t, std) => Math.max(5, Number(cfg[t].trigger?.interval_minuten ?? std));
+  // Automatisch: kort tijdvak (interval_minuten). Periodiek: vast ritme (periode_minuten, standaard 6 uur).
+  const minuten = (t, std) => Math.max(5, Number(periodiek(cfg[t]) ? (cfg[t].trigger?.periode_minuten ?? 360) : (cfg[t].trigger?.interval_minuten ?? std)));
 
   // Classificatie: alleen als er niet-geanalyseerde, goedgekeurde artikelen zijn (de functie doet eerst regels).
   if (actief(cfg.classificatie)) {
@@ -120,8 +195,17 @@ export async function plan(db, nu = new Date()) {
     );
     for (const r of rows) {
       if (ruimte-- <= 0) break;
-      await zetInWachtrij(db, { taak: 'dossier', sleutel: `bijwerken:verhaallijn:${r.id}:${r.laatste}`, invoer: { soort: 'bijwerken', sleutel: `verhaallijn:${r.id}` }, prioriteit: 4 });
+      const stap = periodiek(cfg.dossier) ? `t${vak(nu, minuten('dossier', 360))}` : r.laatste;
+      await zetInWachtrij(db, { taak: 'dossier', sleutel: `bijwerken:verhaallijn:${r.id}:${stap}`, invoer: { soort: 'bijwerken', sleutel: `verhaallijn:${r.id}` }, prioriteit: 4 });
     }
+  }
+
+  try {
+    log.push(...await budgetMeldingen(db, nu));
+    const b = await breakingMeldingen(db);
+    if (b) log.push(`breaking-meldingen ${b}`);
+  } catch (e) {
+    log.push(`meldingen mislukt: ${e?.message ?? e}`);
   }
   return log;
 }

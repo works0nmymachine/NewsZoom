@@ -2,7 +2,8 @@
 // nep-model, dossiers, impact, isolatie tussen accounts en de planner. Zonder database worden ze overgeslagen.
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { breakingKandidaten, koppelMetRegels } from '../../scripts/ai/planner.mjs';
+import { breakingKandidaten, breakingMeldingen, budgetMeldingen, koppelMetRegels } from '../../scripts/ai/planner.mjs';
+import { haalModellen, registreerModellen } from '../../scripts/llm/modellen.mjs';
 import { voerTaakUit } from '../../scripts/ai/uitvoeren.mjs';
 import { mislukt, pakVolgende, zetInWachtrij } from '../../scripts/ai/wachtrij.mjs';
 import { slaItemsOp } from '../../scripts/feed-opslaan.mjs';
@@ -52,7 +53,7 @@ async function draai(taak: string, sleutel: string, invoer: object, model: Retur
 }
 
 async function leeg() {
-  await db!.query(`TRUNCATE nz_ai_taken, nz_llm_gebruik, nz_artikel_analyse, nz_relevantie, nz_dossiers, nz_artikel_impact, nz_meldingen, nz_ai_taakconfig, nz_app_instellingen, nz_signalen CASCADE`);
+  await db!.query(`TRUNCATE nz_ai_taken, nz_llm_gebruik, nz_artikel_analyse, nz_relevantie, nz_dossiers, nz_artikel_impact, nz_meldingen, nz_ai_taakconfig, nz_app_instellingen, nz_signalen, nz_ai_modellen CASCADE`);
 }
 
 beforeAll(async () => {
@@ -289,5 +290,81 @@ describe.skipIf(!db)('isolatie tussen accounts', () => {
     const { inhoud } = await import('./inhoud');
     const pB = await profielVan(B, inhoud());
     expect(pB.signalen).toHaveLength(0);
+  });
+});
+
+describe.skipIf(!db)('AI Control Center: modellen, instructies, kosten (flow D)', () => {
+  it('flow D: GPT-4.1 mini voor classificatie → opslaan → test → juist model, tokens en kosten geboekt', async () => {
+    await db!.query(`INSERT INTO nz_ai_taakconfig (taak, aan, modus, provider, model, budget_usd, max_uitvoer, versie) VALUES ('classificatie', true, 'automatisch', 'openai', 'gpt-4.1-mini', 1, 800, 3)`);
+    await artikel(goed, 'Iets onduidelijks voor flow D');
+    const m = nepModel([{ tekst: '{"artikelen":[{"nr":1,"onderwerpen":["economie"],"belang":1}]}' }]);
+    await zetInWachtrij(db!, { taak: 'classificatie', sleutel: 'test:d', invoer: { test: true }, test: true, prioriteit: 1 });
+    const t = await pakVolgende(db!);
+    expect((await voerTaakUit(db!, t, { aanroepen: m.aanroepen, env: ENV })).status).toBe('klaar');
+    expect(m.log[0].model).toBe('gpt-4.1-mini');
+    const g = (await db!.query(`SELECT model, invoer_tokens, uitvoer_tokens, kosten_usd::float8 AS k, prompt_versie FROM nz_llm_gebruik`)).rows[0];
+    expect(g).toMatchObject({ model: 'gpt-4.1-mini', invoer_tokens: 1000, uitvoer_tokens: 200, prompt_versie: 3 });
+    expect(g.k).toBeCloseTo((1000 * 0.4 + 200 * 1.6) / 1e6, 8);
+    const taak = (await db!.query(`SELECT test, model, kosten_usd::float8 AS k FROM nz_ai_taken WHERE id = $1`, [t.id])).rows[0];
+    expect(taak).toMatchObject({ test: true, model: 'gpt-4.1-mini' });
+  });
+
+  it('eigen systeeminstructie vervangt de taakinstructie, vaste regels blijven; taaksjabloon en invoerlimiet werken', async () => {
+    await db!.query(`INSERT INTO nz_ai_taakconfig (taak, aan, modus, provider, model, budget_usd, max_uitvoer, systeem_instructies, taak_sjabloon, max_invoer)
+      VALUES ('classificatie', true, 'automatisch', 'openai', 'gpt-4.1-nano', 1, 800, 'Classificeer streng.', 'Let op Amsterdam.', 500)`);
+    for (let i = 0; i < 30; i++) await artikel(goed, `Onduidelijk bericht nummer ${i} met wat extra woorden om de invoer te vullen`);
+    const m = nepModel([{ tekst: '{"artikelen":[]}' }]);
+    await draai('classificatie', 'c-sys', {}, m);
+    expect(m.log[0].systeem.startsWith('Vaste regels')).toBe(true);
+    expect(m.log[0].systeem).toContain('Classificeer streng.');
+    expect(m.log[0].prompt).toContain('Let op Amsterdam.');
+    expect(m.log[0].prompt.length).toBeLessThan(2000 + 200);
+  });
+
+  it('onbekende prijs: geen aanroep en een duidelijke fout; met handmatige prijs wel', async () => {
+    await db!.query(`INSERT INTO nz_ai_taakconfig (taak, aan, modus, provider, model, budget_usd, max_uitvoer) VALUES ('samenvatting', true, 'op-verzoek', 'openai', 'gpt-onbekend-1', 1, 800)`);
+    const id = await artikel(goed, 'Samenvatten met een onbekend model', 'tekst');
+    const m = nepModel([{ tekst: '{"samenvatting":"Kort.","te_weinig_tekst":false}' }]);
+    const r = await draai('samenvatting', `feed-${id}`, { artikel: `feed-${id}` }, m);
+    expect(r.status).toBe('mislukt');
+    expect(r.fout).toMatch(/Geen betrouwbare prijs/);
+    expect(m.log).toHaveLength(0);
+    await db!.query(`INSERT INTO nz_ai_modellen (provider, model, handmatig, prijs_invoer, prijs_uitvoer, prijs_bron) VALUES ('openai', 'gpt-onbekend-1', true, 1, 2, 'test')`);
+    const r2 = await draai('samenvatting', `feed-${id}`, { artikel: `feed-${id}` }, m);
+    expect(r2.status).toBe('klaar');
+    expect(r2.kosten_usd).toBeCloseTo((1000 * 1 + 200 * 2) / 1e6, 8);
+  });
+
+  it('modellen ophalen bij de provider (nep) en register bijwerken: aangeboden beschikbaar, verdwenen niet', async () => {
+    const ophalen = (async () => new Response(JSON.stringify({ data: [{ id: 'gpt-4.1-mini-2025-04-14' }, { id: 'gpt-5' }, { id: 'text-embedding-3-small' }, { id: 'whisper-1' }] }), { status: 200 })) as unknown as typeof fetch;
+    const lijst = await haalModellen('openai', { env: { OPENAI_API_KEY: 'nep' }, ophalen });
+    expect(lijst.map((m) => m.id)).toEqual(['gpt-4.1-mini-2025-04-14', 'gpt-5']);
+    await registreerModellen(db!, 'openai', lijst, ['gpt-4.1-mini', 'gpt-4o']);
+    const rows = (await db!.query(`SELECT model, beschikbaar FROM nz_ai_modellen ORDER BY model`)).rows;
+    expect(rows).toEqual([{ model: 'gpt-4.1-mini-2025-04-14', beschikbaar: true }, { model: 'gpt-4o', beschikbaar: false }, { model: 'gpt-5', beschikbaar: true }]);
+    await expect(haalModellen('anthropic', { env: {}, ophalen })).rejects.toThrow(/ANTHROPIC_API_KEY/);
+  });
+
+  it('budgetwaarschuwingen: 80% en per functie, één keer per maand, alleen voor beheerders', async () => {
+    await db!.query(`INSERT INTO nz_app_instellingen (sleutel, waarde) VALUES ('llm_budget_usd', '1')`);
+    await db!.query(`INSERT INTO nz_ai_taakconfig (taak, aan, modus, provider, model, budget_usd, max_uitvoer) VALUES ('dossier', true, 'automatisch', 'openai', 'gpt-4.1', 0.5, 800)`);
+    await db!.query(`INSERT INTO nz_llm_gebruik (maand, doel, taak, provider, model, status, geschat_usd, kosten_usd) VALUES ($1, 'x', 'dossier', 'openai', 'gpt-4.1', 'klaar', 0.85, 0.85)`, [maandVan()]);
+    expect(await budgetMeldingen(db!)).toEqual(['budget-80', 'taak-dossier']);
+    await db!.query(`UPDATE nz_meldingen SET gelezen_at = now()`);
+    await budgetMeldingen(db!);
+    const m = (await db!.query(`SELECT gebruiker, groep_sleutel FROM nz_meldingen ORDER BY groep_sleutel`)).rows;
+    expect(m).toHaveLength(2);
+    expect(m.every((x) => x.gebruiker === BEHEERDER)).toBe(true);
+  });
+
+  it('breaking-meldingen alleen voor wie ze aanzette, één per artikel', async () => {
+    const id = await artikel(goed, 'Groot nieuws');
+    await db!.query(`INSERT INTO nz_artikel_analyse (artikel, breaking, bron) VALUES ($1, true, '{}')`, [id]);
+    await db!.query(`INSERT INTO nz_instellingen (gebruiker, meldingen_breaking) VALUES ($1, true) ON CONFLICT (gebruiker) DO UPDATE SET meldingen_breaking = true`, [A]);
+    await db!.query(`INSERT INTO nz_instellingen (gebruiker, meldingen_breaking) VALUES ($1, false) ON CONFLICT (gebruiker) DO UPDATE SET meldingen_breaking = false`, [B]);
+    expect(await breakingMeldingen(db!)).toBe(1);
+    await breakingMeldingen(db!);
+    const m = (await db!.query(`SELECT gebruiker, link FROM nz_meldingen WHERE soort = 'breaking'`)).rows;
+    expect(m).toEqual([{ gebruiker: A, link: `/a/${id}` }]);
   });
 });

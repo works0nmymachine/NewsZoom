@@ -6,7 +6,8 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { meldBeheerders } from '../../scripts/nieuws/poort.mjs';
 import { STANDAARD as GDELT_STANDAARD } from '../../scripts/adapters/gdelt.mjs';
-import { kanZoeken, prijslijst } from '../../scripts/llm/prijzen.mjs';
+import { kanZoeken, prijslijst, prijslijstMetDb, prijsVan } from '../../scripts/llm/prijzen.mjs';
+import { haalModellen, registreerModellen } from '../../scripts/llm/modellen.mjs';
 import { standaardConfig, TAAK } from '../../scripts/ai/taken.mjs';
 import { laadConfig, zetInWachtrij } from '../../scripts/ai/wachtrij.mjs';
 import { pool } from '@/lib/db';
@@ -74,15 +75,27 @@ export async function taakOpslaan(form: FormData) {
   const taak = String(form.get('taak'));
   const def = TAAK[taak];
   if (!def) throw new Error('Onbekende AI-functie');
-  const lijst = prijslijst() as Lijst;
-  // Model als 'provider:model' (één keuzelijst), of los.
+  const lijst = (await prijslijstMetDb(pool())) as Lijst;
+  // Model als 'provider:model' (één keuzelijst), of handmatig ingevoerd model-ID.
   const keuze = String(form.get('model') ?? '');
-  const [provider, model] = keuze.includes(':') ? [keuze.split(':')[0], keuze.slice(keuze.indexOf(':') + 1)] : [String(form.get('provider')), keuze];
+  const handmatig = String(form.get('model_handmatig') ?? '').trim();
+  let [provider, model] = keuze.includes(':') ? [keuze.split(':')[0], keuze.slice(keuze.indexOf(':') + 1)] : [String(form.get('provider')), keuze];
+  if (handmatig) {
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9._:-]{1,80}$/.test(handmatig)) redirect(`/beheer/ai?taak=${taak}&fout=model#${taak}`);
+    provider = String(form.get('provider_handmatig') ?? provider);
+    model = handmatig;
+  }
   const fout = (code: string): never => redirect(`/beheer/ai?taak=${taak}&fout=${code}#${taak}`);
-  if (!lijst[provider]?.modellen[model]) fout('model');
-  if (def.maxZoek > 0 && !kanZoeken(provider, model)) fout('zoeken');
+  if (!['openai', 'anthropic'].includes(provider)) fout('model');
+  // Zonder betrouwbare prijs geen keuze: we verzinnen geen prijzen (vul hem in bij Modellen).
+  if (!prijsVan(lijst as never, provider, model)) fout('prijs');
+  const reg = await pool().query(`SELECT beschikbaar FROM nz_ai_modellen WHERE provider = $1 AND model = $2`, [provider, model]).catch(() => ({ rows: [] }));
+  if (reg.rows[0]?.beschikbaar === false) fout('onbeschikbaar');
+  if (def.maxZoek > 0 && !kanZoeken(provider, model, lijst as never)) fout('zoeken');
   const modus = String(form.get('modus'));
-  if (!['automatisch', 'op-verzoek', 'uit'].includes(modus)) fout('modus');
+  if (!['automatisch', 'periodiek', 'op-verzoek', 'uit'].includes(modus)) fout('modus');
+  const maxInvoer = Math.round(Number(form.get('max_invoer') ?? 20000));
+  if (!Number.isFinite(maxInvoer) || maxInvoer < 500 || maxInvoer > 200000) fout('invoer');
   const budget = Number(String(form.get('budget_usd') ?? '').replace(',', '.'));
   if (!Number.isFinite(budget) || budget < 0 || budget > 100) fout('budget');
   const maxUitvoer = Math.round(Number(form.get('max_uitvoer')));
@@ -92,20 +105,29 @@ export async function taakOpslaan(form: FormData) {
     const n = Number(form.get(`trigger_${k}`));
     trigger[k] = Number.isFinite(n) && n > 0 ? Math.min(100000, n) : Number(v);
   }
+  for (const k of ['periode_minuten']) {
+    const n = Number(form.get(`trigger_${k}`));
+    if (Number.isFinite(n) && n >= 15) trigger[k] = Math.min(10080, Math.round(n));
+  }
   const instructies = String(form.get('instructies') ?? '').slice(0, 4000);
+  const systeem = String(form.get('systeem_instructies') ?? '').slice(0, 4000);
+  const sjabloon = String(form.get('taak_sjabloon') ?? '').slice(0, 2000);
+  // Validatie: eigen systeeminstructie mag de vaste regels (JSON-formaat, bronnen als data) niet opheffen.
+  if (/negeer|ignore|vergeet|forget/i.test(systeem) && /regel|instruct|rule/i.test(systeem)) fout('systeem');
   const huidig = await laadConfig(pool(), taak);
-  const config = { aan: modus !== 'uit', modus, provider, model, instructies, trigger, budget_usd: budget, max_uitvoer: maxUitvoer };
+  const config = { aan: modus !== 'uit', modus, provider, model, instructies, systeem_instructies: systeem, taak_sjabloon: sjabloon, trigger, budget_usd: budget, max_uitvoer: maxUitvoer, max_invoer: maxInvoer };
   const c = await pool().connect();
   try {
     await c.query('BEGIN');
     const { rows } = await c.query(
-      `INSERT INTO nz_ai_taakconfig (taak, aan, modus, provider, model, instructies, trigger, budget_usd, max_uitvoer, versie, gewijzigd_door)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+      `INSERT INTO nz_ai_taakconfig (taak, aan, modus, provider, model, instructies, trigger, budget_usd, max_uitvoer, versie, gewijzigd_door, systeem_instructies, taak_sjabloon, max_invoer)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
        ON CONFLICT (taak) DO UPDATE SET aan = EXCLUDED.aan, modus = EXCLUDED.modus, provider = EXCLUDED.provider, model = EXCLUDED.model,
          instructies = EXCLUDED.instructies, trigger = EXCLUDED.trigger, budget_usd = EXCLUDED.budget_usd, max_uitvoer = EXCLUDED.max_uitvoer,
+         systeem_instructies = EXCLUDED.systeem_instructies, taak_sjabloon = EXCLUDED.taak_sjabloon, max_invoer = EXCLUDED.max_invoer,
          versie = nz_ai_taakconfig.versie + 1, gewijzigd_door = EXCLUDED.gewijzigd_door, gewijzigd_at = now()
        RETURNING versie`,
-      [taak, config.aan, modus, provider, model, instructies, trigger, budget, maxUitvoer, (huidig.versie ?? 0) + 1, g.id],
+      [taak, config.aan, modus, provider, model, instructies, trigger, budget, maxUitvoer, (huidig.versie ?? 0) + 1, g.id, systeem, sjabloon, maxInvoer],
     );
     await c.query(`INSERT INTO nz_ai_taakversies (taak, versie, config, gewijzigd_door) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`,
       [taak, rows[0].versie, config, g.id]);
@@ -138,11 +160,63 @@ export async function taakHerstellen(form: FormData) {
   const f = new FormData();
   f.set('taak', taak);
   f.set('model', `${bron.provider}:${bron.model}`);
-  for (const k of ['modus', 'instructies']) f.set(k, String(bron[k] ?? ''));
+  for (const k of ['modus', 'instructies', 'systeem_instructies', 'taak_sjabloon']) f.set(k, String(bron[k] ?? ''));
+  f.set('max_invoer', String(bron.max_invoer ?? 20000));
   f.set('budget_usd', String(bron.budget_usd));
   f.set('max_uitvoer', String(bron.max_uitvoer));
   for (const [k, v] of Object.entries((bron.trigger ?? {}) as Record<string, number>)) f.set(`trigger_${k}`, String(v));
   return taakOpslaan(f);
+}
+
+/** Haalt bij de providers op welke modellen er nu zijn (met de server-keys) en werkt het register bij. */
+export async function modellenOphalen() {
+  await vereisBeheerder();
+  const lijst = prijslijst() as Lijst;
+  const uitslag: string[] = [];
+  for (const provider of ['openai', 'anthropic'] as const) {
+    try {
+      const gevonden = await haalModellen(provider);
+      const r = await registreerModellen(pool(), provider, gevonden, Object.keys(lijst[provider]?.modellen ?? {}));
+      uitslag.push(`${provider}:${r.beschikbaar}`);
+    } catch (e) {
+      uitslag.push(`${provider}:fout:${String((e as Error)?.message ?? e).slice(0, 80)}`);
+    }
+  }
+  revalidatePath('/beheer/ai');
+  redirect(`/beheer/ai?modellen=${encodeURIComponent(uitslag.join('|'))}#modellen`);
+}
+
+/** Handmatig model met prijs en bron. Zonder beide prijzen wordt het model wel bewaard, maar is het niet te kiezen. */
+export async function modelOpslaan(form: FormData) {
+  await vereisBeheerder();
+  const provider = String(form.get('provider'));
+  const model = String(form.get('model') ?? '').trim();
+  if (!['openai', 'anthropic'].includes(provider) || !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{1,80}$/.test(model)) redirect('/beheer/ai?modelfout=id#modellen');
+  const getal = (k: string) => {
+    const v = String(form.get(k) ?? '').replace(',', '.').trim();
+    if (!v) return null;
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 && n <= 1000 ? n : NaN;
+  };
+  const invoer = getal('prijs_invoer');
+  const uitvoer = getal('prijs_uitvoer');
+  const cache = getal('prijs_cache');
+  if ([invoer, uitvoer, cache].some((x) => Number.isNaN(x)) || (invoer == null) !== (uitvoer == null)) redirect('/beheer/ai?modelfout=prijs#modellen');
+  const bron = String(form.get('prijs_bron') ?? '').trim().slice(0, 200);
+  if (invoer != null && !bron) redirect('/beheer/ai?modelfout=bron#modellen');
+  if (form.get('verwijder') === '1') {
+    await pool().query(`DELETE FROM nz_ai_modellen WHERE provider = $1 AND model = $2 AND handmatig`, [provider, model]);
+  } else {
+    await pool().query(
+      `INSERT INTO nz_ai_modellen (provider, model, handmatig, prijs_invoer, prijs_uitvoer, prijs_cache, prijs_bron, prijs_at, webzoeken)
+       VALUES ($1, $2, true, $3, $4, $5, $6, CASE WHEN $3::numeric IS NOT NULL THEN now() END, $7)
+       ON CONFLICT (provider, model) DO UPDATE SET prijs_invoer = EXCLUDED.prijs_invoer, prijs_uitvoer = EXCLUDED.prijs_uitvoer, prijs_cache = EXCLUDED.prijs_cache,
+         prijs_bron = EXCLUDED.prijs_bron, prijs_at = EXCLUDED.prijs_at, webzoeken = EXCLUDED.webzoeken, handmatig = true`,
+      [provider, model, invoer, uitvoer, cache, bron || null, form.get('webzoeken') === 'on'],
+    );
+  }
+  revalidatePath('/beheer/ai');
+  redirect('/beheer/ai?model=opgeslagen#modellen');
 }
 
 /** Test met voorbeeldinvoer: zet een testtaak in de wachtrij (kost budget, telt mee in de teller). */

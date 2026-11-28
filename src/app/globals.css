@@ -551,3 +551,7 @@ a.weg { min-height: 36px; padding: 0 0.7rem; font-size: 0.85rem; border-radius: 
 .verkeer-status-gepland { background: var(--nieuw-zacht); color: var(--nieuw); }
 .verkeer-status-opgeheven { background: var(--vlak-2); color: var(--gelukt); }
 .verkeer-status-geannuleerd { background: var(--vlak-2); color: var(--zacht); text-decoration: line-through; }
+
+/* AI-gebruik: kosten per dag als staafjes */
+.staafjes { display: flex; align-items: flex-end; gap: 2px; height: 64px; padding: 0.4rem; background: var(--vlak); border: 1px solid var(--lijn); border-radius: var(--radius); margin: 0.5rem 0; }
+.staafjes span { flex: 1; min-width: 3px; background: var(--accent); border-radius: 2px 2px 0 0; }
