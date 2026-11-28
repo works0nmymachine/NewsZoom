@@ -14,7 +14,7 @@ import { GebruikLink, NietDeelKnop, SignaalKnop } from './signaal-knoppen';
 type Props = {
   item: Item; inhoud: Samengevoegd; regels: Regel[];
   ook?: Item[]; b?: Beoordeling; reden?: string | null; nieuwSinds?: Date | null;
-  toonVerhaal?: boolean; compact?: boolean; tochGetoond?: boolean;
+  toonVerhaal?: boolean; compact?: boolean; tochGetoond?: boolean; toonCategorie?: boolean;
   p?: Persoonlijk; bevestiging?: Bevestiging; snel?: string[]; scherm?: string; afbeeldingen?: boolean;
   lijnen?: { id: string; titel: string }[]; // gevolgde verhaallijnen waar dit bericht aan gekoppeld is
 };
@@ -32,7 +32,7 @@ function waaromOnderwerp(h: Herkomst, inhoud: Samengevoegd, item: Item): string 
 }
 
 /** Eén bericht. De titel opent het verhaal (of het artikel); de bronnaam opent altijd het artikel; de rest zit achter ⋯. */
-export function BerichtKaart({ item, inhoud, regels, ook = [], b, reden, nieuwSinds, toonVerhaal = true, compact = false, tochGetoond = false,
+export function BerichtKaart({ item, inhoud, regels, ook = [], b, reden, nieuwSinds, toonVerhaal = true, compact = false, tochGetoond = false, toonCategorie = false,
   p, bevestiging, snel = [], scherm = 'lijst', afbeeldingen = false, lijnen }: Props) {
   const bron = inhoud.bronnen.get(item.bron);
   const bronNaam = bron?.naam ?? item.bron;
@@ -150,7 +150,13 @@ export function BerichtKaart({ item, inhoud, regels, ook = [], b, reden, nieuwSi
       )}
       <div className="kaart-rij">
         <div className="kaart-hoofd">
-          {toonVerhaal && verhaal && <p className="kaart-verhaal"><Link href={`/verhaal/${verhaal.id}`}>{verhaal.titel}</Link></p>}
+          {toonCategorie ? (
+            // Categorie (onderwerp, anders Nederland/Wereld/Lokaal), met het verhaal erachter als dat er is.
+            <p className="kaart-verhaal kaart-categorie">
+              <span>{(item.onderwerpen[0] && inhoud.onderwerpen.get(item.onderwerpen[0])?.naam) || ({ nederland: 'Nederland', wereld: 'Wereld', lokaal: 'Lokaal' } as Record<string, string>)[item.reikwijdte] || 'Nieuws'}</span>
+              {toonVerhaal && verhaal && <> · <Link href={`/verhaal/${verhaal.id}`}>{verhaal.titel}</Link></>}
+            </p>
+          ) : toonVerhaal && verhaal && <p className="kaart-verhaal"><Link href={`/verhaal/${verhaal.id}`}>{verhaal.titel}</Link></p>}
           <h3 className="kaart-titel">
             {verhaalUrl ? <Link href={verhaalUrl}>{item.titel}</Link> : <a href={origineel} rel="noopener noreferrer" target="_blank">{item.titel}</a>}
           </h3>

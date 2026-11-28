@@ -88,7 +88,7 @@ export default async function Ontdekken({ searchParams }: { searchParams: Zoek }
     .sort((a, b) => a[1].localeCompare(b[1], 'nl'));
   const onderwerpKeuzes = [...inhoud.onderwerpen.values()].sort((a, b) => a.naam.localeCompare(b.naam, 'nl'));
   const kaart = (k: (typeof alles)[number]) => (
-    <BerichtKaart key={k.item.id} item={k.item} ook={k.ook} b={k.b} reden={reden(k, inhoud)} inhoud={inhoud} regels={regels} nieuwSinds={vorigBezoek} tochGetoond={!!q} />
+    <BerichtKaart key={k.item.id} item={k.item} ook={k.ook} b={k.b} reden={reden(k, inhoud)} inhoud={inhoud} regels={regels} nieuwSinds={vorigBezoek} tochGetoond={!!q} toonCategorie />
   );
 
   return (
