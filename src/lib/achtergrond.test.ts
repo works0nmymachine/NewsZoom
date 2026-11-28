@@ -13,8 +13,14 @@ describe('prijzen', () => {
     expect(kosten({ provider: 'openai', model: 'gpt-6.2-sol', invoer: 1_000_000, uitvoer: 100_000, zoekopdrachten: 5 })).toBeCloseTo(3.05, 6);
     expect(kosten({ provider: 'anthropic', model: 'claude-opus-5-5', invoer: 0, cache_lees: 1_000_000 })).toBeCloseTo(0.2, 6);
   });
-  it('rekent een onbekend model als het duurste', () => {
-    expect(kosten({ provider: 'openai', model: 'bestaat-niet', uitvoer: 1_000_000 })).toBe(40);
+  it('verzint geen prijs voor een onbekend model', () => {
+    expect(() => kosten({ provider: 'openai', model: 'bestaat-niet', uitvoer: 1_000_000 })).toThrow(/Geen betrouwbare prijs/);
+  });
+  it('gebruikt de prijs van het basismodel voor een gedateerde versie', () => {
+    expect(kosten({ provider: 'openai', model: 'gpt-4.1-mini-2025-04-14', invoer: 1_000_000 })).toBeCloseTo(kosten({ provider: 'openai', model: 'gpt-4.1-mini', invoer: 1_000_000 }));
+  });
+  it('valt terug op het geconfigureerde model', () => {
+    expect(kosten({ provider: 'openai', model: 'raar', terugval: 'gpt-4.1-nano', invoer: 1_000_000 })).toBeCloseTo(0.1);
   });
   it('schatting is ruim', () => {
     const s = schatting({ provider: 'anthropic', model: 'claude-opus-5-5', promptTekens: 7000, maxUitvoer: 12000, maxZoek: 8 });

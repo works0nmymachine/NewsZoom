@@ -1,7 +1,7 @@
 // Voert één AI-taak uit: configuratie laden, voorbereiden (vaak eerst met regels, zonder model), budget
 // reserveren, model aanroepen, uitvoer controleren en verwerken, kosten boeken. Fouten raken de ingest niet.
 import { boek, BudgetOp } from '../llm/budget.mjs';
-import { kanZoeken, kosten, prijslijst, schatting } from '../llm/prijzen.mjs';
+import { kanZoeken, kosten, prijslijstMetDb, schatting } from '../llm/prijzen.mjs';
 import { FUNCTIES } from './functies.mjs';
 import { leesUitvoer, stelSysteemSamen, TAAK } from './taken.mjs';
 import { laadConfig, mislukt, rondAf, reserveerVoorTaak } from './wachtrij.mjs';
@@ -29,22 +29,31 @@ export async function voerTaakUit(db, taak, { aanroepen, env = process.env, nu =
     }
     if (!env[KEY[config.provider]]) throw new Afgebroken(`Geen API-key voor ${config.provider} op de server.`);
     const maxZoek = voor.maxZoek ?? 0;
-    if (maxZoek > 0 && !kanZoeken(config.provider, config.model)) throw new Afgebroken(`${config.model} kan niet op het web zoeken; kies een ander model.`);
-    const systeem = stelSysteemSamen(taak.taak, { instructies: config.instructies, extra: voor.extra });
-    const lijst = prijslijst(env);
-    const geschat = schatting({ provider: config.provider, model: config.model, promptTekens: systeem.length + voor.prompt.length, maxUitvoer: config.max_uitvoer, maxZoek }, lijst);
+    const lijst = await prijslijstMetDb(db, env);
+    if (maxZoek > 0 && !kanZoeken(config.provider, config.model, lijst)) throw new Afgebroken(`${config.model} kan niet op het web zoeken; kies een ander model.`);
+    const systeem = stelSysteemSamen(taak.taak, { instructies: config.instructies, extra: voor.extra, systeem: config.systeem_instructies });
+    // Taaksjabloon (gebruikersinstructie) achter de opdracht; invoer begrensd tot max_invoer tokens (~3,5 tekens per token).
+    const maxTekens = Math.max(2000, Number(config.max_invoer ?? 20000) * 3.5);
+    const sjabloon = config.taak_sjabloon ? `\n\nAanvullende opdracht (binnen de vaste regels):\n<<<\n${String(config.taak_sjabloon).slice(0, 2000)}\n>>>` : '';
+    const prompt = `${voor.prompt.slice(0, maxTekens)}${sjabloon}`;
+    let geschat;
+    try {
+      geschat = schatting({ provider: config.provider, model: config.model, promptTekens: systeem.length + prompt.length, maxUitvoer: config.max_uitvoer, maxZoek }, lijst);
+    } catch (e) {
+      throw new Afgebroken(String(e?.message ?? e));
+    }
     const reservering = await reserveerVoorTaak(db, {
       taak: taak.taak, taakId: taak.id, provider: config.provider, model: config.model, geschat,
       budgetTaak: Number(config.budget_usd), essentieel: def.essentieel || taak.prioriteit <= 1, promptVersie: config.versie,
     });
     let antwoord;
     try {
-      antwoord = await aanroepen[config.provider]({ model: config.model, systeem, prompt: voor.prompt, maxUitvoer: config.max_uitvoer, maxZoek });
+      antwoord = await aanroepen[config.provider]({ model: config.model, systeem, prompt, maxUitvoer: config.max_uitvoer, maxZoek });
     } catch (e) {
       await boek(db, reservering, { status: 'mislukt', kosten_usd: null, fout: e?.message ?? e });
       throw e;
     }
-    const usd = kosten({ provider: config.provider, model: antwoord.model, ...antwoord.gebruik }, lijst);
+    const usd = kosten({ provider: config.provider, model: antwoord.model, terugval: config.model, ...antwoord.gebruik }, lijst);
     let uitvoer;
     try {
       const json = leesUitvoer(antwoord.tekst, functie.sleutels);

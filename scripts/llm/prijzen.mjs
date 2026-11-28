@@ -14,6 +14,8 @@ const STANDAARD = {
       'claude-opus-5-5': { invoer: 4, uitvoer: 20, cache_lees: 0.2, cache_schrijf: 5, niveau: 'geavanceerd', webzoeken: true },
       'claude-sonnet-5-5': { invoer: 2, uitvoer: 10, cache_lees: 0.1, cache_schrijf: 2.5, niveau: 'gebalanceerd', webzoeken: true },
       'claude-haiku-5-5': { invoer: 0.1, uitvoer: 0.5, cache_lees: 0.01, cache_schrijf: 0.125, niveau: 'zuinig', webzoeken: true },
+      'claude-sonnet-4-5': { invoer: 3, uitvoer: 15, cache_lees: 0.3, cache_schrijf: 3.75, niveau: 'gebalanceerd', webzoeken: true, bron: 'anthropic.com/pricing, 2025' },
+      'claude-haiku-4-5': { invoer: 1, uitvoer: 5, cache_lees: 0.1, cache_schrijf: 1.25, niveau: 'zuinig', webzoeken: true, bron: 'anthropic.com/pricing, 2025' },
     },
   },
   openai: {
@@ -27,6 +29,9 @@ const STANDAARD = {
       'gpt-4.1-nano': { invoer: 0.1, uitvoer: 0.4, cache_lees: 0.025, cache_schrijf: 0.1, niveau: 'zuinig', webzoeken: false },
       'gpt-4o': { invoer: 2.5, uitvoer: 10, cache_lees: 1.25, cache_schrijf: 2.5, niveau: 'gebalanceerd', webzoeken: true, zoeken_per_1000: 25 },
       'gpt-4o-mini': { invoer: 0.15, uitvoer: 0.6, cache_lees: 0.075, cache_schrijf: 0.15, niveau: 'zuinig', webzoeken: true, zoeken_per_1000: 25 },
+      'gpt-5': { invoer: 1.25, uitvoer: 10, cache_lees: 0.125, cache_schrijf: 1.25, niveau: 'geavanceerd', webzoeken: true, bron: 'openai.com/api/pricing, augustus 2025' },
+      'gpt-5-mini': { invoer: 0.25, uitvoer: 2, cache_lees: 0.025, cache_schrijf: 0.25, niveau: 'zuinig', webzoeken: true, bron: 'openai.com/api/pricing, augustus 2025' },
+      'gpt-5-nano': { invoer: 0.05, uitvoer: 0.4, cache_lees: 0.005, cache_schrijf: 0.05, niveau: 'zuinig', webzoeken: false, bron: 'openai.com/api/pricing, augustus 2025' },
     },
   },
 };
@@ -59,11 +64,26 @@ export function prijslijst(env = process.env) {
   }
 }
 
-/** Kosten van één aanroep. Tokens zonder bekend model rekenen met het duurste model van die provider. */
-export function kosten({ provider, model, invoer = 0, cache_lees = 0, cache_schrijf = 0, uitvoer = 0, zoekopdrachten = 0 }, lijst = prijslijst()) {
+export class PrijsOnbekend extends Error {}
+
+/** Prijs van een model: exact, of van het basismodel bij een gedateerde versie (gpt-4.1-2025-04-14 → gpt-4.1). */
+export function prijsVan(lijst, provider, model) {
+  const modellen = lijst[provider]?.modellen ?? {};
+  if (modellen[model]) return modellen[model];
+  const basis = Object.keys(modellen).sort((x, y) => y.length - x.length).find((k) => String(model).startsWith(`${k}-20`) || String(model).startsWith(`${k}-latest`));
+  return basis ? modellen[basis] : null;
+}
+
+/**
+ * Kosten van één aanroep. Zonder betrouwbare prijs geen schatting: dan PrijsOnbekend (we verzinnen geen prijs).
+ * terugval: het geconfigureerde model, als de provider een andere (gedateerde) modelnaam teruggeeft.
+ */
+/** @param {{ provider: string, model: string, invoer?: number, cache_lees?: number, cache_schrijf?: number, uitvoer?: number, zoekopdrachten?: number, terugval?: string | null }} a @param {any} [lijst] */
+export function kosten({ provider, model, invoer = 0, cache_lees = 0, cache_schrijf = 0, uitvoer = 0, zoekopdrachten = 0, terugval = null }, lijst = prijslijst()) {
   const p = lijst[provider];
   if (!p) throw new Error(`Onbekende provider ${provider}`);
-  const m = p.modellen[model] ?? Object.values(p.modellen).reduce((a, b) => (b.uitvoer > a.uitvoer ? b : a));
+  const m = prijsVan(lijst, provider, model) ?? (terugval ? prijsVan(lijst, provider, terugval) : null);
+  if (!m) throw new PrijsOnbekend(`Geen betrouwbare prijs voor ${provider}/${model}. Vul de prijs in bij AI Control Center → Modellen.`);
   const usd = (invoer * m.invoer + cache_lees * m.cache_lees + cache_schrijf * m.cache_schrijf + uitvoer * m.uitvoer) / 1e6
     + (zoekopdrachten * (m.zoeken_per_1000 ?? p.zoeken_per_1000)) / 1000;
   return Math.round(usd * 1e6) / 1e6;
@@ -71,7 +91,32 @@ export function kosten({ provider, model, invoer = 0, cache_lees = 0, cache_schr
 
 /** Kan dit model op het web zoeken? Onbekend model: nee. */
 export function kanZoeken(provider, model, lijst = prijslijst()) {
-  return !!lijst[provider]?.modellen[model]?.webzoeken;
+  return !!prijsVan(lijst, provider, model)?.webzoeken;
+}
+
+/**
+ * Prijslijst plus het modelregister uit de database (handmatige modellen en prijzen, beschikbaarheid).
+ * @param {any} db @param {Record<string, string | undefined>} [env]
+ */
+export async function prijslijstMetDb(db, env = process.env) {
+  const lijst = structuredClone(prijslijst(env));
+  try {
+    const { rows } = await db.query(`SELECT * FROM nz_ai_modellen`);
+    for (const r of rows) {
+      lijst[r.provider] ??= { zoeken_per_1000: 10, modellen: {} };
+      const bestaand = lijst[r.provider].modellen[r.model];
+      if (r.prijs_invoer != null && r.prijs_uitvoer != null) {
+        lijst[r.provider].modellen[r.model] = {
+          ...(bestaand ?? {}), invoer: Number(r.prijs_invoer), uitvoer: Number(r.prijs_uitvoer), cache_lees: Number(r.prijs_cache ?? r.prijs_invoer), cache_schrijf: Number(r.prijs_invoer),
+          ...(r.zoeken_per_1000 != null ? { zoeken_per_1000: Number(r.zoeken_per_1000) } : {}), webzoeken: r.webzoeken ?? bestaand?.webzoeken ?? false,
+          niveau: bestaand?.niveau ?? 'onbekend', bron: r.prijs_bron ?? 'handmatig', beschikbaar: r.beschikbaar,
+        };
+      } else if (bestaand) {
+        bestaand.beschikbaar = r.beschikbaar;
+      }
+    }
+  } catch { /* tabel ontbreekt: alleen de standaardlijst */ }
+  return lijst;
 }
 
 /** Ruime schatting vooraf, voor de budgetcontrole: maximale uitvoer en zoekopdrachten, geschatte invoer. */

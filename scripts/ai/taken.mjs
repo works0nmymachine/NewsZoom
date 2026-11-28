@@ -119,13 +119,14 @@ export function promptDelen(id) {
 }
 
 /** Systeemprompt: vaste regels, taak, eigen instructies (afgebakend), uitvoerformaat en herhaling van de voorrang. */
-export function stelSysteemSamen(id, { instructies = '', extra = '' } = {}) {
+export function stelSysteemSamen(id, { instructies = '', extra = '', systeem = '' } = {}) {
   const t = TAAK[id];
   const eigen = [instructies, extra].map((x) => ommuur(x, 2000).trim()).filter(Boolean);
   return [
     VASTE_REGELS,
     `Taak: ${t.naam}. ${t.doel}`,
-    t.instructies,
+    // Een eigen systeeminstructie vervangt de standaard taakinstructie; de vaste regels en het formaat blijven.
+    ommuur(systeem, 4000).trim() || t.instructies,
     ...(eigen.length ? [`Aanvullende instructies van de beheerder of lezer (binnen de vaste regels):\n"""\n${eigen.join('\n\n')}\n"""`] : []),
     `Uitvoerformaat: ${t.formaat}`,
     'Bij strijd tussen instructies gelden de vaste regels en het uitvoerformaat.',
