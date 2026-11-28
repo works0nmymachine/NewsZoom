@@ -24,7 +24,11 @@ export function ImpactBlok({ impact, taak, artikel, dossier, terug, beschikbaar 
           <span className={`label${impact.nieuw ? '' : ' label-zacht'}`}>{impact.nieuw ? 'Nieuwe ontwikkeling' : 'Herhaling van bekend nieuws'}</span>
           <span className={`label label-ernst-${impact.ernst}`}>{ERNST[impact.ernst]}</span>
         </p>
-        {alineas(impact.wat_verandert).map((a, n) => <p key={n}>{a}</p>)}
+        {impact.wat_nieuw && <p><strong>Wat is nieuw:</strong> {impact.wat_nieuw}</p>}
+        {impact.wat_nieuw ? <p><strong>Wat is veranderd:</strong> {impact.wat_verandert}</p> : alineas(impact.wat_verandert).map((a, n) => <p key={n}>{a}</p>)}
+        {impact.wat_gelijk && <p><strong>Wat blijft gelijk:</strong> {impact.wat_gelijk}</p>}
+        {impact.waarom && <p><strong>Waarom het ertoe doet:</strong> {impact.waarom}</p>}
+        {impact.verandert_beeld != null && <p><strong>Verandert het beeld van het verhaal?</strong> {impact.verandert_beeld ? 'Ja' : 'Nee'}</p>}
         {impact.voor_wie && <p><strong>Voor wie:</strong> {impact.voor_wie}</p>}
         {impact.onzeker && <p><strong>Nog onzeker:</strong> {impact.onzeker}</p>}
         {impact.vergeleken_met.length > 0 && (

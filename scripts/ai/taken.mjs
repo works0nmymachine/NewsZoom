@@ -38,7 +38,7 @@ export const TAKEN = [
     niveau: 'zuinig', trigger: 'Tijdens de ingest, voor twijfelgevallen', essentieel: false, maxZoek: 0,
     standaard: { aan: true, modus: 'automatisch', budget_usd: 1, max_uitvoer: 2500, trigger: { interval_minuten: 20, batch: 15 } },
     instructies: 'Koppel alleen bij duidelijke aansluiting op de afbakening. Bij twijfel: niet koppelen (zekerheid onder 0,7).',
-    formaat: 'Afbakening: {"omvat":["…"],"uitgesloten":["…"],"trefwoorden":["…"],"uitsluiten":["…"]}. Koppelen: {"besluiten":[{"nr":1,"hoort_erbij":true,"zekerheid":0.8}]}',
+    formaat: 'Afbakening: {"omvat":["…"],"uitgesloten":["…"],"trefwoorden":["…"],"uitsluiten":["…"],"entiteiten":["…"],"locaties":["…"],"context":"…"}. Koppelen: {"besluiten":[{"nr":1,"hoort_erbij":true,"zekerheid":0.8}]}',
   },
   {
     id: 'breaking', naam: 'Breaking news', doel: 'Beoordeelt of een snel groeiend nieuwsfeit breaking news is.',
@@ -66,7 +66,7 @@ export const TAKEN = [
     niveau: 'gebalanceerd', trigger: 'Automatisch bij nieuwe artikelen in gevolgde verhalen; impact op verzoek', essentieel: false, maxZoek: 0,
     standaard: { aan: true, modus: 'automatisch', budget_usd: 1.5, max_uitvoer: 5000, trigger: { interval_minuten: 60, max_per_dag: 20 } },
     instructies: 'Onderscheid echte nieuwe ontwikkelingen van herhaling. Elke gebeurtenis verwijst naar minstens één bewijsnummer. Houd het overzicht kort (3–5 zinnen).',
-    formaat: 'Dossier: {"overzicht":"…","startdatum":"YYYY-MM-DD","onzeker":"…","gebeurtenissen":[{"datum":"YYYY-MM-DD","titel":"…","tekst":"…","belangrijk":true,"bewijs":[1]}],"herhaling":[2]}. Impact: {"nieuw":true,"ernst":"middel","wat_verandert":"…","voor_wie":"…","onzeker":"…","vergeleken_met":[1]}',
+    formaat: 'Dossier: {"overzicht":"…","achtergrond":"…","startdatum":"YYYY-MM-DD","onzeker":"…","gebeurtenissen":[{"datum":"YYYY-MM-DD","titel":"…","tekst":"…","belangrijk":true,"bewijs":[1]}],"betrokkenen":[{"naam":"…","rol":"…","soort":"persoon"}],"locaties":[{"naam":"…"}],"herhaling":[2]}. Impact: {"nieuw":true,"ernst":"middel","wat_nieuw":"…","wat_verandert":"…","wat_gelijk":"…","waarom":"…","verandert_beeld":false,"voor_wie":"…","onzeker":"…","vergeleken_met":[1]}',
   },
   {
     id: 'onderzoek', naam: 'Diepgaand onderzoek (Verfijnen)', doel: 'Zoekt op verzoek op het web naar achtergrond of beantwoordt een vraag bij een dossier, met bronnen.',

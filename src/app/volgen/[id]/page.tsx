@@ -3,7 +3,9 @@ import { notFound } from 'next/navigation';
 import { afbakeningOpslaan, verhaalOntvolgen } from '@/app/acties-lezer';
 import { BewaarFormulier } from '@/components/bewaar-formulier';
 import { Kop } from '@/components/kop';
+import { pool } from '@/lib/db';
 import { vereisGebruiker } from '@/lib/sessie';
+import { versiesVan } from '../../../../scripts/ai/instructies.mjs';
 import { lijnDetail, type Artikel } from '@/lib/verhaallijnen';
 import { wanneer, wanneerKort } from '@/lib/weergave';
 
@@ -22,6 +24,7 @@ export default async function Afbakening({ params, searchParams }: { params: Pro
   if (!d) notFound();
   const { lijn, afbakening } = d;
   const concept = lijn.status === 'concept';
+  const instructies = (await versiesVan(pool(), g.id, 'verhaallijn', String(lijn.id)).catch(() => [])) as { versie: number; tekst: string; aangemaakt_at: Date }[];
   return (
     <main className="pagina">
       <Kop titel={lijn.titel} sub={lijn.soort === 'interesse' ? 'Brede interesse' : 'Lopend verhaal'} terug="/volgen" />
@@ -33,6 +36,7 @@ export default async function Afbakening({ params, searchParams }: { params: Pro
       {concept && <p className="melding" role="status"><strong>Conceptafbakening.</strong> Je volgt dit al. {BRON[d.bron]}. Controleer de afbakening en voorbeelden en sla op; tot dan blijft het een concept.</p>}
       {z.opgeslagen && <p className="gelukt" role="status">Opgeslagen als versie {lijn.versie}.</p>}
       {z.fout === 'trefwoorden' && <p className="fout">Geef minstens één trefwoord.</p>}
+      {z.fout === 'instructie' && <p className="fout">De AI-instructie is niet bewaard: hooguit 2000 tekens, en ze mag de vaste regels niet opheffen.</p>}
 
       <BewaarFormulier action={afbakeningOpslaan} className="formulier afbakening" opslaanTekst={concept ? 'Afbakening opslaan' : 'Opslaan'}>
         <input type="hidden" name="id" value={lijn.id} />
@@ -43,7 +47,17 @@ export default async function Afbakening({ params, searchParams }: { params: Pro
           <label>Hoort er niet bij<textarea name="uitgesloten" rows={3} defaultValue={afbakening.uitgesloten.join('\n')} /></label>
           <label>Trefwoorden (komma&apos;s)<textarea name="trefwoorden" rows={2} defaultValue={afbakening.trefwoorden.join(', ')} /></label>
           <label>Uitsluitwoorden<textarea name="uitsluiten" rows={2} defaultValue={afbakening.uitsluiten.join(', ')} /></label>
+          <label>Personen en organisaties<textarea name="entiteiten" rows={2} defaultValue={(afbakening.entiteiten ?? []).join(', ')} /></label>
+          <label>Locaties<textarea name="locaties" rows={2} defaultValue={(afbakening.locaties ?? []).join(', ')} /></label>
         </div>
+        <details className="geavanceerd">
+          <summary>Historische context en AI-instructie</summary>
+          <label>Historische context<textarea name="context" rows={3} maxLength={2000} defaultValue={afbakening.context ?? ''} /></label>
+          <label>AI-instructie voor dit verhaal (aanvullend op de globale; geldt voor koppelen, dossier en impact)
+            <textarea name="ai_instructie" rows={2} maxLength={2000} defaultValue={instructies[0]?.tekst ?? ''} placeholder="bijv. Leg de nadruk op humanitaire gevolgen." />
+          </label>
+          {instructies.length > 0 && <p className="zacht">Versie {instructies[0].versie}{instructies.length > 1 ? ` · eerdere: ${instructies.slice(1, 4).map((i) => `v${i.versie} “${i.tekst.slice(0, 40)}”`).join(', ')}` : ''}</p>}
+        </details>
         <label className="inline">Voorbeelden per kant
           <select name="voorbeelden_aantal" defaultValue={String(lijn.voorbeelden_aantal)}>{[3, 5, 8, 10].map((n) => <option key={n}>{n}</option>)}</select>
         </label>

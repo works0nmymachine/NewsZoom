@@ -8,6 +8,7 @@ import { controleer, leesJson, SYSTEEM as ACHTERGROND_SYSTEEM, bouwPrompt as ach
 import { filterLinks, meld } from '../nieuws/poort.mjs';
 import { kandidatenUitAdres, testKandidaat } from '../bronnen/ontdekking.mjs';
 import { veiligOphalen } from '../veilig-ophalen.mjs';
+import { huidigeInstructies, verhaalInstructie } from './instructies.mjs';
 import { datum, getal, lijst, nummers, ommuur, tekst } from './taken.mjs';
 
 const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..');
@@ -46,12 +47,13 @@ export function voorbeeldVerhaal(id) {
 }
 
 async function profielVan(db, gebruiker) {
-  const [regels, lijnen, interesses, geleerd, secties] = await Promise.all([
+  const [regels, lijnen, interesses, geleerd, secties, eigen] = await Promise.all([
     db.query(`SELECT doel_soort, doel_id, actie FROM nz_filterregels WHERE gebruiker = $1`, [gebruiker]),
     db.query(`SELECT titel, omschrijving FROM nz_verhaallijnen WHERE gebruiker = $1`, [gebruiker]),
     db.query(`SELECT naam, zoektermen FROM nz_interesses WHERE gebruiker = $1 AND NOT gedempt`, [gebruiker]),
     db.query(`SELECT scope, doel, gewicht FROM nz_geleerde_voorkeuren WHERE gebruiker = $1 ORDER BY abs(gewicht) DESC LIMIT 12`, [gebruiker]),
     db.query(`SELECT titel, ai_instructies FROM nz_secties WHERE gebruiker = $1 AND ai_instructies <> ''`, [gebruiker]),
+    huidigeInstructies(db, gebruiker, 'onderwerp').catch(() => []),
   ]);
   const naam = (s, id) => (s === 'onderwerp' ? ONDERWERPEN.find((o) => o.id === id)?.naam ?? id : id);
   const regelsTekst = (actie) => regels.rows.filter((r) => r.actie === actie).map((r) => naam(r.doel_soort, r.doel_id));
@@ -64,7 +66,10 @@ async function profielVan(db, gebruiker) {
       `Eigen interesses: ${interesses.rows.map((i) => `${i.naam}${i.zoektermen?.length ? ` [${i.zoektermen.join(', ')}]` : ''}`).join('; ') || '-'}`,
       `Geleerde voorkeuren: ${geleerd.rows.map((g) => `${g.doel} (${Number(g.gewicht) > 0 ? '+' : ''}${Number(g.gewicht).toFixed(1)})`).join(', ') || '-'}`,
     ].map((r) => ommuur(r, 1500)).join('\n'),
-    extra: secties.rows.map((s) => `Voor sectie ${s.titel}: ${s.ai_instructies}`).join('\n'),
+    extra: [
+      ...secties.rows.map((s) => `Voor sectie ${s.titel}: ${s.ai_instructies}`),
+      ...eigen.map((i) => `Voor onderwerp ${naam('onderwerp', i.doel)}: ${i.tekst}`),
+    ].join('\n'),
   };
 }
 
@@ -177,7 +182,7 @@ const matching = {
         [woorden.length ? woorden.map((w) => w.replace(/[^\p{L}\p{N}]/gu, '')).filter(Boolean).join('|') : '^$'],
       );
       return {
-        prompt: `Stel een afbakening op voor dit ${lijn.soort === 'interesse' ? 'brede interessegebied' : 'lopende verhaal'}.\nTitel: ${ommuur(lijn.titel, 200)}\nOmschrijving van de lezer: ${ommuur(lijn.omschrijving || '-', 1000)}\n\nRecente artikelen ter oriëntatie:\n${rows.map((a, n) => artikelRegel(a, n + 1)).join('\n') || '-'}\n\nGeef 2-5 punten wat erbij hoort (omvat), 1-4 wat er niet bij hoort (uitgesloten), 3-12 trefwoorden en 0-6 uitsluitwoorden.`,
+        prompt: `Stel een afbakening op voor dit ${lijn.soort === 'interesse' ? 'brede interessegebied' : 'lopende verhaal'}.\nTitel: ${ommuur(lijn.titel, 200)}\nOmschrijving van de lezer: ${ommuur(lijn.omschrijving || '-', 1000)}\n\nRecente artikelen ter oriëntatie:\n${rows.map((a, n) => artikelRegel(a, n + 1)).join('\n') || '-'}\n\nGeef 2-5 punten wat erbij hoort (omvat), 1-4 wat er niet bij hoort (uitgesloten), 3-12 trefwoorden, 0-6 uitsluitwoorden, 0-10 relevante entiteiten (personen, organisaties), 0-8 relevante locaties en een korte historische context (2-4 zinnen, alleen wat vaststaat).`,
         context: { soort, lijn: Number(lijn.id), versie: lijn.versie },
       };
     }
@@ -185,9 +190,15 @@ const matching = {
     const { rows } = await db.query(`${ARTIKEL_SQL} AND f.id = ANY($1)`, [ids]);
     if (!rows.length) return { klaar: { overgeslagen: 'geen kandidaten' } };
     const a = huidig?.afbakening ?? {};
+    const { rows: fb } = await db.query(
+      `SELECT f.titel, k.status, k.gewicht FROM nz_artikel_koppelingen k JOIN nz_feeditems f ON f.id = k.artikel
+       WHERE k.verhaallijn = $1 AND (k.bron = 'gebruiker' OR k.gewicht <> 0) ORDER BY k.at DESC LIMIT 12`, [lijn.id]);
+    const ja = fb.filter((x) => x.status === 'actief').map((x) => `- ${ommuur(x.titel, 200)}`);
+    const nee = fb.filter((x) => x.status === 'afgewezen').map((x) => `- ${ommuur(x.titel, 200)}`);
     return {
-      prompt: `Verhaal: ${ommuur(lijn.titel, 200)}\nOmvat: ${lijst(a.omvat).map((x) => ommuur(x, 200)).join('; ') || '-'}\nNiet: ${lijst(a.uitgesloten).map((x) => ommuur(x, 200)).join('; ') || '-'}\n\nHoort elk artikel bij dit verhaal?\n${rows.map((x, n) => artikelRegel(x, n + 1)).join('\n')}`,
+      prompt: `Verhaal: ${ommuur(lijn.titel, 200)}\nOmvat: ${lijst(a.omvat).map((x) => ommuur(x, 200)).join('; ') || '-'}\nNiet: ${lijst(a.uitgesloten).map((x) => ommuur(x, 200)).join('; ') || '-'}${ja.length ? `\nDe lezer bevestigde dat deze erbij horen:\n${ja.join('\n')}` : ''}${nee.length ? `\nDe lezer gaf aan dat deze er niet bij horen:\n${nee.join('\n')}` : ''}\n\nHoort elk artikel bij dit verhaal?\n${rows.map((x, n) => artikelRegel(x, n + 1)).join('\n')}`,
       context: { soort: 'koppelen', lijn: Number(lijn.id), artikelen: rows.map((x) => Number(x.id)) },
+      extra: await verhaalInstructie(db, lijn.id).catch(() => ''),
     };
   },
   async verwerk(db, json, { context }) {
@@ -197,6 +208,9 @@ const matching = {
         uitgesloten: lijst(json.uitgesloten, 6).map((x) => tekst(x, 200)).filter(Boolean),
         trefwoorden: lijst(json.trefwoorden, 15).map((x) => tekst(x, 60)).filter(Boolean),
         uitsluiten: lijst(json.uitsluiten, 8).map((x) => tekst(x, 60)).filter(Boolean),
+        entiteiten: lijst(json.entiteiten, 10).map((x) => tekst(x, 80)).filter(Boolean),
+        locaties: lijst(json.locaties, 8).map((x) => tekst(x, 80)).filter(Boolean),
+        context: tekst(json.context, 1200),
       };
       if (!afbakening.trefwoorden.length) throw new Error('Afbakening zonder trefwoorden.');
       // Alleen een nieuw concept als de lezer intussen niets heeft opgeslagen.
@@ -352,9 +366,11 @@ const dossier = {
       d ? `Huidig overzicht:\n${ommuur(d.overzicht, 2000)}\nBestaande gebeurtenissen:\n${bestaand.map((g) => `- ${dagIso(g.datum)} ${ommuur(g.titel, 200)}`).join('\n')}` : 'Er is nog geen dossier; stel een eerste overzicht en tijdlijn op.',
       voorbeeld?.verhaal?.dossier ? `Handmatig dossier (eerder gecontroleerd), ter oriëntatie:\n<bron>${ommuur(voorbeeld.verhaal.dossier.kort?.tekst, 1500)}\n${ommuur(voorbeeld.verhaal.dossier.vanafBegin?.tekst, 2500)}</bron>` : '',
       `Nieuw bewijs (genummerd):\n${bewijs.map((a, n) => artikelRegel(a, n + 1)).join('\n')}`,
-      'Werk het overzicht bij en geef alleen gebeurtenissen die nog niet in de bestaande lijst staan. Herhaling: nummers van bewijs zonder nieuwe ontwikkeling.',
+      d?.achtergrond ? `Huidige achtergrond:\n${ommuur(d.achtergrond, 2000)}` : '',
+      d?.betrokkenen?.length ? `Bekende betrokkenen: ${d.betrokkenen.map((b) => ommuur(b.naam, 80)).join(', ')}` : '',
+      'Werk het overzicht bij en geef alleen gebeurtenissen die nog niet in de bestaande lijst staan. Herhaling: nummers van bewijs zonder nieuwe ontwikkeling. Werk de achtergrond (beknopte historische context, 3–6 zinnen) alleen bij als het bewijs daar aanleiding toe geeft. Noem belangrijke personen en organisaties (betrokkenen, met rol) en locaties, alleen uit het bewijs.',
     ].filter(Boolean).join('\n\n');
-    return { prompt, context: { soort: 'bijwerken', sleutel, titel: lijn.titel, bewijs: bewijs.map(bewijsVan), laatste: bewijs.at(-1).gepubliceerd } };
+    return { prompt, context: { soort: 'bijwerken', sleutel, titel: lijn.titel, bewijs: bewijs.map(bewijsVan), laatste: bewijs.at(-1).gepubliceerd }, extra: await verhaalInstructie(db, lijnId).catch(() => '') };
   },
   async verwerk(db, json, { context, config }) {
     if (context.soort === 'impact') return impactVerwerken(db, json, context, config);
@@ -379,7 +395,18 @@ const dossier = {
       );
       toegevoegd++;
     }
-    return { gebeurtenissen: toegevoegd, weggelaten_zonder_bewijs: zonderBewijs, herhaling: nummers(json.herhaling, n).length };
+    // Achtergrond, betrokkenen en locaties: incrementeel samengevoegd (bestaande blijven, nieuwe erbij).
+    const betrokkenen = lijst(json.betrokkenen, 20).map((b) => ({ naam: tekst(b?.naam, 120), rol: tekst(b?.rol, 200), soort: b?.soort === 'organisatie' ? 'organisatie' : 'persoon' })).filter((b) => b.naam);
+    const locaties = lijst(json.locaties, 20).map((l) => ({ naam: tekst(typeof l === 'string' ? l : l?.naam, 120) })).filter((l) => l.naam);
+    const achtergrond = tekst(json.achtergrond, 2500);
+    await db.query(
+      `UPDATE nz_dossiers SET achtergrond = CASE WHEN $2 <> '' THEN $2 ELSE achtergrond END,
+         betrokkenen = (SELECT coalesce(jsonb_agg(x), '[]') FROM (SELECT DISTINCT ON (lower(e->>'naam')) e AS x FROM jsonb_array_elements(betrokkenen || $3::jsonb) e ORDER BY lower(e->>'naam')) y),
+         locaties = (SELECT coalesce(jsonb_agg(x), '[]') FROM (SELECT DISTINCT ON (lower(e->>'naam')) e AS x FROM jsonb_array_elements(locaties || $4::jsonb) e ORDER BY lower(e->>'naam')) y)
+       WHERE sleutel = $1`,
+      [context.sleutel, achtergrond, JSON.stringify(betrokkenen), JSON.stringify(locaties)],
+    );
+    return { gebeurtenissen: toegevoegd, weggelaten_zonder_bewijs: zonderBewijs, herhaling: nummers(json.herhaling, n).length, betrokkenen: betrokkenen.length, locaties: locaties.length };
   },
 };
 
@@ -412,9 +439,10 @@ async function impactVoorbereiden(db, inv) {
       d?.overzicht ? `Overzicht:\n${ommuur(d.overzicht, 2000)}` : '',
       `Dossierpunten (genummerd):\n${referentie.map((r, n) => `<bron>${n + 1}. ${r.datum} ${ommuur(r.titel, 200)}: ${ommuur(r.tekst, 900)}</bron>`).join('\n')}`,
       `Nieuw artikel:\n${artikelRegel(artikel, 1)}`,
-      'Wat verandert dit artikel ten opzichte van het dossier? Is het een echte nieuwe ontwikkeling of herhaling? Ernst: klein, middel of groot. Voor wie verandert er iets? Noem de dossierpunten waarmee je vergeleek.',
+      'Vergelijk dit ene artikel met het hele verhaal hierboven. Herhaal geen algemene achtergrond. Beantwoord: wat is echt nieuw (wat_nieuw), wat is veranderd (wat_verandert), wat blijft gelijk (wat_gelijk), waarom doet dit ertoe (waarom), en verandert het het bredere beeld van het verhaal (verandert_beeld: true/false met korte uitleg in waarom)? Is het een echte nieuwe ontwikkeling of herhaling? Ernst: klein, middel of groot. Voor wie verandert er iets? Noem de dossierpunten waarmee je vergeleek.',
     ].filter(Boolean).join('\n\n'),
     context: { soort: 'impact', ref, sleutel, referentie },
+    extra: sleutel.startsWith('verhaallijn:') ? await verhaalInstructie(db, Number(sleutel.slice(12))).catch(() => '') : '',
   };
 }
 
@@ -424,11 +452,13 @@ async function impactVerwerken(db, json, context, config) {
   if (!wat) throw new Error('Geen analyse.');
   const vergeleken = nummers(json.vergeleken_met, context.referentie.length).map((i) => context.referentie[i - 1]);
   await db.query(
-    `INSERT INTO nz_artikel_impact (artikel_ref, dossier, nieuw, ernst, wat_verandert, voor_wie, onzeker, vergeleken_met, model)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    `INSERT INTO nz_artikel_impact (artikel_ref, dossier, nieuw, ernst, wat_verandert, voor_wie, onzeker, vergeleken_met, model, wat_nieuw, wat_gelijk, waarom, verandert_beeld)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
      ON CONFLICT (artikel_ref, dossier) DO UPDATE SET nieuw = EXCLUDED.nieuw, ernst = EXCLUDED.ernst, wat_verandert = EXCLUDED.wat_verandert,
-       voor_wie = EXCLUDED.voor_wie, onzeker = EXCLUDED.onzeker, vergeleken_met = EXCLUDED.vergeleken_met, model = EXCLUDED.model, at = now()`,
-    [context.ref, context.sleutel, json.nieuw === true, ernst, wat, tekst(json.voor_wie, 600), tekst(json.onzeker, 600), JSON.stringify(vergeleken), config.model],
+       voor_wie = EXCLUDED.voor_wie, onzeker = EXCLUDED.onzeker, vergeleken_met = EXCLUDED.vergeleken_met, model = EXCLUDED.model,
+       wat_nieuw = EXCLUDED.wat_nieuw, wat_gelijk = EXCLUDED.wat_gelijk, waarom = EXCLUDED.waarom, verandert_beeld = EXCLUDED.verandert_beeld, at = now()`,
+    [context.ref, context.sleutel, json.nieuw === true, ernst, wat, tekst(json.voor_wie, 600), tekst(json.onzeker, 600), JSON.stringify(vergeleken), config.model,
+      tekst(json.wat_nieuw, 1200), tekst(json.wat_gelijk, 1200), tekst(json.waarom, 1200), typeof json.verandert_beeld === 'boolean' ? json.verandert_beeld : null],
   );
   return { nieuw: json.nieuw === true, ernst };
 }

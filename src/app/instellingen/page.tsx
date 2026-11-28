@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { gebiedKiezen, themaKiezen } from '@/app/acties';
-import { snelkoppelingInstellen, weergaveOpslaan } from '@/app/acties-lezer';
+import { onderwerpInstructieOpslaan, snelkoppelingInstellen, weergaveOpslaan } from '@/app/acties-lezer';
+import { huidigeInstructies } from '../../../scripts/ai/instructies.mjs';
+import { ONDERWERPEN } from '@/lib/herkenning';
 import { AiInstellingen } from '@/components/ai-instellingen';
 import { BewaarFormulier } from '@/components/bewaar-formulier';
 import { pool } from '@/lib/db';
@@ -17,13 +19,14 @@ import pakket from '../../../package.json';
 
 export const metadata = { title: 'Instellingen · NewsZoom' };
 
-export default async function Instellingen({ searchParams }: { searchParams: Promise<{ ai?: string; weergave?: string }> }) {
+export default async function Instellingen({ searchParams }: { searchParams: Promise<{ ai?: string; weergave?: string; instructie?: string; instructiefout?: string }> }) {
   const z = await searchParams;
   const g = await vereisGebruiker();
   const snel = await snelkoppelingenVoor(g.id, 'vandaag');
   const gebruik = (await pool().query(`SELECT actie, aantal, vastgepind FROM nz_actiegebruik WHERE gebruiker = $1 AND scherm = 'vandaag'`, [g.id]).catch(() => ({ rows: [] }))).rows as { actie: string; aantal: number; vastgepind: boolean }[];
   const [instellingen, jar] = await Promise.all([instellingenVan(g.id), cookies()]);
   const thema = jar.get('nz_thema')?.value ?? 'systeem';
+  const instructies = (await huidigeInstructies(pool(), g.id, 'onderwerp').catch(() => [])) as { doel: string; tekst: string; versie: number }[];
   const commit = process.env.APP_COMMIT?.slice(0, 7);
   return (
     <main className="pagina">
@@ -101,6 +104,20 @@ export default async function Instellingen({ searchParams }: { searchParams: Pro
       </section>
 
       <AiInstellingen status={z.ai} />
+
+      <section className="sectie" id="ai-instructies">
+        <h2>AI-instructies per onderwerp</h2>
+        <p className="zacht">Aanvullend op de globale instructies, bijvoorbeeld voor relevantie. Instructies per sectie stel je in bij de sectie; per gevolgd verhaal bij de afbakening.</p>
+        {z.instructie && <p className="gelukt" role="status">Opgeslagen als nieuwe versie.</p>}
+        {z.instructiefout && <p className="fout" role="alert">Niet opgeslagen: {z.instructiefout === 'onderwerp' ? 'kies een onderwerp.' : 'hooguit 2000 tekens, en de vaste regels opheffen mag niet.'}</p>}
+        {instructies.length > 0 && (
+          <ul className="compact-lijst">{instructies.map((i) => <li key={i.doel}><strong>{ONDERWERPEN.find((o) => o.id === i.doel)?.naam ?? i.doel}</strong> <span className="zacht">v{i.versie}</span><div className="zacht">{i.tekst}</div></li>)}</ul>
+        )}
+        <BewaarFormulier action={onderwerpInstructieOpslaan} className="formulier blok">
+          <label>Onderwerp<select name="onderwerp" defaultValue="">{[<option key="" value="" disabled>Kies…</option>, ...ONDERWERPEN.map((o) => <option key={o.id} value={o.id}>{o.naam}</option>)]}</select></label>
+          <label>Instructie (leeg = wissen)<textarea name="tekst" rows={2} maxLength={2000} placeholder="bijv. Vooral Europees klimaatbeleid, geen weerberichten." /></label>
+        </BewaarFormulier>
+      </section>
       {g.rol === 'beheerder' && <p className="snel-links"><Link className="chip" href="/beheer/ai">AI Control Center</Link><Link className="chip" href="/beheer/bronnen">Bronnen beoordelen</Link><Link className="chip" href="/beheer">Monitoring</Link></p>}
 
       <section className="sectie">

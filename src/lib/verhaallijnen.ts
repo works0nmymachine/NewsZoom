@@ -3,7 +3,7 @@ import { zetInWachtrij } from '../../scripts/ai/wachtrij.mjs';
 import { scoreAfbakening, voorlopigeAfbakening } from '../../scripts/nieuws/verhaallijnen.mjs';
 import { pool } from './db';
 
-export type Afbakening = { omvat: string[]; uitgesloten: string[]; trefwoorden: string[]; uitsluiten: string[] };
+export type Afbakening = { omvat: string[]; uitgesloten: string[]; trefwoorden: string[]; uitsluiten: string[]; entiteiten?: string[]; locaties?: string[]; context?: string };
 export type Artikel = { id: number; titel: string; samenvatting: string; url: string; gepubliceerd: string; uitgever: string };
 
 /**
@@ -87,7 +87,10 @@ export async function dossierVan(sleutel: string) {
       db.query(`SELECT status, fout FROM nz_ai_taken WHERE taak = 'dossier' AND invoer->>'sleutel' = $1 ORDER BY aangemaakt_at DESC LIMIT 1`, [sleutel]),
     ]);
     return {
-      dossier: d as { sleutel: string; titel: string; overzicht: string; startdatum: Date | null; onzeker: string; versie: number; bijgewerkt_at: Date; model: string | null } | null,
+      dossier: d as {
+        sleutel: string; titel: string; overzicht: string; startdatum: Date | null; onzeker: string; versie: number; bijgewerkt_at: Date; model: string | null;
+        achtergrond: string; betrokkenen: { naam: string; rol: string; soort: string }[]; locaties: { naam: string }[];
+      } | null,
       gebeurtenissen: gebeurtenissen.rows.map((g) => ({ ...g, id: Number(g.id) })) as Gebeurtenis[],
       verfijningen: verfijningen.rows as { id: number; vraag: string; tekst: string; bronnen: { url: string; titel: string; bron: string }[]; status: string; taak_status: string | null; aangemaakt_at: Date }[],
       laatsteTaak: (taken.rows[0] ?? null) as { status: string; fout: string | null } | null,
@@ -97,7 +100,10 @@ export async function dossierVan(sleutel: string) {
   }
 }
 
-export type Impact = { nieuw: boolean; ernst: 'klein' | 'middel' | 'groot'; wat_verandert: string; voor_wie: string; onzeker: string; vergeleken_met: { datum: string; titel: string }[]; model: string | null; at: Date };
+export type Impact = {
+  nieuw: boolean; ernst: 'klein' | 'middel' | 'groot'; wat_verandert: string; voor_wie: string; onzeker: string; vergeleken_met: { datum: string; titel: string }[]; model: string | null; at: Date;
+  wat_nieuw?: string; wat_gelijk?: string; waarom?: string; verandert_beeld?: boolean | null;
+};
 
 /** Impactanalyse van één artikel tegen een dossier, plus de status van een lopende aanvraag. */
 export async function impactVan(ref: string, dossier: string): Promise<{ impact: Impact | null; taak: { status: string; fout: string | null } | null }> {

@@ -5,6 +5,7 @@
 import { refresh, revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { zetInWachtrij } from '../../scripts/ai/wachtrij.mjs';
+import { bewaarInstructie, valideerInstructie } from '../../scripts/ai/instructies.mjs';
 import { pool } from '@/lib/db';
 import { inhoudMetFeeds, itemOpId } from '@/lib/feeds';
 import { sectiesVan } from '@/lib/secties';
@@ -133,8 +134,13 @@ export async function afbakeningOpslaan(form: FormData) {
   const afbakening = {
     omvat: regels(form.get('omvat'), 8, 200), uitgesloten: regels(form.get('uitgesloten'), 8, 200),
     trefwoorden: woorden(form.get('trefwoorden'), 20), uitsluiten: woorden(form.get('uitsluiten'), 12),
+    entiteiten: woorden(form.get('entiteiten'), 20), locaties: woorden(form.get('locaties'), 15),
+    context: String(form.get('context') ?? '').trim().slice(0, 2000),
   };
   if (!afbakening.trefwoorden.length) redirect(`/volgen/${id}?fout=trefwoorden`);
+  // Eigen AI-instructie voor dit verhaal: gevalideerd, met versies (alleen bij wijziging een nieuwe versie).
+  const instructie = valideerInstructie(String(form.get('ai_instructie') ?? ''));
+  if (!instructie.ok) redirect(`/volgen/${id}?fout=instructie`);
   const aantal = Math.max(1, Math.min(15, Number(form.get('voorbeelden_aantal')) || 5));
   const c = await pool().connect();
   try {
@@ -145,6 +151,7 @@ export async function afbakeningOpslaan(form: FormData) {
       [id, g.id, String(form.get('titel') ?? lijn.titel).trim().slice(0, 200) || lijn.titel, String(form.get('omschrijving') ?? '').slice(0, 1000), aantal],
     );
     await c.query(`INSERT INTO nz_verhaallijn_versies (verhaallijn, versie, afbakening, bron) VALUES ($1, $2, $3, 'gebruiker')`, [id, r.rows[0].versie, afbakening]);
+    await bewaarInstructie(c, { gebruiker: g.id, scope: 'verhaallijn', doel: String(id), tekst: instructie.ok ? instructie.tekst : '' });
     // Voorbeelden: wat de lezer bij "hoort erbij" / "hoort er niet bij" heeft gezet, opslaan als koppeling.
     for (const [k, v] of form.entries()) {
       const m = /^voorbeeld_(\d+)$/.exec(k);
@@ -186,6 +193,21 @@ export async function koppelingWijzigen(lijn: number, artikel: number, status: '
   return { vorige: oud.rows[0]?.status ?? null };
 }
 
+/** Feedback "relevanter" / "minder relevant" binnen één verhaal: gewicht −3..3; telt mee bij koppelen en sorteren. */
+export async function koppelingGewicht(lijn: number, artikel: number, delta: 1 | -1) {
+  const g = await vereisGebruiker();
+  const eigen = await pool().query(`SELECT 1 FROM nz_verhaallijnen WHERE id = $1 AND gebruiker = $2`, [lijn, g.id]);
+  if (!eigen.rows.length || ![1, -1].includes(delta)) throw new Error('Onbekend verhaal');
+  const r = await pool().query(
+    `INSERT INTO nz_artikel_koppelingen (verhaallijn, artikel, bron, zekerheid, status, gewicht) VALUES ($1, $2, 'gebruiker', 1, 'actief', $3)
+     ON CONFLICT (verhaallijn, artikel) DO UPDATE SET gewicht = greatest(-3, least(3, nz_artikel_koppelingen.gewicht + $3)), at = now()
+     RETURNING gewicht`,
+    [lijn, artikel, delta],
+  );
+  refresh();
+  return { gewicht: Number(r.rows[0].gewicht) };
+}
+
 export async function koppelingVerwijderen(lijn: number, artikel: number) {
   const g = await vereisGebruiker();
   await pool().query(`DELETE FROM nz_artikel_koppelingen k USING nz_verhaallijnen l WHERE k.verhaallijn = l.id AND l.gebruiker = $1 AND k.verhaallijn = $2 AND k.artikel = $3`, [g.id, lijn, artikel]);
@@ -196,7 +218,12 @@ export async function koppelingVerwijderen(lijn: number, artikel: number) {
 export async function verfijnen(form: FormData) {
   const g = await vereisGebruiker();
   const dossier = String(form.get('dossier'));
-  const vraag = String(form.get('vraag') ?? '').trim().slice(0, 1000);
+  const DOELEN: Record<string, string> = { context: 'Historische context', gebeurtenis: 'Een specifieke gebeurtenis', organisatie: 'Een organisatie', claim: 'Een betwiste bewering', periode: 'Een periode in de tijdlijn' };
+  const soort = DOELEN[String(form.get('soort') ?? '')] ? String(form.get('soort')) : '';
+  const van = /^\d{4}-\d{2}-\d{2}$/.test(String(form.get('van') ?? '')) ? String(form.get('van')) : '';
+  const tot = /^\d{4}-\d{2}-\d{2}$/.test(String(form.get('tot') ?? '')) ? String(form.get('tot')) : '';
+  const kern = String(form.get('vraag') ?? '').trim().slice(0, 900);
+  const vraag = kern ? `${soort ? `${DOELEN[soort]}${soort === 'periode' && (van || tot) ? ` (${van || '…'} – ${tot || '…'})` : ''}: ` : ''}${kern}` : '';
   const lijnId = Number(dossier.split(':')[1]);
   const eigen = await pool().query(`SELECT 1 FROM nz_verhaallijnen WHERE id = $1 AND gebruiker = $2`, [lijnId, g.id]);
   if (!eigen.rows.length || !vraag) redirect(`/dossier/${encodeURIComponent(dossier)}?fout=vraag`);
@@ -205,7 +232,7 @@ export async function verfijnen(form: FormData) {
   const t = await zetInWachtrij(pool(), { taak: 'onderzoek', sleutel: `verfijnen:${v.rows[0].id}`, invoer: { soort: 'verfijnen', verfijning: Number(v.rows[0].id) }, gebruiker: g.id });
   await pool().query(`UPDATE nz_dossier_verfijningen SET taak_id = $2 WHERE id = $1`, [v.rows[0].id, t.id]);
   revalidatePath(`/dossier/${encodeURIComponent(dossier)}`);
-  redirect(`/dossier/${encodeURIComponent(dossier)}#verfijnen`);
+  redirect(`/dossier/${encodeURIComponent(dossier)}#achtergrond`);
 }
 
 /** Impactanalyse: wat verandert dit artikel ten opzichte van het dossier? Eén keer per artikel en dossier (cache). */
@@ -313,6 +340,9 @@ export async function sectieInstellen(form: FormData) {
   const id = String(form.get('id'));
   const s = (await sectiesVan(g.id)).find((x) => x.id === id);
   if (!s) throw new Error('Onbekende sectie');
+  const instructie = valideerInstructie(String(form.get('ai_instructies') ?? '').slice(0, 1000));
+  if (!instructie.ok) redirect(`/?sectiefout=${encodeURIComponent(id)}#sectie-${id}`);
+  await bewaarInstructie(pool(), { gebruiker: g.id, scope: 'sectie', doel: id, tekst: instructie.tekst });
   await pool().query(
     `INSERT INTO nz_secties (gebruiker, id, titel, soort, filter, volgorde, verborgen, aantal, ai_instructies, ingeklapt)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
@@ -321,7 +351,7 @@ export async function sectieInstellen(form: FormData) {
     [g.id, id, String(form.get('titel') ?? s.titel).trim().slice(0, 60) || s.titel, s.soort,
       s.soort === 'eigen' ? { ...s.filter, zoektermen: woorden(form.get('zoektermen'), 12) } : s.filter,
       s.volgorde, form.get('verborgen') === 'on', Math.max(1, Math.min(30, Number(form.get('aantal')) || s.aantal)),
-      String(form.get('ai_instructies') ?? '').slice(0, 1000), form.get('ingeklapt') === 'on'],
+      instructie.tekst, form.get('ingeklapt') === 'on'],
   );
   revalidatePath('/', 'layout');
   redirect(`/#sectie-${id}`);
@@ -413,4 +443,17 @@ export async function wegVolgen(form: FormData) {
   else await pool().query(`INSERT INTO nz_gevolgde_wegen (gebruiker, weg) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [g.id, weg]);
   revalidatePath('/agenda');
   redirect(terug);
+}
+
+/** Eigen AI-instructie per onderwerp (aanvullend op de globale), expliciet opgeslagen en geversioneerd. */
+export async function onderwerpInstructieOpslaan(form: FormData) {
+  const g = await vereisGebruiker();
+  const onderwerp = String(form.get('onderwerp') ?? '');
+  const { ONDERWERPEN } = await import('@/lib/herkenning');
+  if (!ONDERWERPEN.some((o) => o.id === onderwerp)) redirect('/instellingen?instructiefout=onderwerp#ai-instructies');
+  const v = valideerInstructie(String(form.get('tekst') ?? ''));
+  if (!v.ok) redirect('/instellingen?instructiefout=tekst#ai-instructies');
+  await bewaarInstructie(pool(), { gebruiker: g.id, scope: 'onderwerp', doel: onderwerp, tekst: v.tekst });
+  revalidatePath('/instellingen');
+  redirect('/instellingen?instructie=1#ai-instructies');
 }

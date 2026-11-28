@@ -112,8 +112,8 @@ export default async function VerhaalPagina({ params, searchParams }: { params: 
       </section>
 
       {actueel && (
-        <details className="blok sectie" id="impact" open={!!impact?.impact || impact?.taak?.status === 'wachtend' || impact?.taak?.status === 'bezig'}>
-          <summary><strong>Wat verandert dit bericht?</strong></summary>
+        <details className="blok sectie" id="impact" open={impact?.taak?.status === 'wachtend' || impact?.taak?.status === 'bezig'}>
+          <summary><strong>Wat verandert er?</strong> <span className="zacht">dit bericht tegenover het hele verhaal</span></summary>
           {actueel.nieuw && actueel.nieuw !== actueel.samenvatting && <p>{actueel.nieuw}</p>}
           {dossierSleutel
             ? <ImpactBlok impact={impact?.impact ?? null} taak={impact?.taak ?? null} artikel={actueel.id} dossier={dossierSleutel}
@@ -136,7 +136,7 @@ export default async function VerhaalPagina({ params, searchParams }: { params: 
 
       {nieuwereFeed.length > 0 && (
         <details className="blok sectie">
-          <summary><strong>Nieuwste berichten ({nieuwereFeed.length})</strong></summary>
+          <summary><strong>Laatste artikelen ({nieuwereFeed.length})</strong></summary>
           <ul className="tijdlijn">
             {nieuwereFeed.slice(0, 6).map((b) => (
               <li key={b.id}><span className="zacht">{wanneer(b.gepubliceerd)} · {inhoud.bronnen.get(b.bron)?.naam ?? b.bron}</span><br />

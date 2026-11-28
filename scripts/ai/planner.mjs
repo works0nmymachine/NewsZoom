@@ -5,7 +5,7 @@
 import { bundel } from '../../src/lib/rangorde.ts';
 import { besteedDezeMaand, budgetUsd } from '../llm/budget.mjs';
 import { maandVan } from '../llm/prijzen.mjs';
-import { KOPPEL_DREMPEL, scoreAfbakening, TWIJFEL_DREMPEL } from '../nieuws/verhaallijnen.mjs';
+import { feedbackScore, KOPPEL_DREMPEL, scoreAfbakening, TWIJFEL_DREMPEL } from '../nieuws/verhaallijnen.mjs';
 import { ARTIKEL_SQL } from './functies.mjs';
 import { laadConfig, zetInWachtrij } from './wachtrij.mjs';
 
@@ -98,10 +98,18 @@ export async function koppelMetRegels(db) {
   let gekoppeld = 0;
   const twijfel = new Map();
   for (const l of lijnen) {
-    const bekend = new Set((await db.query(`SELECT artikel FROM nz_artikel_koppelingen WHERE verhaallijn = $1`, [l.id])).rows.map((r) => Number(r.artikel)));
+    const { rows: koppelingen } = await db.query(
+      `SELECT k.artikel, k.status, k.bron, k.gewicht, f.titel FROM nz_artikel_koppelingen k JOIN nz_feeditems f ON f.id = k.artikel WHERE k.verhaallijn = $1`, [l.id]);
+    const bekend = new Set(koppelingen.map((r) => Number(r.artikel)));
+    // Feedback van de lezer stuurt de regels bij (alleen voor dit verhaal).
+    const feedback = {
+      bevestigd: koppelingen.filter((k) => k.status === 'actief' && (k.bron === 'gebruiker' || Number(k.gewicht) > 0)).map((k) => k.titel).slice(-30),
+      afgewezen: koppelingen.filter((k) => k.status === 'afgewezen' || Number(k.gewicht) < 0).map((k) => k.titel).slice(-30),
+    };
     for (const a of artikelen) {
       if (bekend.has(Number(a.id))) continue;
-      const s = scoreAfbakening(a, l.afbakening);
+      const basis = scoreAfbakening(a, l.afbakening);
+      const s = basis > 0 || feedback.bevestigd.length ? basis + feedbackScore(a, feedback) : basis;
       if (s >= KOPPEL_DREMPEL) {
         await db.query(`INSERT INTO nz_artikel_koppelingen (verhaallijn, artikel, bron, zekerheid) VALUES ($1, $2, 'regel', $3) ON CONFLICT DO NOTHING`,
           [l.id, a.id, Math.min(1, s / 6)]);

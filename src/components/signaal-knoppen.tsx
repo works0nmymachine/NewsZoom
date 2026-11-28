@@ -1,7 +1,7 @@
 'use client';
 
 import { useTransition } from 'react';
-import { actieGebruikt, koppelingWijzigen, signaalGeven, signaalOngedaan } from '@/app/acties-lezer';
+import { actieGebruikt, koppelingGewicht, koppelingWijzigen, signaalGeven, signaalOngedaan } from '@/app/acties-lezer';
 import { Icoon } from './iconen';
 import { useMelding } from './meldingen';
 
@@ -38,6 +38,26 @@ export function SignaalKnop({ soort, scope, doel, naam, label, scherm, actie, kl
 }
 
 /** "Hoort niet bij dit verhaal": alleen de koppeling, met Ongedaan maken. Raakt de algemene relevantie niet. */
+/** Feedback op een artikel binnen één verhaal: hoort erbij / hoort er niet bij / relevanter / minder relevant. */
+export function KoppelFeedback({ lijn, artikel }: { lijn: number; artikel: number }) {
+  const [bezig, start] = useTransition();
+  const toon = useMelding();
+  const doe = (f: () => Promise<unknown>, tekst: string) => start(async () => {
+    try { await f(); toon(tekst); } catch { toon('Opslaan lukte niet.', { fout: true }); }
+  });
+  return (
+    <details className="feedback">
+      <summary aria-label="Feedback voor dit verhaal">⋯</summary>
+      <div className="feedback-knoppen">
+        <button type="button" className="chip" disabled={bezig} onClick={() => doe(() => koppelingWijzigen(lijn, artikel, 'actief'), 'Hoort bij dit verhaal')}>Hoort erbij</button>
+        <button type="button" className="chip chip-zacht" disabled={bezig} onClick={() => doe(() => koppelingWijzigen(lijn, artikel, 'afgewezen'), 'Niet meer bij dit verhaal')}>Hoort er niet bij</button>
+        <button type="button" className="chip" disabled={bezig} onClick={() => doe(() => koppelingGewicht(lijn, artikel, 1), 'Relevanter gemaakt')}>Relevanter</button>
+        <button type="button" className="chip chip-zacht" disabled={bezig} onClick={() => doe(() => koppelingGewicht(lijn, artikel, -1), 'Minder relevant gemaakt')}>Minder relevant</button>
+      </div>
+    </details>
+  );
+}
+
 export function NietDeelKnop({ lijn, artikel, titel }: { lijn: number; artikel: number; titel: string }) {
   const [bezig, start] = useTransition();
   const toon = useMelding();
