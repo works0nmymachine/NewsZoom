@@ -1,183 +1,123 @@
 import Link from 'next/link';
-import { bronToevoegen, bronWijzig } from '@/app/acties';
-import { PROVIDER_NAAM } from '@/components/ai-instellingen';
-import { RegelKnoppen } from '@/components/kaart-menu';
+import { bronActie } from '@/app/acties-bronnen';
+import { vertrouwenZetten } from '@/app/acties-beheer';
+import { Icoon } from '@/components/iconen';
+import { KaartMenu, RegelKnoppen } from '@/components/kaart-menu';
 import { Kop } from '@/components/kop';
-import { kiesProvider } from '../../../scripts/achtergrond.mjs';
-import { achtergrondDomeinen, DOELEN, doelVanFeed, FEED_DOELEN, feedBronnenMetStatus, koersBronnen, vasteBronnen, type Doel, type FeedBronRij } from '@/lib/bronnen';
-import { pool } from '@/lib/db';
-import { alleBronnen, ingestRondes, versheid } from '@/lib/feeds';
+import { BESTEMMINGEN, bronnenOverzicht, gezondheid, INHOUDTYPE_NAAM, type BronRij, type Inhoudtype } from '@/lib/bronbeheer';
+import { koersBronnen } from '@/lib/bronnen';
+import { ingestRondes, versheid } from '@/lib/feeds';
 import { paginaContext } from '@/lib/pagina';
 import { tijd, wanneer } from '@/lib/weergave';
 
 export const metadata = { title: 'Bronnen · NewsZoom' };
 
-const SOORT: Record<string, string> = { journalistiek: 'Journalistiek', vakmedium: 'Vakmedium', bedrijf: 'Bedrijf', overheid: 'Overheid', organisatie: 'Organisatie' };
+const VERTROUWEN = { '-2': 'Veel lager', '-1': 'Lager', '0': 'Standaard', '1': 'Hoger', '2': 'Veel hoger' } as const;
 
-/** Welke bronnen NewsZoom volgt, of ze werken, en wat er bij de laatste ophaalrondes gebeurde. */
-const MELDING: Record<string, { tekst: (n: string) => string; fout?: boolean }> = {
-  toegevoegd: { tekst: (n) => `Bron toegevoegd. ${n} ${n === '1' ? 'bericht' : 'berichten'} opgehaald; daarna elke 20 minuten.` },
-  leeg: { tekst: () => 'Feed gevonden en toegevoegd, maar er stonden nog geen (nieuwe) berichten in.' },
-  voorstel: { tekst: () => 'Geen automatisch te volgen feed gevonden. De bron is als voorstel bewaard.' },
-  bestaat: { tekst: () => 'Deze feed wordt al gevolgd.', fout: true },
-  quarantaine: { tekst: (n) => `Feed gevonden (${n} berichten). De uitgever is nieuw en staat in quarantaine tot een beheerder hem goedkeurt; tot dan zie je de berichten niet.` },
-  geweigerd: { tekst: () => 'Dit adres is niet toegestaan (alleen publieke websites via http of https, standaardpoort).', fout: true },
-  onbereikbaar: { tekst: () => 'De website reageerde niet of gaf een fout. Controleer het adres.', fout: true },
-  url: { tekst: () => 'Het webadres moet beginnen met http:// of https://.', fout: true },
-};
-
-export default async function Bronnen({ searchParams }: { searchParams: Promise<{ doel?: string; bron?: string; n?: string }> }) {
+/**
+ * Alle bronnen als compacte rijen: naam, status, laatste synchronisatie, aantal. Zeldzame acties (meer/minder,
+ * vertrouwen, pauzeren, bestemmingen) zitten in het ⋯-menu; tikken op de naam opent de instellingen.
+ */
+export default async function Bronnen({ searchParams }: { searchParams: Promise<{ opgeslagen?: string; quarantaine?: string; verwijderd?: string }> }) {
   const z = await searchParams;
-  const { regels, inhoud } = await paginaContext();
-  const [bronnen, rondes, vers, feeds, koersen, domeinen, ai] = await Promise.all([
-    alleBronnen(), ingestRondes(80), versheid(), feedBronnenMetStatus(), koersBronnen(), achtergrondDomeinen(),
-    kiesProvider(pool()).catch(() => null),
-  ]);
-  const vast = vasteBronnen();
-  const zonderFeed = bronnen.filter((b) => !b.reikwijdte && b.gebied);
-  const laatste = rondes[0];
+  const { gebruiker, regels } = await paginaContext();
+  const [bronnen, rondes, vers, koersen] = await Promise.all([bronnenOverzicht(), ingestRondes(80), versheid(), koersBronnen()]);
   const nu = new Date();
   const nieuw24 = rondes.filter((r) => nu.getTime() - new Date(r.gestart).getTime() < 86_400_000).reduce((s, r) => s + r.nieuw, 0);
+  const storing = bronnen.filter((b) => gezondheid(b).status === 'storing').length;
   const huidig = (id: string) => regels.find((r) => r.doelSoort === 'bron' && r.doelId === id)?.actie ?? null;
+  const beheer = gebruiker.rol === 'beheerder';
 
   return (
     <main className="pagina">
-      <Kop titel="Bronnen" sub="Wat NewsZoom volgt en of het werkt" versheid={vers} terug="/" />
-      <section className="blok samenvatting-rij">
-        <div><strong>{vers.ok} van {vers.bronnen}</strong><span className="zacht">feeds werken</span></div>
-        <div><strong>{laatste ? tijd(laatste.gestart) : '–'}</strong><span className="zacht">laatste ophaalronde</span></div>
-        <div><strong>{nieuw24}</strong><span className="zacht">nieuwe berichten in 24 uur</span></div>
-      </section>
-      <p className="zacht">De ingest-worker haalt elke 20 minuten alle feeds op. Berichten staan 7 dagen in de app. Samenvattingen komen van de bron zelf; NewsZoom linkt altijd naar het origineel.</p>
-      <nav className="segmenten segmenten-klein" aria-label="Doelen">
-        {(Object.keys(DOELEN) as Doel[]).map((d) => <a key={d} href={`#bronnen-${d}`}>{DOELEN[d].naam}</a>)}
-      </nav>
+      <Kop titel="Bronnen" sub="Wat NewsZoom ophaalt en of het werkt" versheid={vers} terug="/" />
+      {z.opgeslagen && <p className="gelukt" role="status">{z.opgeslagen} {z.opgeslagen === '1' ? 'bron' : 'bronnen'} opgeslagen.{z.quarantaine ? ' Ze verschijnen pas na goedkeuring door een beheerder.' : ' De eerste synchronisatie is gestart.'}</p>}
+      {z.verwijderd && <p className="gelukt" role="status">Koppeling verwijderd. Andere koppelingen van dezelfde organisatie blijven staan.</p>}
+      <div className="samenvatting-rij blok">
+        <div><strong>{bronnen.length}</strong><span className="zacht">bronnen</span></div>
+        <div><strong className={storing ? 'fout' : ''}>{storing}</strong><span className="zacht">met storing</span></div>
+        <div><strong>{nieuw24}</strong><span className="zacht">nieuws in 24 uur</span></div>
+      </div>
+      <p className="snel-links"><Link className="knop knop-klein knop-hoofd" href="/bronnen/nieuw"><Icoon naam="plus" grootte={16} />Bron toevoegen</Link>
+        {beheer && <Link className="chip" href="/beheer/bronnen">Goedkeuren</Link>}</p>
 
-      {(Object.keys(DOELEN) as Doel[]).map((d) => {
-        const lijst = feeds.filter((b) => doelVanFeed(b) === d);
-        const melding = z.doel === d && z.bron ? MELDING[z.bron] : undefined;
+      {(['verkeer', 'evenementen', 'films', 'nieuws'] as Inhoudtype[]).map((t) => {
+        const lijst = bronnen.filter((b) => b.inhoudtype === t);
+        if (!lijst.length && t !== 'verkeer' && t !== 'evenementen') return null;
         return (
-          <section key={d} className="sectie" id={`bronnen-${d}`}>
-            <h2>{DOELEN[d].naam}{FEED_DOELEN.includes(d) && <span className="zacht" style={{ fontWeight: 400 }}> ({lijst.length})</span>}</h2>
-            <p className="zacht">{DOELEN[d].uitleg}</p>
-            {melding && <p className={melding.fout ? 'fout' : 'gelukt'}>{melding.tekst(z.n ?? '0')}</p>}
-
-            {FEED_DOELEN.includes(d) && (lijst.length
-              ? <ul className="bronlijst">{lijst.map((b) => <FeedRij key={b.id} b={b} doel={d} huidig={huidig(b.id)} />)}</ul>
-              : <p className="zacht">Nog geen automatisch gevolgde bronnen.</p>)}
-
-            {d === 'finance' && (
-              <div className="blok">
-                <h3 style={{ marginTop: 0, fontSize: '1rem' }}>Koersen</h3>
-                {koersen.length === 0 ? <p className="zacht">Nog geen koersen opgehaald; de app gebruikt de momentopname.</p> : (
-                  <ul className="bronlijst">{koersen.map((k) => (
-                    <li key={k.reeks} className="bronrij">
-                      <span className="bronrij-naam"><strong>{k.reeks.toUpperCase()}</strong> via {k.bron}</span>
-                      {k.laatste_controle
-                        ? <span className={`status${k.laatste_fout ? ' status-mislukt' : ''}`}>{k.laatste_fout ? `Mislukt (${k.laatste_fout})` : `Gecontroleerd ${wanneer(k.laatste_controle.toISOString())}`}</span>
-                        : <span className="status status-geen">Nog niet gecontroleerd</span>}
-                    </li>
-                  ))}</ul>
-                )}
-                <p className="zacht" style={{ marginBottom: 0 }}>Handmatig verzameld (voorbeeldset): {vast.finance.map((b) => b.naam).join(', ')}.</p>
-              </div>
-            )}
-
-            {d === 'agenda' && (
-              <details className="blok">
-                <summary>{vast.agenda.length} bronnen in de voorbeeldset</summary>
-                <ul className="zacht">{vast.agenda.map((b) => <li key={b.naam}><a href={b.url} rel="noopener noreferrer" target="_blank">{b.naam}</a> ({b.aantal})</li>)}</ul>
-              </details>
-            )}
-
-            {d === 'achtergrond' && (
-              <div className="blok">
-                <p style={{ marginTop: 0 }}>Zoekt via {ai ? `${PROVIDER_NAAM[ai.provider]} (${ai.model})` : 'het taalmodel uit Instellingen (nu niet ingesteld)'}; maximaal 8 zoekopdrachten per achtergrond. Het model krijgt ook de berichten die NewsZoom al bij het verhaal heeft. <Link href="/instellingen#ai">AI en budget</Link></p>
-                {domeinen.length > 0
-                  ? <p className="zacht" style={{ marginBottom: 0 }}>Meest gebruikt in eerdere achtergronden: {domeinen.map((x) => `${x.domein} (${x.aantal})`).join(', ')}.</p>
-                  : <p className="zacht" style={{ marginBottom: 0 }}>Nog geen automatische achtergronden gemaakt.</p>}
-              </div>
-            )}
-
-            {d !== 'achtergrond' && (
-              <details className="bron-toevoegen" open={!!melding?.fout}>
-                <summary className="knop knop-klein">{FEED_DOELEN.includes(d) ? 'Bron toevoegen' : 'Bron voorstellen'}</summary>
-                <form action={bronToevoegen} className="formulier">
-                  <input type="hidden" name="doel" value={d} />
-                  <label>Webadres<input name="url" type="url" required maxLength={500} placeholder="https://www.voorbeeld.nl of de feed zelf" /></label>
-                  <label>Naam (optioneel)<input name="naam" maxLength={200} /></label>
-                  <p className="zacht" style={{ margin: 0 }}>{FEED_DOELEN.includes(d)
-                    ? 'NewsZoom zoekt de RSS- of Atom-feed van de site en haalt direct de eerste berichten op. Zonder feed wordt het een voorstel.'
-                    : 'Wordt bewaard als voorstel; de agenda haalt nog niet automatisch op.'}</p>
-                  <button className="knop knop-hoofd">{FEED_DOELEN.includes(d) ? 'Toevoegen' : 'Voorstellen'}</button>
-                </form>
-              </details>
+          <section key={t} className="sectie">
+            <h2>{INHOUDTYPE_NAAM[t]} <span className="zacht" style={{ fontWeight: 400 }}>({lijst.length})</span></h2>
+            {lijst.length === 0 ? <p className="leeg">Nog geen bronnen. <Link href="/bronnen/nieuw">Bron toevoegen</Link>, bijvoorbeeld {t === 'verkeer' ? 'Rijkswaterstaat' : 'Melkweg'}.</p> : (
+              <ul className="bron-rijen">{lijst.map((b) => <Rij key={b.id} b={b} huidig={huidig(b.id)} beheer={beheer} />)}</ul>
             )}
           </section>
         );
       })}
 
-      {zonderFeed.length > 0 && (
+      {koersen.length > 0 && (
         <section className="sectie">
-          <h2>Zonder werkende feed</h2>
-          <p className="zacht">Deze bronnen staan in de voorbeeldset maar hebben geen feed die NewsZoom kan ophalen. Zie docs/BRONNEN.md.</p>
-          <ul className="bronlijst">
-            {zonderFeed.map((b) => (
-              <li key={b.id} className="bronrij">
-                <span className="bronrij-naam"><a href={b.url} rel="noopener noreferrer" target="_blank">{b.naam}</a> <span className="label label-zacht">{SOORT[b.soort] ?? b.soort}</span></span>
-                <span className="status status-geen">Geen feed{b.laatsteBericht ? ` · voorbeeldset tot ${wanneer(b.laatsteBericht)}` : ''}</span>
-              </li>
-            ))}
-          </ul>
+          <h2>Koersen (Finance)</h2>
+          <ul className="bron-rijen">{koersen.map((k) => (
+            <li key={k.reeks} className="bron-rij">
+              <span className="bron-naam">{k.reeks.toUpperCase()} <span className="zacht">via {k.bron}</span></span>
+              <span className={`status${k.laatste_fout ? ' status-mislukt' : ''}`}>{k.laatste_fout ? 'Storing' : k.laatste_controle ? wanneer(k.laatste_controle.toISOString()) : 'Nog niet'}</span>
+            </li>
+          ))}</ul>
         </section>
       )}
 
-      <section className="sectie">
-        <details className="blok">
-          <summary><strong>Laatste ophaalrondes</strong> <span className="zacht">(laatste {Math.min(12, rondes.length)})</span></summary>
-          {rondes.length === 0 ? <p className="zacht">Nog geen rondes vastgelegd.</p> : (
-            <table className="tabel" style={{ marginTop: '0.5rem' }}>
-              <thead><tr><th>Start</th><th className="getal">Gelukt</th><th className="getal">Mislukt</th><th className="getal">Nieuw</th></tr></thead>
-              <tbody>
-                {rondes.slice(0, 12).map((r) => (
-                  <tr key={r.gestart}>
-                    <td>{wanneer(r.gestart)}{!r.klaar && <span className="label label-zacht">bezig</span>}{r.fouten.length > 0 && <div className="zacht" style={{ fontSize: '0.8rem' }}>{r.fouten.map((f) => `${inhoud.bronnen.get(f.bron)?.naam ?? f.bron}: ${f.fout}`).join('; ')}</div>}</td>
-                    <td className="getal">{r.gelukt}</td><td className={`getal${r.mislukt ? ' fout' : ''}`}>{r.mislukt}</td><td className="getal">{r.nieuw}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </details>
-      </section>
-
-      <p className="zacht">Mis je een onderwerp in plaats van een bron? Volg het met een <Link href="/mijn-nieuws#interesse">eigen interesse</Link>.</p>
+      <details className="blok sectie">
+        <summary><strong>Laatste nieuwsrondes</strong> <span className="zacht">(laatste {Math.min(12, rondes.length)})</span></summary>
+        {rondes.length === 0 ? <p className="zacht">Nog geen rondes vastgelegd.</p> : (
+          <table className="tabel-klein" style={{ marginTop: '0.5rem' }}>
+            <thead><tr><th>Start</th><th>Gelukt</th><th>Mislukt</th><th>Nieuw</th></tr></thead>
+            <tbody>{rondes.slice(0, 12).map((r) => (
+              <tr key={r.gestart}><td>{tijd(r.gestart)}</td><td>{r.gelukt}</td><td className={r.mislukt ? 'fout' : ''}>{r.mislukt}</td><td>{r.nieuw}</td></tr>
+            ))}</tbody>
+          </table>
+        )}
+      </details>
     </main>
   );
 }
 
-function FeedRij({ b, doel, huidig }: { b: FeedBronRij; doel: Doel; huidig: 'meer' | 'minder' | 'verbergen' | null }) {
+function Rij({ b, huidig, beheer }: { b: BronRij; huidig: 'meer' | 'minder' | 'verbergen' | null; beheer: boolean }) {
+  const gz = gezondheid(b);
+  const klasse = gz.status === 'ok' ? '' : gz.status === 'storing' ? ' status-mislukt' : ' status-geen';
   return (
-    <li className="bron-grid">
-      <span className="bronrij-naam">
-        <a href={b.homepage} rel="noopener noreferrer" target="_blank">{b.naam}</a>{' '}
-        <span className="label label-zacht">{SOORT[b.soort] ?? b.soort}</span>{' '}
-        {b.taal === 'en' && <span className="label label-zacht">EN</span>}
-        {b.herkomst === 'gebruiker' && <span className="label label-zacht">Toegevoegd</span>}
-        {b.gepauzeerd && <span className="label">Gepauzeerd</span>}
-      </span>
-      {b.laatste_controle
-        ? (b.laatste_fout
-          ? <span className="status status-mislukt">Mislukt ({b.laatste_fout}){b.laatste_succes ? ` · laatst gelukt ${wanneer(b.laatste_succes.toISOString())}` : ' · nooit gelukt'}</span>
-          : <span className="status">{b.items_7d} berichten · {wanneer(b.laatste_controle.toISOString())}</span>)
-        : <span className="status status-geen">Nog niet gecontroleerd</span>}
-      <RegelKnoppen doelen={[{ soort: 'bron', id: b.id, naam: b.naam, huidig }]} compact />
-      <form action={bronWijzig} className="bron-beheer">
-        <input type="hidden" name="id" value={b.id} />
-        <input type="hidden" name="doel" value={doel} />
-        <button className="chip chip-zacht" name="wat" value={b.gepauzeerd ? 'hervat' : 'pauzeer'}>{b.gepauzeerd ? 'Ophalen hervatten' : 'Ophalen pauzeren'}</button>
-        {b.herkomst === 'gebruiker' && <button className="chip chip-zacht" name="wat" value="verwijder">Verwijderen</button>}
-      </form>
+    <li className="bron-rij">
+      <Link className="bron-naam" href={`/bronnen/${encodeURIComponent(b.id)}`}>{b.naam}</Link>
+      <span className={`status${klasse}`} title={gz.tekst}>{gz.status === 'ok' ? (b.laatste_succes ? wanneer(new Date(b.laatste_succes).toISOString()) : 'Werkt') : gz.status === 'storing' ? 'Storing' : gz.tekst}</span>
+      <span className="zacht bron-aantal">{b.items_7d}</span>
+      <KaartMenu titel={b.naam}>
+        <section className="paneel-sectie">
+          <h4>Status</h4>
+          <p>{gz.tekst}{b.laatste_succes ? ` · laatst gelukt ${wanneer(new Date(b.laatste_succes).toISOString())}` : ''}</p>
+          <p className="zacht">Bestemmingen: {b.bestemmingen.map((x) => BESTEMMINGEN[x] ?? x).join(', ') || 'geen'}</p>
+        </section>
+        {b.inhoudtype === 'nieuws' && (
+          <section className="paneel-sectie"><h4>Meer of minder van deze bron</h4><RegelKnoppen doelen={[{ soort: 'bron', id: b.id, naam: b.naam, huidig }]} compact /></section>
+        )}
+        {beheer && b.uitgever_id && b.uitgever_status === 'goedgekeurd' && (
+          <section className="paneel-sectie">
+            <h4>Vertrouwen</h4>
+            <form action={vertrouwenZetten} className="knoppenrij">
+              <input type="hidden" name="id" value={b.uitgever_id} /><input type="hidden" name="terug" value="goedgekeurd" />
+              <select name="vertrouwen" defaultValue={String(b.vertrouwen ?? 0)} aria-label="Vertrouwen">{Object.entries(VERTROUWEN).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
+              <button className="chip">Opslaan</button>
+            </form>
+            <p className="zacht">Lager vertrouwen vraagt meer onafhankelijke bevestiging; de bron wordt niet minder getoond.</p>
+          </section>
+        )}
+        {beheer && (
+          <form action={bronActie} className="paneel-sectie knoppenrij">
+            <input type="hidden" name="id" value={b.id} />
+            <button className="chip" name="wat" value={b.gepauzeerd ? 'hervat' : 'pauzeer'}>{b.gepauzeerd ? 'Ophalen hervatten' : 'Ophalen pauzeren'}</button>
+            {gz.status === 'storing' && <button className="chip" name="wat" value="opnieuw">Opnieuw verbinden</button>}
+          </form>
+        )}
+        <p className="paneel-links"><Link href={`/bronnen/${encodeURIComponent(b.id)}`}>Broninformatie en bestemmingen</Link></p>
+      </KaartMenu>
     </li>
   );
 }
