@@ -600,3 +600,8 @@ a.cat-chip { text-decoration: none; }
 .tegel-naam { flex: 1; min-width: 0; font-weight: 600; font-size: 0.95rem; }
 .tegel-aantal { color: var(--zacht); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 .tegel-leeg { opacity: 0.55; }
+
+/* Berichtpagina: eerst de samenvatting, dan de link naar het artikel */
+.bericht-titel { font-size: 1.3rem; line-height: 1.3; margin: 0.2rem 0 0.4rem; }
+.bericht-samenvatting { margin: 0.8rem 0; font-size: 1.02rem; line-height: 1.55; }
+.bericht-acties .knop { display: inline-flex; align-items: center; gap: 0.4rem; }
