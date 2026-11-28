@@ -10,6 +10,7 @@ import { bewaarKandidaten } from '../../scripts/bronnen/opslaan.mjs';
 import { beoordeel, ontdek, zoekOrganisatie } from '../../scripts/bronnen/ontdekking.mjs';
 import { aanbevelingen, routeer, STANDAARD_GEBIED } from '../../scripts/bronnen/routering.mjs';
 import { bronnenAanDeBeurt, syncBron, wachtMinuten } from '../../scripts/bronnen/sync.mjs';
+import { registerSuggesties, slaAiSuggestiesOp } from '../../scripts/bronnen/suggesties.mjs';
 import { parseDatex, verkeerStatus, wegenUit } from '../../scripts/connectors/datex2.mjs';
 import { parseIcs } from '../../scripts/connectors/index.mjs';
 import { meldBeheerders } from '../../scripts/nieuws/poort.mjs';
@@ -170,7 +171,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   if (!db) return;
-  await db.query(`TRUNCATE nz_uitgevers, nz_feedbronnen, nz_feeditems, nz_bronontdekkingen, nz_meldingen, nz_verkeer, nz_evenementen CASCADE`);
+  await db.query(`TRUNCATE nz_uitgevers, nz_feedbronnen, nz_feeditems, nz_bronontdekkingen, nz_meldingen, nz_verkeer, nz_evenementen, nz_bronsuggesties CASCADE`);
 });
 afterAll(async () => { await db?.end(); });
 
@@ -363,5 +364,35 @@ describe.skipIf(!db)('RLS', () => {
     }
     // Zonder lezer (worker, beheer) blijft alles zichtbaar.
     expect((await db!.query(`SELECT count(*)::int AS n FROM nz_meldingen`)).rows[0].n).toBe(2);
+  });
+});
+
+describe.skipIf(!db)('bronsuggesties', () => {
+  it('register: bekende bronnen die nog niet gekoppeld zijn, één per organisatie, idempotent; afgewezen blijft afgewezen', async () => {
+    expect(await registerSuggesties(db!, 'evenementen')).toBeGreaterThanOrEqual(2);
+    expect(await registerSuggesties(db!, 'evenementen')).toBe(0);
+    const namen = (await db!.query(`SELECT naam FROM nz_bronsuggesties WHERE inhoudtype = 'evenementen' ORDER BY naam`)).rows.map((r) => r.naam);
+    expect(namen).toEqual(expect.arrayContaining(['Melkweg', 'RAI Amsterdam']));
+    await db!.query(`UPDATE nz_bronsuggesties SET status = 'afgewezen' WHERE naam = 'Melkweg'`);
+    await registerSuggesties(db!, 'evenementen');
+    expect((await db!.query(`SELECT status FROM nz_bronsuggesties WHERE naam = 'Melkweg'`)).rows[0].status).toBe('afgewezen');
+    // Een gekoppelde bron wordt niet voorgesteld.
+    await ontdekEnBewaar({ naam: 'Rijkswaterstaat' }, nepNet(), (k) => /^Tijdelijke/.test(k.naam), ['agenda-verkeer']);
+    await registerSuggesties(db!, 'verkeer');
+    expect((await db!.query(`SELECT naam FROM nz_bronsuggesties WHERE inhoudtype = 'verkeer'`)).rows.map((r) => r.naam)).not.toContain('Rijkswaterstaat');
+  });
+  it('AI-voorstellen worden getest; al gekoppelde en ongeldige adressen vallen weg', async () => {
+    const ics = 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:1\r\nSUMMARY:Jazz in het park\r\nDTSTART:20271218T190000Z\r\nEND:VEVENT\r\nEND:VCALENDAR';
+    const net = nepNet(FIXTURE, { 'https://podium-test.nl/agenda.ics': ics });
+    await ontdekEnBewaar({ naam: 'Rijkswaterstaat' }, nepNet(), (k) => /^Tijdelijke/.test(k.naam), ['agenda-verkeer']);
+    const r = await slaAiSuggestiesOp(db!, 'evenementen', [
+      { naam: 'Podium Test', url: 'https://podium-test.nl/agenda.ics', waarom: 'Eigen agenda' },
+      { naam: 'Kapot', url: 'https://bestaat-niet-test.nl/x' },
+      { naam: 'Al gekoppeld', url: 'https://www.rijkswaterstaat.nl/agenda' },
+      { naam: 'Geen adres', url: 'javascript:alert(1)' },
+    ], net.ctx);
+    expect(r.map((x) => x.status)).toEqual(['werkt', 'fout']);
+    const t = (await db!.query(`SELECT herkomst, test FROM nz_bronsuggesties WHERE url = 'https://podium-test.nl/agenda.ics'`)).rows[0];
+    expect(t).toMatchObject({ herkomst: 'ai', test: { status: 'werkt', voorbeelden: ['Jazz in het park'] } });
   });
 });

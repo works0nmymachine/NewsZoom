@@ -7,6 +7,7 @@ import { herkenOnderwerpen, ONDERWERPEN } from '../../src/lib/herkenning.ts';
 import { controleer, leesJson, SYSTEEM as ACHTERGROND_SYSTEEM, bouwPrompt as achtergrondPrompt } from '../achtergrond.mjs';
 import { filterLinks, meld } from '../nieuws/poort.mjs';
 import { kandidatenUitAdres, testKandidaat } from '../bronnen/ontdekking.mjs';
+import { gekoppeldeDomeinen, slaAiSuggestiesOp } from '../bronnen/suggesties.mjs';
 import { veiligOphalen } from '../veilig-ophalen.mjs';
 import { huidigeInstructies, verhaalInstructie } from './instructies.mjs';
 import { datum, getal, lijst, nummers, ommuur, tekst } from './taken.mjs';
@@ -465,9 +466,25 @@ async function impactVerwerken(db, json, context, config) {
 
 // ---------- 8. Diepgaand onderzoek (achtergrond en Verfijnen) ----------
 const onderzoek = {
-  sleutels: ['dossier', 'tekst', 'bevindingen', 'kandidaten'],
+  sleutels: ['dossier', 'tekst', 'bevindingen', 'kandidaten', 'voorstellen'],
   async voorbereiden(db, taak, config, { nu }) {
     const inv = taak.invoer ?? {};
+    if (inv.soort === 'bronsuggesties') {
+      const WAT = { evenementen: 'evenementen en uitgaan (concerten, theater, festivals, markten, exposities, sport, kinderactiviteiten)', films: 'films en bioscoopprogramma\'s (filmhuizen, bioscopen, filmfestivals)', verkeer: 'verkeer en bereikbaarheid (afsluitingen, werkzaamheden, openbaar vervoer)', nieuws: 'nieuws' };
+      const bekend = [...(await gekoppeldeDomeinen(db))].slice(0, 80);
+      const gebied = ommuur(inv.gebied ?? 'Amsterdam', 80);
+      return {
+        prompt: [
+          `Zoek bronnen voor ${WAT[inv.inhoudtype] ?? 'nieuws'} in en rond ${gebied} die hun aanbod in een bruikbare vorm publiceren: RSS of Atom, iCal-agenda's, open-data-API's (JSON/XML), of agendapagina's met gestructureerde gegevens (schema.org Event of Movie).`,
+          'Geef de voorkeur aan officiële bronnen (podia, bioscopen, gemeente, organisatoren). Geen bronnen die achter een login of betaalmuur zitten.',
+          `Deze domeinen zijn al gekoppeld; noem ze niet: ${bekend.join(', ') || '-'}.`,
+          'Geef 5 tot 10 voorstellen met het adres van de pagina of feed waar de gegevens staan, en waarom het een goede bron is. Alleen adressen die je in deze opdracht echt hebt gevonden.',
+          'Formaat: {"voorstellen":[{"naam":"…","url":"https://…","waarom":"…"}]}',
+        ].join('\n\n'),
+        maxZoek: 6,
+        context: { soort: 'bronsuggesties', inhoudtype: inv.inhoudtype, gebruiker: taak.gebruiker },
+      };
+    }
     if (inv.soort === 'bronontdekking') {
       const o = (await db.query(`SELECT * FROM nz_bronontdekkingen WHERE id = $1`, [inv.ontdekking])).rows[0];
       if (!o) return { klaar: { overgeslagen: 'ontdekking bestaat niet meer' } };
@@ -510,6 +527,14 @@ const onderzoek = {
   },
   async verwerk(db, json, { context, antwoord, config, nu }) {
     const gevonden = new Set([...(antwoord.gevondenUrls ?? [])]);
+    if (context.soort === 'bronsuggesties') {
+      // Voorstellen van het model worden pas zichtbaar na een echte test met de connectoren.
+      const ctx = { ophalen: (u, o = {}) => veiligOphalen(u, { timeoutMs: 20000, ...o }), ophalenStroom: (u, o = {}) => veiligOphalen(u, { ...o, stroom: true }), env: process.env, nu };
+      const opgeslagen = await slaAiSuggestiesOp(db, context.inhoudtype, lijst(json.voorstellen, 10), ctx);
+      const werkt = opgeslagen.filter((x) => x.status === 'werkt').length;
+      await meld(db, context.gebruiker, { soort: 'ai', titel: `${opgeslagen.length} nieuwe bronvoorstellen, ${werkt} werken direct`, link: `/bronnen/voorstellen?type=${context.inhoudtype}` });
+      return { voorgesteld: lijst(json.voorstellen, 10).length, nieuw: opgeslagen.length, werkt };
+    }
     if (context.soort === 'bronontdekking') {
       // Voorstellen van het model worden pas kandidaat na een echte test met de connector.
       const ctx = { ophalen: (u, o = {}) => veiligOphalen(u, { timeoutMs: 20000, ...o }), ophalenStroom: (u, o = {}) => veiligOphalen(u, { ...o, stroom: true }), env: process.env, nu };

@@ -133,3 +133,50 @@ export async function bronActie(form: FormData) {
   redirect(`/bronnen/${encodeURIComponent(id)}`);
 }
 
+
+// ---------- Bronsuggesties ----------
+
+const SOORTEN_SUG = ['evenementen', 'films', 'verkeer', 'nieuws'];
+
+/** AI zoekt op het web naar nieuwe bronnen voor één onderdeel (op verzoek; kost budget). Alleen beheerders. */
+export async function suggestiesZoeken(form: FormData) {
+  const g = await vereisBeheerder();
+  const type = String(form.get('type'));
+  if (!SOORTEN_SUG.includes(type)) throw new Error('Onbekend onderdeel');
+  const { instellingenVan } = await import('@/lib/instellingen');
+  const gebied = (await instellingenVan(g.id)).gebied?.naam ?? 'Amsterdam';
+  await zetInWachtrij(pool(), { taak: 'onderzoek', sleutel: `bronsuggesties:${type}:${Date.now()}`, invoer: { soort: 'bronsuggesties', inhoudtype: type, gebied }, gebruiker: g.id, prioriteit: 1 });
+  revalidatePath('/bronnen/voorstellen');
+  redirect(`/bronnen/voorstellen?type=${type}&gezocht=1`);
+}
+
+/** Een suggestie toevoegen: onderzoeken en testen zoals bij Bron toevoegen, daarna kies je bestemmingen en sla je op. */
+export async function suggestieToevoegen(form: FormData) {
+  const g = await vereisGebruiker();
+  const id = Number(form.get('id'));
+  const s = (await pool().query(`SELECT * FROM nz_bronsuggesties WHERE id = $1`, [id])).rows[0];
+  if (!s) throw new Error('Onbekende suggestie');
+  const invoer = s.herkomst === 'register' ? { naam: s.naam, url: '' } : { naam: s.naam, url: s.url };
+  const o = await pool().query(`INSERT INTO nz_bronontdekkingen (gebruiker, invoer) VALUES ($1, $2) RETURNING id`, [g.id, invoer]);
+  const oid = Number(o.rows[0].id);
+  try {
+    const r = await ontdek(invoer, await bronCtx());
+    await pool().query(`UPDATE nz_bronontdekkingen SET status = 'klaar', organisatie = $2, kandidaten = $3, meldingen = $4, bijgewerkt_at = now() WHERE id = $1`,
+      [oid, r.organisatie, JSON.stringify(r.kandidaten), JSON.stringify(r.meldingen)]);
+  } catch (e) {
+    await pool().query(`UPDATE nz_bronontdekkingen SET status = 'mislukt', fout = $2, bijgewerkt_at = now() WHERE id = $1`, [oid, String((e as Error)?.message ?? e).slice(0, 300)]);
+  }
+  await pool().query(`UPDATE nz_bronsuggesties SET status = 'toegevoegd', ontdekking_id = $2, besluit_at = now() WHERE id = $1`, [id, oid]);
+  redirect(`/bronnen/ontdekking/${oid}`);
+}
+
+/** Niet interessant (verbergen) of terugzetten. */
+export async function suggestieBesluit(form: FormData) {
+  await vereisGebruiker();
+  const id = Number(form.get('id'));
+  const wat = String(form.get('wat'));
+  const status = wat === 'afwijzen' ? 'afgewezen' : 'nieuw';
+  const r = await pool().query(`UPDATE nz_bronsuggesties SET status = $2, besluit_at = now() WHERE id = $1 RETURNING inhoudtype`, [id, status]);
+  revalidatePath('/bronnen/voorstellen');
+  redirect(`/bronnen/voorstellen?type=${r.rows[0]?.inhoudtype ?? 'evenementen'}`);
+}

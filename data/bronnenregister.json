@@ -82,6 +82,26 @@
       "meldingen": ["Gegevens uit de agendapagina (ingebedde JSON), geen officiële API. Controleer de gebruiksvoorwaarden van de site."]
     },
     {
+      "naam": "RAI Amsterdam",
+      "alias": ["RAI"],
+      "domein": "rai.nl",
+      "land": "Nederland",
+      "taal": "nl",
+      "feeds": [
+        { "naam": "Agenda (beurzen, congressen, shows)", "aanbieder": "RAI Amsterdam (website)", "connector": "json", "inhoudtype": "evenementen", "interval": 1440,
+          "config": { "url": "https://www.rai.nl/agenda", "html": true, "url_basis": "https://www.rai.nl", "locatie": "RAI Amsterdam", "plaats": "Amsterdam", "lat": 52.3412, "lon": 4.8883 } }
+      ],
+      "meldingen": ["Gegevens uit de agendapagina (ingebedde JSON), geen officiële API. Niet alle items hebben een datum. Controleer de gebruiksvoorwaarden van de site."]
+    },
+    {
+      "naam": "LAB111",
+      "domein": "lab111.nl",
+      "land": "Nederland",
+      "taal": "nl",
+      "feeds": [],
+      "meldingen": ["LAB111 publiceert een filmrooster met echte voorstellingstijden (lab111.nl/feed/, eigen XML-formaat). Daarvoor is een eigen adapter nodig die nog niet is gebouwd."]
+    },
+    {
       "naam": "Paradiso",
       "alias": ["Paradiso Amsterdam"],
       "domein": "paradiso.nl",

@@ -38,7 +38,7 @@ export default async function Bronnen({ searchParams }: { searchParams: Promise<
         <div><strong className={storing ? 'fout' : ''}>{storing}</strong><span className="zacht">met storing</span></div>
         <div><strong>{nieuw24}</strong><span className="zacht">nieuws in 24 uur</span></div>
       </div>
-      <p className="snel-links"><Link className="knop knop-klein knop-hoofd" href="/bronnen/nieuw"><Icoon naam="plus" grootte={16} />Bron toevoegen</Link>
+      <p className="snel-links"><Link className="knop knop-klein knop-hoofd" href="/bronnen/nieuw"><Icoon naam="plus" grootte={16} />Bron toevoegen</Link><Link className="chip" href="/bronnen/voorstellen">Bronnen zoeken</Link>
         {beheer && <Link className="chip" href="/beheer/bronnen">Goedkeuren</Link>}</p>
 
       {(['verkeer', 'evenementen', 'films', 'nieuws'] as Inhoudtype[]).map((t) => {
