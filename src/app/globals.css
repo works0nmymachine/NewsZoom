@@ -369,7 +369,8 @@ input:focus, textarea:focus, select:focus, .knop:focus-visible, .chip:focus-visi
 [data-cat="theater"] { --cat: #dc2626; } [data-cat="expositie"] { --cat: #0d9488; } [data-cat="open-dag"] { --cat: #2563eb; }
 [data-cat="markt"] { --cat: #ea580c; } [data-cat="traditie"] { --cat: #b45309; } [data-cat="wijkfeest"] { --cat: #16a34a; }
 [data-cat="film"] { --cat: #0284c7; } [data-cat="demonstratie"] { --cat: #e11d48; } [data-cat="verstoring"] { --cat: #ca8a04; }
-[data-cat="overig"] { --cat: #64748b; }
+[data-cat="overig"] { --cat: #64748b; } [data-cat="kinderen"] { --cat: #db2777; } [data-cat="sport"] { --cat: #059669; }
+[data-cat="release"] { --cat: #0284c7; } [data-cat="filmfestival"] { --cat: #9333ea; } [data-cat="speciale-vertoning"] { --cat: #d97706; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) [data-cat="festival"] { --cat: #e879f9; } :root:not([data-theme="light"]) [data-cat="concert"] { --cat: #a78bfa; }
   :root:not([data-theme="light"]) [data-cat="livemuziek"] { --cat: #818cf8; } :root:not([data-theme="light"]) [data-cat="theater"] { --cat: #f87171; }
@@ -377,7 +378,8 @@ input:focus, textarea:focus, select:focus, .knop:focus-visible, .chip:focus-visi
   :root:not([data-theme="light"]) [data-cat="markt"] { --cat: #fb923c; } :root:not([data-theme="light"]) [data-cat="traditie"] { --cat: #fbbf24; }
   :root:not([data-theme="light"]) [data-cat="wijkfeest"] { --cat: #4ade80; } :root:not([data-theme="light"]) [data-cat="film"] { --cat: #38bdf8; }
   :root:not([data-theme="light"]) [data-cat="demonstratie"] { --cat: #fb7185; } :root:not([data-theme="light"]) [data-cat="verstoring"] { --cat: #facc15; }
-  :root:not([data-theme="light"]) [data-cat="overig"] { --cat: #94a3b8; }
+  :root:not([data-theme="light"]) [data-cat="overig"] { --cat: #94a3b8; } :root:not([data-theme="light"]) [data-cat="kinderen"] { --cat: #f472b6; } :root:not([data-theme="light"]) [data-cat="sport"] { --cat: #34d399; }
+  :root:not([data-theme="light"]) [data-cat="release"] { --cat: #38bdf8; } :root:not([data-theme="light"]) [data-cat="filmfestival"] { --cat: #c084fc; } :root:not([data-theme="light"]) [data-cat="speciale-vertoning"] { --cat: #fbbf24; }
 }
 :root[data-theme="dark"] [data-cat="festival"] { --cat: #e879f9; } :root[data-theme="dark"] [data-cat="concert"] { --cat: #a78bfa; }
 :root[data-theme="dark"] [data-cat="livemuziek"] { --cat: #818cf8; } :root[data-theme="dark"] [data-cat="theater"] { --cat: #f87171; }
@@ -385,7 +387,8 @@ input:focus, textarea:focus, select:focus, .knop:focus-visible, .chip:focus-visi
 :root[data-theme="dark"] [data-cat="markt"] { --cat: #fb923c; } :root[data-theme="dark"] [data-cat="traditie"] { --cat: #fbbf24; }
 :root[data-theme="dark"] [data-cat="wijkfeest"] { --cat: #4ade80; } :root[data-theme="dark"] [data-cat="film"] { --cat: #38bdf8; }
 :root[data-theme="dark"] [data-cat="demonstratie"] { --cat: #fb7185; } :root[data-theme="dark"] [data-cat="verstoring"] { --cat: #facc15; }
-:root[data-theme="dark"] [data-cat="overig"] { --cat: #94a3b8; }
+:root[data-theme="dark"] [data-cat="overig"] { --cat: #94a3b8; } :root[data-theme="dark"] [data-cat="kinderen"] { --cat: #f472b6; } :root[data-theme="dark"] [data-cat="sport"] { --cat: #34d399; }
+:root[data-theme="dark"] [data-cat="release"] { --cat: #38bdf8; } :root[data-theme="dark"] [data-cat="filmfestival"] { --cat: #c084fc; } :root[data-theme="dark"] [data-cat="speciale-vertoning"] { --cat: #fbbf24; }
 .kaart[data-cat] { border-left: 5px solid var(--cat); }
 .cat-naam { color: var(--cat); font-weight: 600; }
 .cat-chip { border: 2px solid var(--cat); background: color-mix(in srgb, var(--cat) 16%, var(--vlak)); color: var(--tekst); border-radius: 999px; padding: 0.2rem 0.7rem; font: inherit; font-size: 0.85rem; cursor: pointer; min-height: 36px; display: inline-flex; align-items: center; gap: 0.35rem; text-decoration: none; }
@@ -584,3 +587,6 @@ a.weg { min-height: 36px; padding: 0 0.7rem; font-size: 0.85rem; border-radius: 
 .kandidaat .bestemmingen legend { font-weight: 600; font-size: 0.9rem; padding: 0; }
 .kandidaat .geavanceerd { margin-top: 0.2rem; }
 .kaart-categorie > span { color: var(--zacht); }
+.agenda-dock-knoppen { margin-bottom: 0.3rem; }
+.categorie-keuze .cat-rij { margin: 0.5rem 0; }
+a.cat-chip { text-decoration: none; }

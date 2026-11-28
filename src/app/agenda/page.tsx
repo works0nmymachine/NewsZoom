@@ -59,7 +59,7 @@ export default async function Bereikbaarheid({ searchParams }: { searchParams: Z
       {wegen.length > 0 && <p className="snel-links">{wegen.map((w) => <Link key={w} className={`weg${z.weg === w ? ' weg-gevolgd' : ''}`} href={`/agenda?weg=${w}`}>{w}</Link>)}<Link className="chip" href="/agenda?weg=gevolgd">Alle gevolgde wegen</Link></p>}
 
       {geenBronnen && voorbeeld.length > 0 && <>
-        <p className="voorbeeld">Nog geen verkeersbronnen gekoppeld; hieronder de voorbeeldset van 27 november. <Link href="/bronnen/nieuw">Rijkswaterstaat koppelen</Link></p>
+        <p className="voorbeeld">Nog geen verkeersbronnen gekoppeld; hieronder de voorbeeldset van 27 november. <Link href="/bronnen/voorstellen?type=verkeer">Bronnen zoeken</Link></p>
         {voorbeeld.map((e) => <EvenementKaart key={e.id} e={e} keuzes={keuzes} />)}
       </>}
 
@@ -67,7 +67,7 @@ export default async function Bereikbaarheid({ searchParams }: { searchParams: Z
       {actief.length > 0 && <section className="sectie"><h2>Nu actief <span className="zacht">({actief.length})</span></h2>{actief.slice(0, 60).map((v) => <VerkeerKaart key={v.id} v={v} gevolgd={wegen} />)}</section>}
       {gepland.length > 0 && <details className="sectie blok" open={actief.length === 0}><summary><strong>Gepland</strong> <span className="zacht">({gepland.length})</span></summary>{gepland.slice(0, 80).map((v) => <VerkeerKaart key={v.id} v={v} gevolgd={wegen} />)}</details>}
       {voorbij.length > 0 && <details className="sectie blok"><summary><strong>Opgeheven of geannuleerd</strong> <span className="zacht">({voorbij.length})</span></summary>{voorbij.slice(0, 40).map((v) => <VerkeerKaart key={v.id} v={v} gevolgd={wegen} />)}</details>}
-      {!geenBronnen && <AgendaBronStatus bronnen={bronnen} />}
+      {!geenBronnen && <AgendaBronStatus bronnen={bronnen} type="verkeer" />}
 
       <AgendaDock actief="agenda">
         <DockKnop label="Periode">

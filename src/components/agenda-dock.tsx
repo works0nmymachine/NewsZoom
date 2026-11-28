@@ -1,11 +1,11 @@
 import { AgendaTabs } from './agenda-tabs';
 
-/** Bediening van de agenda vlak boven de vaste navigatie: onderdelen en knoppen die een paneel openen. */
+/** Bediening van de agenda vlak boven de vaste navigatie: knoppen die een paneel openen, daaronder de onderdelen. */
 export function AgendaDock({ actief, children }: { actief: 'agenda' | 'uit' | 'films'; children: React.ReactNode }) {
   return (
     <div className="agenda-dock">
-      <AgendaTabs actief={actief} />
       <div className="agenda-dock-knoppen">{children}</div>
+      <AgendaTabs actief={actief} />
     </div>
   );
 }

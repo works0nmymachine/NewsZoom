@@ -200,6 +200,22 @@ export async function agendaWijzigen(soort: AgendaSoort, id: string, actie: Agen
   return { vorige: rows[0]?.actie ?? null };
 }
 
+/** Gekozen agendacategorieën als standaard bewaren: de rest wordt verborgen (expliciet, via de knop). */
+export async function categorieenStandaard(form: FormData) {
+  const g = await vereisGebruiker();
+  const alle = form.getAll('alle').map(String).filter((c) => /^[a-z-]{2,30}$/.test(c)).slice(0, 30);
+  const aan = new Set(form.getAll('aan').map(String));
+  for (const c of alle) {
+    if (aan.has(c)) await pool().query(`DELETE FROM nz_agendakeuzes WHERE gebruiker = $1 AND doel_soort = 'categorie' AND doel_id = $2 AND actie = 'verbergen'`, [g.id, c]);
+    else await pool().query(
+      `INSERT INTO nz_agendakeuzes (gebruiker, doel_soort, doel_id, actie) VALUES ($1, 'categorie', $2, 'verbergen')
+       ON CONFLICT (gebruiker, doel_soort, doel_id) DO UPDATE SET actie = 'verbergen', aangemaakt_at = now()`, [g.id, c]);
+  }
+  const pad = String(form.get('pad') ?? '/agenda/uit');
+  revalidatePath(pad);
+  redirect(/^\/agenda(\/[a-z]+)?$/.test(pad) ? pad : '/agenda/uit');
+}
+
 /** Zet een achtergrond in de wachtrij; de ingest-worker voert hem uit binnen het maandbudget. */
 export async function achtergrondAanvragen(form: FormData) {
   const g = await vereisGebruiker();
