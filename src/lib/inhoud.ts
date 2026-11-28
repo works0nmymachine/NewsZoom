@@ -32,6 +32,7 @@ export type Item = {
   breaking?: string; // reden, als het bericht als breaking news is beoordeeld
   aiSamenvatting?: string;
   opgehaald?: string; // ingesttijd; gepubliceerd blijft de tijd van de uitgever
+  vak?: boolean; // vakbron (bv. dataplatforms): wel in Technologie, interesses en Ontdekken, niet in Wereld/Nederland op Vandaag
 };
 
 export type Samengevoegd = {

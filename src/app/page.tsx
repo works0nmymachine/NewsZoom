@@ -57,8 +57,8 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
     switch (s.soort) {
       case 'breaking': return (i) => !!i.breaking && (nu.getTime() - new Date(i.gepubliceerd).getTime()) < 12 * 3_600_000;
       case 'volgen': return (i) => gevolgdeLijn(i);
-      case 'nederland': return (i) => i.reikwijdte === 'nederland';
-      case 'wereld': return (i) => i.reikwijdte === 'wereld';
+      case 'nederland': return (i) => i.reikwijdte === 'nederland' && !i.vak;
+      case 'wereld': return (i) => i.reikwijdte === 'wereld' && !i.vak;
       case 'lokaal': return (i) => !!gebied && i.reikwijdte === 'lokaal' && i.gebied === (gebied.ouder ?? gebied.id) && noemtGebied(`${i.titel} ${i.samenvatting}`, gebied);
       case 'interesses': return (i) => gevolgd(i, regels) && !gevolgdeLijn(i);
       case 'eigen': {

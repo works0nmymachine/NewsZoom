@@ -15,7 +15,8 @@ import { kaarten, reden } from '@/lib/selectie';
 
 type Zoek = Promise<{ naam?: string; zoektermen?: string; uitsluitingen?: string; interesse?: string }>;
 
-const tekst = (i: Item) => `${i.titel} ${i.samenvatting} ${i.nieuw ?? ''}`;
+// De bron telt mee: een bericht van de Databricks-blog hoort bij de interesse Databricks, ook als de kop het niet noemt.
+const tekst = (i: Item) => `${i.titel} ${i.samenvatting} ${i.nieuw ?? ''} ${i.uitgever ?? ''} ${i.bron.replace(/-/g, ' ')}`;
 const nieuwsteEerst = (a: Item, b: Item) => b.gepubliceerd.localeCompare(a.gepubliceerd);
 
 export default async function MijnNieuws({ searchParams }: { searchParams: Zoek }) {

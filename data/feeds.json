@@ -322,6 +322,7 @@
     {
       "id": "databricks",
       "naam": "Databricks Blog",
+      "uitgever": "databricks",
       "homepage": "https://www.databricks.com/blog",
       "feed": "https://www.databricks.com/feed",
       "soort": "bedrijf",
@@ -329,7 +330,140 @@
       "taal": "en",
       "onderwerpen": [
         "techniek"
-      ]
+      ],
+      "vak": true
+    },
+    {
+      "id": "databricks-release-notes",
+      "naam": "Databricks Release Notes",
+      "uitgever": "databricks",
+      "homepage": "https://docs.databricks.com/aws/en/release-notes/",
+      "feed": "https://docs.databricks.com/aws/en/feed.xml",
+      "soort": "bedrijf",
+      "reikwijdte": "wereld",
+      "taal": "en",
+      "onderwerpen": ["techniek"],
+      "vak": true
+    },
+    {
+      "id": "snowflake-blog",
+      "naam": "Snowflake Blog",
+      "uitgever": "snowflake",
+      "homepage": "https://www.snowflake.com/en/blog/",
+      "feed": "https://www.snowflake.com/feed/",
+      "soort": "bedrijf",
+      "reikwijdte": "wereld",
+      "taal": "en",
+      "onderwerpen": ["techniek"],
+      "vak": true
+    },
+    {
+      "id": "dbt-blog",
+      "naam": "dbt Labs Blog",
+      "uitgever": "dbt",
+      "homepage": "https://www.getdbt.com/blog",
+      "feed": "https://www.getdbt.com/blog/feed.xml",
+      "soort": "bedrijf",
+      "reikwijdte": "wereld",
+      "taal": "en",
+      "onderwerpen": ["techniek"],
+      "vak": true
+    },
+    {
+      "id": "fabric-updates",
+      "naam": "Microsoft Fabric Updates",
+      "uitgever": "microsoft-fabric",
+      "homepage": "https://blog.fabric.microsoft.com/",
+      "feed": "https://community.fabric.microsoft.com/t5/s/rss/board?board.id=fbc_fabricupdatesblogs",
+      "soort": "bedrijf",
+      "reikwijdte": "wereld",
+      "taal": "en",
+      "onderwerpen": ["techniek"],
+      "vak": true
+    },
+    {
+      "id": "bigquery-release-notes",
+      "naam": "Google BigQuery Release Notes",
+      "uitgever": "google-cloud",
+      "homepage": "https://cloud.google.com/bigquery/docs/release-notes",
+      "feed": "https://docs.cloud.google.com/feeds/bigquery-release-notes.xml",
+      "soort": "bedrijf",
+      "reikwijdte": "wereld",
+      "taal": "en",
+      "onderwerpen": ["techniek"],
+      "vak": true
+    },
+    {
+      "id": "siliconangle-databricks",
+      "naam": "SiliconANGLE: Databricks",
+      "uitgever": "siliconangle",
+      "homepage": "https://siliconangle.com/tag/databricks/",
+      "feed": "https://siliconangle.com/tag/databricks/feed/",
+      "soort": "vakmedium",
+      "reikwijdte": "wereld",
+      "taal": "en",
+      "onderwerpen": ["techniek"],
+      "vak": true
+    },
+    {
+      "id": "siliconangle-snowflake",
+      "naam": "SiliconANGLE: Snowflake",
+      "uitgever": "siliconangle",
+      "homepage": "https://siliconangle.com/tag/snowflake/",
+      "feed": "https://siliconangle.com/tag/snowflake/feed/",
+      "soort": "vakmedium",
+      "reikwijdte": "wereld",
+      "taal": "en",
+      "onderwerpen": ["techniek"],
+      "vak": true
+    },
+    {
+      "id": "siliconangle-big-data",
+      "naam": "SiliconANGLE: Big data",
+      "uitgever": "siliconangle",
+      "homepage": "https://siliconangle.com/category/big-data/",
+      "feed": "https://siliconangle.com/category/big-data/feed/",
+      "soort": "vakmedium",
+      "reikwijdte": "wereld",
+      "taal": "en",
+      "onderwerpen": ["techniek"],
+      "vak": true
+    },
+    {
+      "id": "techcrunch-databricks",
+      "naam": "TechCrunch: Databricks",
+      "uitgever": "techcrunch",
+      "homepage": "https://techcrunch.com/tag/databricks/",
+      "feed": "https://techcrunch.com/tag/databricks/feed/",
+      "soort": "vakmedium",
+      "reikwijdte": "wereld",
+      "taal": "en",
+      "onderwerpen": ["techniek"],
+      "vak": true
+    },
+    {
+      "id": "infoworld-data",
+      "naam": "InfoWorld: Data management",
+      "uitgever": "infoworld",
+      "homepage": "https://www.infoworld.com/data-management/",
+      "feed": "https://www.infoworld.com/data-management/feed/",
+      "soort": "vakmedium",
+      "reikwijdte": "wereld",
+      "taal": "en",
+      "onderwerpen": ["techniek"],
+      "vak": true
+    },
+    {
+      "id": "data-engineering-weekly",
+      "naam": "Data Engineering Weekly",
+      "uitgever": "data-engineering-weekly",
+      "homepage": "https://www.dataengineeringweekly.com/",
+      "feed": "https://www.dataengineeringweekly.com/feed",
+      "soort": "vakmedium",
+      "reikwijdte": "wereld",
+      "taal": "en",
+      "onderwerpen": ["techniek"],
+      "vak": true
     },
     {
       "id": "parool",

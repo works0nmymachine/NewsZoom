@@ -14,7 +14,7 @@ type FeedBron = {
   taal: 'nl' | 'en'; uitgever: string | null; laatste_aantal: number | null;
 };
 
-type FeedConfig = { id: string; uitgever?: string; negeer?: { titels?: string[]; categorieen?: string[] } };
+type FeedConfig = { id: string; uitgever?: string; negeer?: { titels?: string[]; categorieen?: string[] }; vak?: boolean };
 
 /** data/feeds.json zelf: uitgever en ruisfilter gelden zo ook voor berichten van vóór een wijziging. */
 function feedConfig(): Map<string, FeedConfig> {
@@ -143,6 +143,7 @@ export const inhoudMetFeeds = cache(async (): Promise<Samengevoegd> => {
       waaromOnderwerp: h.onderwerpen, verhaal: h.verhaal, gekoppeld: !!h.verhaal, uitgeverId: Number(r.uitgever_id),
       syndicatie: !!r.syndicatie_van, breaking: r.breaking ? (r.breaking_reden ?? 'Breaking') : undefined,
       aiSamenvatting: r.ai_samenvatting ?? undefined, opgehaald: new Date(r.opgehaald_at).toISOString(),
+      vak: feed ? !!config.get(feed.id)?.vak : false,
     });
   }
   for (const b of bronnen) {
