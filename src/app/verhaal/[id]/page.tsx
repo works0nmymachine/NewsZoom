@@ -74,6 +74,7 @@ export default async function VerhaalPagina({ params, searchParams }: { params: 
     <main className="pagina">
       <Kop titel={verhaal.titel} sub={verhaal.onderwerpen.map((o) => inhoud.onderwerpen.get(o)?.naam ?? o).join(' · ')} terug="/" />
       <VolgKnoppen id={id} naam={verhaal.titel} huidig={regel?.actie ?? null} />
+      <p className="zacht snel-links"><Link href={`/verhalen/${encodeURIComponent(id)}`}>Trefwoorden en onderwerpen van dit verhaal{gebruiker.rol === 'beheerder' ? ' bewerken' : ''}</Link></p>
 
       {actueel && (
         <section className="geopend">

@@ -256,3 +256,51 @@ export async function meldingenGelezen(form: FormData) {
   const naar = String(form.get('naar') ?? '');
   redirect(/^\/(?![/\\])[^\s]*$/.test(naar) ? naar : '/meldingen');
 }
+
+// ---------- Verhalen (voorbeeldset) ----------
+
+/** Een verhaal uit de voorbeeldset bewerken: naam, omschrijving, onderwerpen, reikwijdte en trefwoorden. Expliciet. */
+export async function verhaalAanpassen(form: FormData) {
+  const g = await vereisBeheerder();
+  const { inhoud } = await import('@/lib/inhoud');
+  const { leesTrefwoorden } = await import('@/lib/verhalen-beheer');
+  const id = String(form.get('id'));
+  const origineel = inhoud().verhalen.get(id);
+  if (!origineel) throw new Error('Onbekend verhaal');
+  const titel = String(form.get('titel') ?? '').trim().slice(0, 200);
+  if (!titel) redirect(`/verhalen/${encodeURIComponent(id)}?fout=titel`);
+  const bekend = inhoud().onderwerpen;
+  const onderwerpen = form.getAll('onderwerp').map(String).filter((o) => bekend.has(o)).slice(0, 6);
+  const reikwijdte = ['nederland', 'wereld', 'lokaal'].includes(String(form.get('reikwijdte'))) ? String(form.get('reikwijdte')) : origineel.reikwijdte;
+  const koppel = leesTrefwoorden(String(form.get('trefwoorden') ?? ''));
+  const omschrijving = String(form.get('omschrijving') ?? '').trim().slice(0, 1000);
+  await pool().query(
+    `INSERT INTO nz_verhaal_aanpassingen (verhaal, verwijderd, titel, laatste_ontwikkeling, onderwerpen, reikwijdte, koppel, gewijzigd_door)
+     VALUES ($1, false, $2, $3, $4, $5, $6, $7)
+     ON CONFLICT (verhaal) DO UPDATE SET verwijderd = false, titel = EXCLUDED.titel, laatste_ontwikkeling = EXCLUDED.laatste_ontwikkeling,
+       onderwerpen = EXCLUDED.onderwerpen, reikwijdte = EXCLUDED.reikwijdte, koppel = EXCLUDED.koppel, gewijzigd_door = EXCLUDED.gewijzigd_door, gewijzigd_at = now()`,
+    [id, titel, omschrijving || origineel.laatsteOntwikkeling, onderwerpen, reikwijdte, JSON.stringify(koppel), g.id],
+  );
+  revalidatePath('/', 'layout');
+  redirect(`/verhalen/${encodeURIComponent(id)}?opgeslagen=1`);
+}
+
+/** Verwijderen (herstelbaar), herstellen na verwijderen, of terug naar het origineel (bewerkingen weg). */
+export async function verhaalBeheer(form: FormData) {
+  const g = await vereisBeheerder();
+  const id = String(form.get('id'));
+  const wat = String(form.get('wat'));
+  if (wat === 'verwijder') {
+    await pool().query(
+      `INSERT INTO nz_verhaal_aanpassingen (verhaal, verwijderd, gewijzigd_door) VALUES ($1, true, $2)
+       ON CONFLICT (verhaal) DO UPDATE SET verwijderd = true, gewijzigd_door = EXCLUDED.gewijzigd_door, gewijzigd_at = now()`,
+      [id, g.id],
+    );
+  } else if (wat === 'herstel') {
+    await pool().query(`UPDATE nz_verhaal_aanpassingen SET verwijderd = false, gewijzigd_door = $2, gewijzigd_at = now() WHERE verhaal = $1`, [id, g.id]);
+  } else if (wat === 'origineel') {
+    await pool().query(`DELETE FROM nz_verhaal_aanpassingen WHERE verhaal = $1`, [id]);
+  } else throw new Error('Ongeldige actie');
+  revalidatePath('/', 'layout');
+  redirect(wat === 'verwijder' ? `/verhalen?verwijderd=${encodeURIComponent(id)}` : `/verhalen/${encodeURIComponent(id)}?${wat}=1`);
+}

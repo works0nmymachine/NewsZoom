@@ -5,6 +5,7 @@ import { cache } from 'react';
 import { negeren } from '../../scripts/feed-parser.mjs';
 import { pool } from './db';
 import { herkenOnderwerpen, koppelVerhaal, zonderAccenten, type Herkomst } from './herkenning';
+import { pasAanpassingenToe, type Aanpassing } from './verhalen-beheer';
 import { inhoud, type Item, type Samengevoegd } from './inhoud';
 
 type FeedBron = {
@@ -46,6 +47,16 @@ const ontsleutel = (t: string) => t
 // Leeg zodra de voorbeeldset (met de koppel-trefwoorden) opnieuw is ingelezen.
 const herkend = new Map<string, { onderwerpen: Herkomst[]; verhaal?: string }>();
 let herkendVoor: Samengevoegd | null = null;
+let aangepast: { bron: Samengevoegd; sleutel: string; waarde: Samengevoegd } | null = null;
+
+/** Voorbeeldset met de bewerkingen en verwijderingen uit Verhalen beheren; hetzelfde object zolang niets verandert. */
+async function verhalenAangepast(bron: Samengevoegd): Promise<Samengevoegd> {
+  const rijen = (await pool().query(`SELECT * FROM nz_verhaal_aanpassingen`).catch(() => ({ rows: [] }))).rows as Aanpassing[];
+  const sleutel = rijen.map((r) => `${r.verhaal}:${new Date(r.gewijzigd_at).getTime()}`).sort().join('|');
+  if (aangepast?.bron === bron && aangepast.sleutel === sleutel) return aangepast.waarde;
+  aangepast = { bron, sleutel, waarde: pasAanpassingenToe(bron, rijen) };
+  return aangepast.waarde;
+}
 
 type Rij = {
   id: string; bron: string | null; url: string; titel: string; samenvatting: string; gepubliceerd: Date; opgehaald_at: Date; afbeelding: string | null;
@@ -59,7 +70,7 @@ type Rij = {
  * goedgekeurde uitgevers (bronpoort). Lukt het laden niet, dan staat dat in liveFout: geen stille terugval.
  */
 export const inhoudMetFeeds = cache(async (): Promise<Samengevoegd> => {
-  const basis = inhoud();
+  const basis = await verhalenAangepast(inhoud());
   let bronnen: FeedBron[];
   let rows: Rij[];
   try {
