@@ -327,10 +327,34 @@ describe.skipIf(!db)('RLS', () => {
   });
   it('namens een lezer zie je alleen je eigen rijen, ook zonder WHERE', async () => {
     await db!.query(`INSERT INTO nz_meldingen (gebruiker, soort, titel) VALUES ($1, 'x', 'van lid'), ($2, 'x', 'van beheerder')`, [LID, BEHEERDER]);
-    const { alsGebruiker } = await import('./db');
-    const eigen = await alsGebruiker(LID, (c) => c.query(`SELECT titel FROM nz_meldingen`));
-    expect(eigen.rows.map((r) => r.titel)).toEqual(['van lid']);
-    await expect(alsGebruiker(LID, (c) => c.query(`INSERT INTO nz_meldingen (gebruiker, soort, titel) VALUES ($1, 'x', 'vals')`, [BEHEERDER]))).rejects.toThrow(/row-level security/);
+    // Een superuser of BYPASSRLS-rol (zoals in CI) negeert RLS; test dan met een gewone rol zonder die rechten.
+    const rol = (await db!.query(`SELECT rolsuper OR rolbypassrls AS omzeilt FROM pg_roles WHERE rolname = current_user`)).rows[0];
+    let wissel = '';
+    if (rol.omzeilt) {
+      await db!.query(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nz_rls_test') THEN CREATE ROLE nz_rls_test NOLOGIN; END IF; END $$`);
+      await db!.query(`GRANT USAGE ON SCHEMA ${(await db!.query(`SELECT current_schema() AS s`)).rows[0].s} TO nz_rls_test`);
+      await db!.query(`GRANT SELECT, INSERT ON nz_meldingen TO nz_rls_test`);
+      await db!.query(`GRANT USAGE ON ALL SEQUENCES IN SCHEMA ${(await db!.query(`SELECT current_schema() AS s`)).rows[0].s} TO nz_rls_test`);
+      wissel = 'SET LOCAL ROLE nz_rls_test';
+    }
+    const namens = async <T,>(sql: string, args: unknown[] = []) => {
+      const c = await db!.connect();
+      try {
+        await c.query('BEGIN');
+        if (wissel) await c.query(wissel);
+        await c.query(`SELECT set_config('nz.gebruiker', $1, true)`, [LID]);
+        const r = await c.query(sql, args);
+        await c.query('COMMIT');
+        return r.rows as T[];
+      } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
+    };
+    expect((await namens<{ titel: string }>(`SELECT titel FROM nz_meldingen`)).map((r) => r.titel)).toEqual(['van lid']);
+    await expect(namens(`INSERT INTO nz_meldingen (gebruiker, soort, titel) VALUES ($1, 'x', 'vals')`, [BEHEERDER])).rejects.toThrow(/row-level security/);
+    // De helper in de app doet hetzelfde (zonder rolwissel; in productie is de app-rol geen superuser).
+    if (!rol.omzeilt) {
+      const { alsGebruiker } = await import('./db');
+      expect((await alsGebruiker(LID, (c) => c.query(`SELECT titel FROM nz_meldingen`))).rows.map((r) => r.titel)).toEqual(['van lid']);
+    }
     // Zonder lezer (worker, beheer) blijft alles zichtbaar.
     expect((await db!.query(`SELECT count(*)::int AS n FROM nz_meldingen`)).rows[0].n).toBe(2);
   });
