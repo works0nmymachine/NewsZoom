@@ -3,6 +3,14 @@ import { STATUS_NAAM } from '@/lib/agenda-filter';
 import { CATEGORIE_ICOON, CATEGORIE_NAAM } from '@/lib/agenda';
 import type { EvenementCategorie } from '@/lib/finance-agenda-types';
 import { SOORT_NAAM } from '../../scripts/connectors/datex2.mjs';
+import { agendaContext } from '@/lib/datumcontext';
+
+/** "vandaag", "morgen", "dit weekend", "nu, nog 3 dagen" … naast de datum. */
+export function DatumContext({ start, eind }: { start: string | null; eind?: string | null }) {
+  const c = agendaContext(start, eind ?? null);
+  if (!c) return null;
+  return <span className={`datum-context${c.nu ? ' datum-nu' : ''}`}>{c.tekst}</span>;
+}
 
 const dFmt = new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Amsterdam', weekday: 'short', day: 'numeric', month: 'short' });
 const tFmt = new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Amsterdam', hour: '2-digit', minute: '2-digit' });
@@ -26,6 +34,7 @@ export function VerkeerKaart({ v, gevolgd = [], compact = false }: { v: VerkeerI
         <p className="evenement-datum">
           <span className={`label verkeer-status-${v.status}`}>{STATUS_NAAM[v.status]}</span>
           {v.wegen.map((w) => <span key={w} className="weg">{w}</span>)}
+          {v.status === 'gepland' && <DatumContext start={v.start} eind={v.eind} />}
           <span>{wanneerVan(v.start, v.eind)}</span>
         </p>
         <h3 className="kaart-titel"><a href={`/agenda?periode=maand${v.wegen[0] ? `&weg=${v.wegen[0]}` : ''}#v${v.id}`}>{v.titel}</a></h3>
@@ -37,6 +46,7 @@ export function VerkeerKaart({ v, gevolgd = [], compact = false }: { v: VerkeerI
       <p className="evenement-datum">
         <span className={`label verkeer-status-${v.status}`}>{STATUS_NAAM[v.status]}</span>
         {v.wegen.map((w) => <span key={w} className={`weg${gevolgd.includes(w) ? ' weg-gevolgd' : ''}`}>{w}</span>)}
+        {(v.status === 'gepland' || v.status === 'actief') && <DatumContext start={v.start} eind={v.eind} />}
         <span>{wanneerVan(v.start, v.eind)}</span>
       </p>
       <h3 className="kaart-titel">{v.titel}</h3>
@@ -58,6 +68,7 @@ export function AgendaKaart({ e }: { e: AgendaItem }) {
   return (
     <article className="kaart" data-cat={film ? 'film' : cat}>
       <p className="evenement-datum">
+        <DatumContext start={e.start} eind={film && e.categorie === 'release' ? null : e.eind} />
         {film && e.categorie === 'release' ? `Release ${e.start ? dFmt.format(new Date(e.start)) : 'onbekend'}` : wanneerVan(e.start, e.eind, e.hele_dag)}
         {e.status === 'geannuleerd' && <span className="label status-actueel">Geannuleerd</span>}
         {e.status === 'uitverkocht' && <span className="label">Uitverkocht</span>}

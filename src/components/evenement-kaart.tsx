@@ -1,3 +1,4 @@
+import { DatumContext } from './agenda-kaarten';
 import { AgendaKnop } from './agenda-knoppen';
 import { CategorieLabel } from './categorie-filter';
 import { Icoon } from './iconen';
@@ -25,6 +26,7 @@ export function EvenementKaart({ e, keuzes, toonPlaats = true }: { e: Evenement;
   return (
     <article className={`kaart${b.zichtbaar ? '' : ' kaart-verborgen'}`} data-cat={e.categorie}>
       <p className="evenement-datum">
+        <DatumContext start={e.start} eind={e.eind ?? null} />
         {wanneerEvenement(e)}
         {verstoring && <span className={`label${e.verstoring === 'actueel' || e.status === 'actueel' ? ' status-actueel' : ''}`}>{e.verstoring === 'actueel' || e.status === 'actueel' ? 'Actuele verstoring' : 'Gepland werk'}</span>}
         {e.status === 'gewijzigd' && <span className="label">Gewijzigd</span>}

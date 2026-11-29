@@ -610,3 +610,5 @@ a.cat-chip { text-decoration: none; }
 .zoekregel { display: flex; gap: 0.5rem; margin: 0.5rem 0 1rem; }
 .zoekregel input { flex: 1; min-width: 0; font: inherit; padding: 0.5rem 0.7rem; border: 1px solid var(--lijn); border-radius: 999px; background: var(--vlak); color: var(--tekst); }
 .tabel tr.tabel-groep th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--zacht); padding-top: 0.7rem; background: transparent; }
+.datum-context { display: inline-flex; align-items: center; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; padding: 0.05rem 0.4rem; border-radius: 4px; background: var(--vlak-2); color: var(--tekst); }
+.datum-context.datum-nu { background: var(--accent); color: var(--accent-tekst); }

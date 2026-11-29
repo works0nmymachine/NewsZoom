@@ -45,6 +45,9 @@ Niet uitgerold. Migraties `0009_bronnen_agenda_rls.sql` en `0010_sortering_belan
 
 - **Eén onderwerp, meerdere bronnen**: berichten van hetzelfde verhaal binnen 24 uur worden op Vandaag, Ontdekken en Mijn Nieuws één kaart (ook bij Nieuwste). Openen toont een samenvatting van wat de artikelen samen melden (AI, hooguit zes artikelen) met de artikelen onderaan als bronnen, en een link naar de rest van het verhaal.
 
+- **Niet interessant**: de snelknop op een kaart geldt nu alleen voor dat bericht, niet meer voor het hele onderwerp of verhaal (dat kies je bewust via ⋯). Nieuw onderwerp **Showbizz**, los van Cultuur. Voorkeuren leren leidt geen afkeer van een onderwerp af uit losse afgewezen berichten.
+- **Agenda**: naast de datum een context als vandaag, morgen, dit weekend, volgende week, over 2 weken, nu (nog 3 dagen) of sinds vorige week.
+
 ### Overig
 - Sortering Belang naast Nieuwste en Meest relevant; sectie Technologie standaard (ingeklapt); leespositie op Vandaag terug na terugnavigeren.
 - Meldingen: breaking news (opt-in, hooguit 3 per dag), budget, bronstoringen.
