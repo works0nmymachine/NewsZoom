@@ -10,7 +10,7 @@ import { paginaContext } from '@/lib/pagina';
 import { kaarten } from '@/lib/selectie';
 import { padUit } from '@/lib/kruimels';
 import { wanneer, wanneerKort } from '@/lib/weergave';
-import { laadConfig, zetInWachtrij } from '../../../../scripts/ai/wachtrij.mjs';
+
 
 export const metadata = { title: 'Bericht · NewsZoom' };
 
@@ -25,7 +25,7 @@ export default async function Bericht({ params, searchParams }: { params: Promis
   const [{ id: ruw }, z] = await Promise.all([params, searchParams]);
   const meegegeven = padUit(z.k);
   const id = decodeURIComponent(ruw).slice(0, 200);
-  const { gebruiker, regels, inhoud } = await paginaContext();
+  const { regels, inhoud } = await paginaContext();
   const r = await itemOpId(id);
   if (!r) notFound();
   const { item } = r;
@@ -69,20 +69,16 @@ export default async function Bericht({ params, searchParams }: { params: Promis
   const ids = groep.map((i) => feedId(i.id)).filter((x): x is string => !!x);
 
   const ai = aiBeschikbaar();
-  const cfg = ai ? await laadConfig(pool(), 'samenvatting').catch(() => null) : null;
-  const magAanvragen = ai && cfg?.aan && cfg.modus !== 'uit';
   let samenvatting: { tekst: string; basis: string | null } | null = null;
   let taak: { status: string; fout: string | null } | null = null;
   if (meer && ids.length >= 2) {
     const sleutel = ids.map(Number).sort((a, b) => a - b).join(',');
     const rij = (await pool().query(`SELECT samenvatting, basis FROM nz_bundel_samenvattingen WHERE sleutel = $1`, [sleutel]).catch(() => ({ rows: [] }))).rows[0];
     if (rij) samenvatting = { tekst: rij.samenvatting, basis: rij.basis };
-    else if (magAanvragen) await zetInWachtrij(pool(), { taak: 'samenvatting', sleutel: `bundel:${sleutel}`, invoer: { artikelen: ids.map((x) => `feed-${x}`) }, gebruiker: gebruiker.id, prioriteit: 1 }).catch(() => null);
     taak = (await pool().query(`SELECT status, fout FROM nz_ai_taken WHERE taak = 'samenvatting' AND sleutel = $1`, [`bundel:${sleutel}`]).catch(() => ({ rows: [] }))).rows[0] ?? null;
   } else if (feedId(id)) {
     const rij = (await pool().query(`SELECT samenvatting, bron->'samenvatting'->>'basis' AS basis FROM nz_artikel_analyse WHERE artikel = $1`, [feedId(id)]).catch(() => ({ rows: [] }))).rows[0];
     if (rij?.samenvatting) samenvatting = { tekst: rij.samenvatting, basis: rij.basis };
-    else if (magAanvragen) await zetInWachtrij(pool(), { taak: 'samenvatting', sleutel: id, invoer: { artikel: id }, gebruiker: gebruiker.id, prioriteit: 1 }).catch(() => null);
     taak = (await pool().query(`SELECT status, fout FROM nz_ai_taken WHERE taak = 'samenvatting' AND sleutel = $1`, [id]).catch(() => ({ rows: [] }))).rows[0] ?? null;
   }
   const bezig = !samenvatting && (taak?.status === 'wachtend' || taak?.status === 'bezig');
@@ -111,12 +107,15 @@ export default async function Bericht({ params, searchParams }: { params: Promis
             <p>{samenvatting.tekst}</p>
             <p className="zacht">Korte samenvatting door AI{meer ? ` uit ${groep.length} artikelen` : ''}, {basisTekst(samenvatting.basis)}. Niet gecontroleerd door een redactie.</p>
           </> : bezig ? <>
-            {(item.aiSamenvatting || item.samenvatting) && <p>{item.aiSamenvatting ?? item.samenvatting}</p>}
-            <p className="zacht">Samenvatting{meer ? ` uit ${groep.length} artikelen` : ''} wordt gemaakt…</p>
+            <p className="zacht">{meer ? 'Berichten zijn door logica gebundeld. Een gezamenlijke AI-samenvatting wordt op de achtergrond gemaakt.' : 'AI-samenvatting wordt op de achtergrond gemaakt.'}</p>
+          </> : meer ? <>
+            <p className="zacht">Deze {groep.length} berichten zijn automatisch op basis van overeenkomsten in koppen en publicatietijden gegroepeerd, zonder AI.</p>
+            <p><strong>Nog geen gezamenlijke inhoudelijke samenvatting.</strong> Hieronder staan de oorspronkelijke berichten met bron en tijd.</p>
+            {!ai && <p className="zacht">AI is niet ingesteld. Logische groepering werkt wel; inhoudelijk samenvatten nog niet.</p>}
+            {taak?.status === 'mislukt' && <p className="zacht">AI-samenvatting niet gelukt: {taak.fout}</p>}
           </> : <>
-            {(kaart?.item ?? item).aiSamenvatting || (kaart?.item ?? item).samenvatting ? <p>{(kaart?.item ?? item).aiSamenvatting ?? (kaart?.item ?? item).samenvatting}</p> : <p className="zacht">Geen samenvatting beschikbaar.</p>}
-            {taak?.status === 'mislukt' && <p className="zacht">Samenvatten lukte niet: {taak.fout}</p>}
-            {!ai && <p className="zacht">Tekst uit de feed. Een AI-samenvatting{meer ? ' van alle bronnen samen' : ''} kan pas als er een taalmodel is ingesteld.</p>}
+            {(item.aiSamenvatting || item.samenvatting) ? <p>{item.aiSamenvatting ?? item.samenvatting}</p> : <p className="zacht">Geen beschrijving beschikbaar.</p>}
+            <p className="zacht">Tekst van één bron; geen gezamenlijke samenvatting.</p>
           </>}
         </section>
 
