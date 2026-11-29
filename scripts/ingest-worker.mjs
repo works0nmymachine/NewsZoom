@@ -9,6 +9,7 @@ import { haal as haalGdelt } from './adapters/gdelt.mjs';
 import { plan } from './ai/planner.mjs';
 import { voerTaakUit } from './ai/uitvoeren.mjs';
 import { pakVolgende } from './ai/wachtrij.mjs';
+import { planVasteRonde, verwerkRonde } from './ai/samenvatting-rondes.mjs';
 import { negeren, parseFeed } from './feed-parser.mjs';
 import { slaItemsOp } from './feed-opslaan.mjs';
 import { haalAlles, haalInstrument } from './koersen-ophalen.mjs';
@@ -221,6 +222,9 @@ async function lusAi() {
   while (!gestopt) {
     try {
       if (Date.now() - laatstePlan > 60_000) {
+        await planVasteRonde(db);
+        const samengevat = await verwerkRonde(db);
+        if (samengevat) log('samenvattingsronde', JSON.stringify(samengevat));
         const gepland = await plan(db);
         if (gepland.length) log('planner', gepland.join(', '));
         laatstePlan = Date.now();
@@ -252,7 +256,10 @@ do {
   await veilig('gdelt', rondeGdelt);
   if (eenmalig) await veilig('bronnen', rondeBronnen);
   await hartslag('ingest', { laatste_ronde: new Date().toISOString() });
-  if (eenmalig) await veilig('planner', () => plan(db));
+  if (eenmalig) {
+    await veilig('samenvattingen', async () => { await planVasteRonde(db); await verwerkRonde(db); });
+    await veilig('planner', () => plan(db));
+  }
   if (Date.now() - laatsteKoers > KOERS_UREN * 3600_000) {
     await veilig('koersen', rondeKoersen);
     laatsteKoers = Date.now();
