@@ -30,8 +30,9 @@ export async function FinanceNieuws({ scope, gebruiker, terug }: { scope: Scope;
     ...a, id: String(a.id), bron: String(a.uitgever_id), uitgever: a.uitgever,
     gepubliceerd: new Date(a.gepubliceerd).toISOString(), belang: 1,
   })));
-  const status = (await pool().query(`SELECT status FROM nz_ai_taken WHERE taak = 'samenvatting'
-    AND sleutel LIKE $1 ORDER BY aangemaakt_at DESC LIMIT 1`, [`finance:${sleutel}:%`]).catch(() => ({ rows: [] }))).rows[0]?.status;
+  const taakSleutel = `finance:${sleutel}:${ids.join(',')}`.slice(0, 300);
+  const status = ids.length ? (await pool().query(`SELECT status FROM nz_ai_taken WHERE taak = 'samenvatting'
+    AND sleutel = $1 ORDER BY aangemaakt_at DESC LIMIT 1`, [taakSleutel]).catch(() => ({ rows: [] }))).rows[0]?.status : null;
   return (
     <section className="sectie" id="finance-nieuws">
       <h2>{scope.soort === 'algemeen' ? 'Financieel nieuws — nieuwste ontwikkelingen' : `Nieuws over ${scope.naam}`}</h2>
