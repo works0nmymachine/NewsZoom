@@ -52,7 +52,7 @@ export default async function Bericht({ params, searchParams }: { params: Promis
   const gekozenNr = feedId(id);
   if (gekozenNr) {
     const opgeslagen = (await pool().query(`SELECT artikelen FROM nz_bundel_samenvattingen
-      WHERE $1::bigint = ANY(artikelen) AND cardinality(artikelen) BETWEEN 2 AND 6
+      WHERE artikelen @> ARRAY[$1::bigint] AND cardinality(artikelen) BETWEEN 2 AND 6
       ORDER BY aangemaakt_at DESC LIMIT 1`, [gekozenNr]).catch(() => ({ rows: [] }))).rows[0];
     const nrs = new Set<string>((opgeslagen?.artikelen ?? []).map(String));
     if (nrs.size >= 2) {
