@@ -107,6 +107,9 @@ async function haalBron(b, config) {
   }
 }
 
+let feedsBezig = null;
+let laatsteFeeds = 0;
+
 async function rondeFeeds() {
   const config = await bronnenBijwerken();
   const ronde = await db.query(`INSERT INTO nz_ingest_rondes DEFAULT VALUES RETURNING id`);
@@ -129,6 +132,17 @@ async function rondeFeeds() {
   );
   await db.query(`DELETE FROM nz_feeditems WHERE gepubliceerd < now() - make_interval(days => $1)`, [BEWAAR_DAGEN]);
   await db.query(`DELETE FROM nz_ingest_rondes WHERE gestart_at < now() - interval '14 days'`);
+}
+
+/** Eén feedronde tegelijk: de ochtend-/middag-/avondrun haalt zo eerst de nieuwste bronnen op. */
+async function feedsVernieuwen() {
+  if (feedsBezig) return feedsBezig;
+  feedsBezig = rondeFeeds().then(() => { laatsteFeeds = Date.now(); }).finally(() => { feedsBezig = null; });
+  return feedsBezig;
+}
+
+async function voorSamenvattingen() {
+  if (Date.now() - laatsteFeeds > 5 * 60_000) await feedsVernieuwen();
 }
 
 async function rondeKoersen() {
@@ -223,7 +237,7 @@ async function lusAi() {
     try {
       if (Date.now() - laatstePlan > 60_000) {
         await planVasteRonde(db);
-        const samengevat = await verwerkRonde(db);
+        const samengevat = await verwerkRonde(db, { vooraf: voorSamenvattingen });
         if (samengevat) log('samenvattingsronde', JSON.stringify(samengevat));
         const gepland = await plan(db);
         if (gepland.length) log('planner', gepland.join(', '));
@@ -252,12 +266,12 @@ const overigeBronnen = eenmalig ? Promise.resolve() : lusBronnen();
 
 let laatsteKoers = 0;
 do {
-  await veilig('feeds', rondeFeeds);
+  await veilig('feeds', feedsVernieuwen);
   await veilig('gdelt', rondeGdelt);
   if (eenmalig) await veilig('bronnen', rondeBronnen);
   await hartslag('ingest', { laatste_ronde: new Date().toISOString() });
   if (eenmalig) {
-    await veilig('samenvattingen', async () => { await planVasteRonde(db); await verwerkRonde(db); });
+    await veilig('samenvattingen', async () => { await planVasteRonde(db); await verwerkRonde(db, { vooraf: voorSamenvattingen }); });
     await veilig('planner', () => plan(db));
   }
   if (Date.now() - laatsteKoers > KOERS_UREN * 3600_000) {
