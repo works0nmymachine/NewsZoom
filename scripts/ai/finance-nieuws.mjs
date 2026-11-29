@@ -1,0 +1,61 @@
+// Finance-samenvattingen: selectie en opslag eerst met logica, AI enkel voor tekst.
+// Dezelfde methode wordt door de vaste 06/12/18-rondes en door expliciete handmatige acties gebruikt.
+import { kiesFinanceArtikelen, scopeSleutel } from '../../src/lib/finance-nieuws.mjs';
+import { laadConfig, zetInWachtrij } from './wachtrij.mjs';
+
+export const algemeneScope = { soort: 'algemeen', id: 'algemeen', naam: 'Financieel nieuws', ticker: '' };
+
+export async function financeArtikelen(db, scope, maximaal = 12) {
+  const { rows } = await db.query(`SELECT f.id, f.titel, coalesce(f.samenvatting, '') AS samenvatting,
+    f.gepubliceerd, f.url, u.naam AS uitgever, u.id AS uitgever_id
+    FROM nz_feeditems f JOIN nz_uitgevers u ON u.id = f.uitgever_id AND u.status = 'goedgekeurd'
+    WHERE f.gepubliceerd > now() - interval '48 hours' AND f.gepubliceerd <= now()
+      AND f.syndicatie_van IS NULL
+    ORDER BY f.gepubliceerd DESC LIMIT 2000`);
+  return kiesFinanceArtikelen(rows, scope, maximaal);
+}
+
+export async function financeScopeBijwerken(db, scope, { handmatig = false, gebruiker = null } = {}) {
+  const sleutel = scopeSleutel(scope.soort, scope.id);
+  const items = await financeArtikelen(db, scope);
+  const ids = items.map((x) => Number(x.id));
+  const bestaande = (await db.query('SELECT artikelen, samenvatting FROM nz_finance_nieuws WHERE sleutel = $1', [sleutel])).rows[0];
+  const oud = (bestaande?.artikelen ?? []).map(Number).join(',');
+  const gewijzigd = oud !== ids.join(',');
+  await db.query(`INSERT INTO nz_finance_nieuws (sleutel, soort, naam, artikelen)
+    VALUES ($1, $2, $3, $4::bigint[]) ON CONFLICT (sleutel) DO UPDATE SET
+      naam = EXCLUDED.naam, artikelen = EXCLUDED.artikelen,
+      bijgewerkt_at = now(),
+      samenvatting = CASE WHEN nz_finance_nieuws.artikelen = EXCLUDED.artikelen
+        THEN nz_finance_nieuws.samenvatting ELSE NULL END,
+      samengevat_at = CASE WHEN nz_finance_nieuws.artikelen = EXCLUDED.artikelen
+        THEN nz_finance_nieuws.samengevat_at ELSE NULL END`,
+    [sleutel, scope.soort, scope.naam, ids]);
+  if (!ids.length || (!gewijzigd && bestaande?.samenvatting && !handmatig)) return { sleutel, aantal: ids.length, ai: false };
+  const cfg = await laadConfig(db, 'samenvatting');
+  const key = ({ openai: 'OPENAI_API_KEY', anthropic: 'ANTHROPIC_API_KEY' })[cfg.provider];
+  if (!cfg.aan || cfg.modus === 'uit' || !key || !process.env[key]) return { sleutel, aantal: ids.length, ai: false };
+  // Geen dubbele AI-aanroep voor ongewijzigde input; ook handmatig betekent 'controleer nieuwe feiten'.
+  if (!gewijzigd && bestaande?.samenvatting) return { sleutel, aantal: ids.length, ai: false };
+  const taakSleutel = `finance:${sleutel}:${ids.join(',')}`.slice(0, 300);
+  const r = await zetInWachtrij(db, {
+    taak: 'samenvatting', sleutel: taakSleutel,
+    invoer: { finance: { sleutel, soort: scope.soort, naam: scope.naam, artikelen: ids } },
+    gebruiker, prioriteit: handmatig ? 1 : 3, opnieuw: true,
+  });
+  return { sleutel, aantal: ids.length, ai: true, ingepland: r.nieuw };
+}
+
+export async function financeVasteRonde(db) {
+  const { rows } = await db.query(`SELECT DISTINCT ON (sleutel) sleutel, naam, soort, ticker, synoniemen
+    FROM nz_finance_interesses ORDER BY sleutel, aangemaakt_at DESC`);
+  const uit = [];
+  for (const scope of [algemeneScope, ...rows.map((r) => ({
+    soort: r.soort, id: r.sleutel.slice(r.soort.length + 1), naam: r.naam,
+    ticker: r.ticker ?? '', synoniemen: r.synoniemen ?? [],
+  }))]) {
+    try { uit.push(await financeScopeBijwerken(db, scope)); }
+    catch (e) { console.error('financeVasteRonde', scope.id, e); }
+  }
+  return uit;
+}
