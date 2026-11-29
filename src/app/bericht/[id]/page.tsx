@@ -39,13 +39,33 @@ export default async function Bericht({ params, searchParams }: { params: Promis
   const kaart = kaarten(rond, regels, new Date(), { breed: true }).find((k) => k.item.id === id || k.ook.some((o) => o.id === id));
   // Hooguit 6 artikelen: het hoofdbericht en de artikelen die er in tijd het dichtst bij liggen. Een breed verhaal
   // (zoals Oorlog in Oekraïne) heeft op een dag veel losse gebeurtenissen; die staan op de verhaalpagina.
-  const hoofd = kaart?.item ?? item;
+  let hoofd = kaart?.item ?? item;
   const th = new Date(hoofd.gepubliceerd).getTime();
   const alleOok = kaart?.ook ?? [];
   const dichtbij = [...alleOok].sort((a, b) => Math.abs(new Date(a.gepubliceerd).getTime() - th) - Math.abs(new Date(b.gepubliceerd).getTime() - th)).slice(0, 5);
-  const groep = [hoofd, ...dichtbij].sort((a, b) => b.gepubliceerd.localeCompare(a.gepubliceerd));
-  const weggelaten = alleOok.length - dichtbij.length;
-  const meer = groep.length > 1;
+  let groep = [hoofd, ...dichtbij].sort((a, b) => b.gepubliceerd.localeCompare(a.gepubliceerd));
+  let weggelaten = alleOok.length - dichtbij.length;
+  let meer = groep.length > 1;
+  // De worker heeft bij de vaste rondes soms een preciezere nieuwsfeit-bundel gemaakt dan
+  // de brede verhaalgroep op de pagina. Geef een bestaande cache voorrang: de samenvatting
+  // en bronlijst moeten over precies dezelfde artikelen gaan.
+  const gekozenNr = feedId(id);
+  if (gekozenNr) {
+    const opgeslagen = (await pool().query(`SELECT artikelen FROM nz_bundel_samenvattingen
+      WHERE $1::bigint = ANY(artikelen) AND cardinality(artikelen) BETWEEN 2 AND 6
+      ORDER BY aangemaakt_at DESC LIMIT 1`, [gekozenNr]).catch(() => ({ rows: [] }))).rows[0];
+    const nrs = new Set<string>((opgeslagen?.artikelen ?? []).map(String));
+    if (nrs.size >= 2) {
+      const gevonden = [item, ...inhoud.items].filter((i, index, alle) =>
+        feedId(i.id) && nrs.has(feedId(i.id)!) && alle.findIndex((a) => a.id === i.id) === index);
+      if (gevonden.length === nrs.size) {
+        groep = gevonden.sort((a, b) => b.gepubliceerd.localeCompare(a.gepubliceerd));
+        hoofd = groep[0];
+        weggelaten = Math.max(0, alleOok.length - groep.length + 1);
+        meer = true;
+      }
+    }
+  }
   const ids = groep.map((i) => feedId(i.id)).filter((x): x is string => !!x);
 
   const ai = aiBeschikbaar();
