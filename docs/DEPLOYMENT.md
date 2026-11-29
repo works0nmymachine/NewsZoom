@@ -85,3 +85,12 @@ docker exec newszoom-app-1 node -e "const {Client}=require('pg');const c=new Cli
 - De samenvattingsfunctie moet aanstaan, een ondersteunde provider en werkende API-key hebben en binnen het ingestelde AI-budget blijven. Bij uitgeschakelde AI of onvoldoende budget worden geen fictieve teksten getoond. De worker registreert fouten; een volgende ronde kan nieuwe bundels opnieuw aanbieden.
 - Bestaande losse berichten blijven zichtbaar; voor groepen zonder samenvatting kan de detailpagina haar bestaande gedrag gebruiken. **Er wordt geen algemene nieuwssamenvatting van alle berichten gefabriceerd.**
 - Test na handmatige deploy: controleer `nz_samenvatting_rondes`, `nz_ai_taken` (`taak = 'samenvatting'`) en `nz_bundel_samenvattingen`. Controleer een cachehit door een reeds samengevatte bundel opnieuw te openen.
+
+
+## Logica eerst: bundelen zonder AI
+
+- Artikelen herkennen en bundelen gebeurt met regels (titeloverlap, bronidentiteit en tijd), **ook zonder AI-provider of API-key**. Een geplande ronde wordt dan niet als mislukt geregistreerd: er komen alleen geen inhoudelijke AI-samenvattingen.
+- De detailpagina toont bij een ontbrekende AI-samenvatting hoogstens drie unieke fragmenten uit de reeds beschikbare feedbeschrijvingen, telkens met de **oorspronkelijke bron**. Dit is uitdrukkelijk een *bronnenoverzicht*, geen onafhankelijke verificatie of synthetische samenvatting; ontbreekt broninhoud, dan verzint de app niets.
+- Openen van de berichtpagina start zelf geen nieuwe AI-samenvatting. Inhoudelijke samenvattingen ontstaan via de automatische rondes en de expliciete handmatige verversing.
+- **Vandaag** toont het tijdstip van de laatste afgeronde ronde met datum (Nederlandse tijd), de resterende AI-taken en of de ronde alleen zonder AI heeft gebundeld.
+- Let op: de onderliggende kopgebaseerde bundeling is conservatief en kan anders geformuleerde berichten missen. Er wordt niet beweerd dat bronnen het eens zijn of dat ze onafhankelijk zijn gecontroleerd.
