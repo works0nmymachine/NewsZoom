@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { KoersGrafiek, type Markering } from '@/components/koers-grafiek';
 import { Kop } from '@/components/kop';
 import { watchlistActie } from '@/app/acties';
 import { BENCHMARK_REEKS, eigenInstrumenten, finance, koersen, REEKS_VAN, watchlistVan } from '@/lib/finance';
 import { inhoudMetFeeds } from '@/lib/feeds';
 import { patroon } from '@/lib/herkenning';
 import type { Instrument } from '@/lib/finance-agenda-types';
-import type { FinanceBericht } from '@/lib/finance-agenda-types';
 import { meet, procent, VENSTER_NAAM, zoneTijd, type Koers, type Meting, type Venster } from '@/lib/koersmeting';
 import { vereisGebruiker } from '@/lib/sessie';
 import { datumKort, wanneer } from '@/lib/weergave';
@@ -57,12 +57,22 @@ export default async function InstrumentPagina({ params, searchParams }: { param
   };
   const bronNaam = (bid: string) => f.bronnen.find((b) => b.id === bid)?.naam ?? bid;
   const gm = gekozen ? metingen.get(gekozen.id) : undefined;
+  // Grafiek: het gekozen deel van de reeks en de nieuwsberichten op hun handelsdag (slot op of vóór publicatie).
+  const reeksDeel = data ? data.koersen.slice(-Math.round(dagen * (crypto ? 1 : 0.69))) : [];
+  const markeringen: Markering[] = reeksDeel.length ? berichten.flatMap((b) => {
+    const d = new Intl.DateTimeFormat('en-CA', { timeZone: crypto ? 'UTC' : tz }).format(new Date(b.gepubliceerd));
+    const k = reeksDeel.filter((x) => x.datum <= d).at(-1);
+    if (!k) return [];
+    const m = metingen.get(b.id);
+    return [{ id: b.id, datum: k.datum, slot: k.slot, titel: b.titel, procent: m?.beschikbaar ? `${procent(m.procent)} ${VENSTER_NAAM[m.venster]}` : undefined, href: `${link({ bericht: b.id })}#bericht` }];
+  }) : [];
   const benchMeting = gekozen && bench?.koersen.length ? meet(bench.koersen, gekozen.gepubliceerd, venster, { soort: 'aandeel', tijdzone: tz }) : undefined;
 
   return (
     <main className="pagina">
       <Kop terug="/finance" titel={inst.naam} sub={[inst.ticker, inst.beurs, inst.valuta].filter(Boolean).join(' · ') || 'Bedrijf zonder beursnotering'} />
       {z.toegevoegd && <p className="gelukt" role="status">Toegevoegd aan je watchlist. De koersen worden voortaan elke paar uur bijgewerkt.</p>}
+      {data && data.koersen.length > 0 && <KoersKop koersen={data.koersen} valuta={inst.valuta} crypto={crypto} />}
       <form action={watchlistActie} className="snel-links">
         <input type="hidden" name="instrument" value={inst.id} />
         <input type="hidden" name="terug" value={`/finance/${inst.id}`} />
@@ -79,8 +89,9 @@ export default async function InstrumentPagina({ params, searchParams }: { param
               {vensters.map((v) => <Link key={v} href={link({ venster: v })} aria-current={v === venster ? 'page' : undefined}>{v === '1d' ? '1 handelsdag' : v === '5d' ? '5 handelsdagen' : v === '24u' ? '24 uur' : '7 dagen'}</Link>)}
             </div>
           </div>
-          <Grafiek koersen={data.koersen.slice(-Math.round(dagen * (crypto ? 1 : 0.69)))} berichten={berichten} metingen={metingen} gekozen={gekozen?.id} link={(b) => link({ bericht: b })} tz={tz} crypto={crypto} />
-          <p className="zacht">Dagelijkse slotkoersen ({crypto ? 'om 00:00 UTC' : `16:00 ${tz === 'America/New_York' ? 'New Yorkse tijd' : tz}`}), bron: {data.bron}{data.bijgewerkt ? `, bijgewerkt ${wanneer(data.bijgewerkt)}` : ''}. Gemarkeerde punten zijn nieuwsberichten.</p>
+          <KoersGrafiek koersen={reeksDeel} markeringen={markeringen} gekozen={gekozen?.id} valuta={inst.valuta}
+            venster={gm?.beschikbaar ? { van: gm.referentie.datum, tot: gm.eind.datum } : undefined} />
+          <p className="zacht">Schuif met je vinger over de grafiek voor de koers per dag. Dagelijkse slotkoersen ({crypto ? 'om 00:00 UTC' : `16:00 ${tz === 'America/New_York' ? 'New Yorkse tijd' : tz}`}), bron: {data.bron}{data.bijgewerkt ? `, bijgewerkt ${wanneer(data.bijgewerkt)}` : ''}. Gemarkeerde punten zijn nieuwsberichten.</p>
         </section>
       ) : (
         <section className="sectie leeg">
@@ -144,41 +155,22 @@ function MetingRegel({ m }: { m: Meting }) {
   );
 }
 
-function Grafiek({ koersen, berichten, metingen, gekozen, link, tz, crypto }: {
-  koersen: Koers[]; berichten: FinanceBericht[]; metingen: Map<string, Meting>; gekozen?: string;
-  link: (b: string) => string; tz: string; crypto: boolean;
-}) {
-  const B = 640, H = 260, L = 8, R = 56, T = 12, O = 26;
-  const min = Math.min(...koersen.map((k) => k.slot)), max = Math.max(...koersen.map((k) => k.slot));
-  const span = max - min || 1;
-  const t0 = new Date(koersen[0].datum).getTime(), t1 = new Date(koersen.at(-1)!.datum).getTime() || t0 + 1;
-  const x = (iso: string) => L + ((new Date(iso).getTime() - t0) / (t1 - t0 || 1)) * (B - L - R);
-  const y = (v: number) => T + (1 - (v - min) / span) * (H - T - O);
-  const pad = koersen.map((k, n) => `${n ? 'L' : 'M'}${x(k.datum).toFixed(1)},${y(k.slot).toFixed(1)}`).join(' ');
-  const slotOp = (iso: string) => {
-    const d = new Intl.DateTimeFormat('en-CA', { timeZone: crypto ? 'UTC' : tz }).format(new Date(iso));
-    return koersen.filter((k) => k.datum <= d).at(-1) ?? koersen[0];
+/** Laatste slotkoers bovenaan, met de verandering ten opzichte van de slotkoers daarvoor. Geen live koers. */
+function KoersKop({ koersen, valuta, crypto }: { koersen: Koers[]; valuta?: string; crypto: boolean }) {
+  const laatste = koersen.at(-1)!;
+  const vorige = koersen.at(-2);
+  const fmt = (v: number, teken = false) => {
+    const o: Intl.NumberFormatOptions = { maximumFractionDigits: v > 1000 ? 0 : 2, minimumFractionDigits: v > 1000 ? 0 : 2, signDisplay: teken ? 'exceptZero' : 'auto' };
+    try { return v.toLocaleString('nl-NL', valuta ? { ...o, style: 'currency', currency: valuta } : o); } catch { return v.toLocaleString('nl-NL', o); }
   };
-  const zichtbaar = berichten.filter((b) => new Date(b.gepubliceerd).getTime() >= t0);
-  const g = gekozen ? metingen.get(gekozen) : undefined;
-  const labels = [0, 0.5, 1].map((f) => min + f * span);
+  const d = vorige ? laatste.slot - vorige.slot : null;
   return (
-    <svg className="grafiek" viewBox={`0 0 ${B} ${H}`} role="img" aria-label="Koersgrafiek met nieuwsmarkeringen">
-      {g?.beschikbaar && <rect className="venster" x={x(g.referentie.datum)} y={T} width={Math.max(2, x(g.eind.datum) - x(g.referentie.datum))} height={H - T - O} />}
-      {labels.map((v) => <g key={v}><line className="as" x1={L} x2={B - R} y1={y(v)} y2={y(v)} /><text className="astekst" x={B - R + 4} y={y(v) + 4}>{v.toLocaleString('nl-NL', { maximumFractionDigits: v > 1000 ? 0 : 2 })}</text></g>)}
-      <text className="astekst" x={L} y={H - 8}>{datumKort(koersen[0].datum)}</text>
-      <text className="astekst" x={B - R} y={H - 8} textAnchor="end">{datumKort(koersen.at(-1)!.datum)}</text>
-      <path className="lijn-koers" d={pad} />
-      {zichtbaar.map((b) => {
-        const k = slotOp(b.gepubliceerd);
-        const m = metingen.get(b.id);
-        return (
-          <a key={b.id} href={link(b.id) + '#bericht'}>
-            <title>{`${b.titel}${m?.beschikbaar ? ` (${procent(m.procent)})` : ''}`}</title>
-            <circle className={b.id === gekozen ? 'markering-actief' : 'markering'} cx={x(b.gepubliceerd)} cy={y(k.slot)} r={b.id === gekozen ? 8 : 6} />
-          </a>
-        );
-      })}
-    </svg>
+    <div className="koers-kop">
+      <p className="koers-prijs">{fmt(laatste.slot)}</p>
+      {d !== null && vorige && (
+        <p className={d < 0 ? 'daal' : 'stijg'}><strong>{fmt(d, true)} ({procent((d / vorige.slot) * 100)})</strong></p>
+      )}
+      <p className="zacht">{crypto ? 'Slot (00:00 UTC)' : 'Slotkoers'} {datumKort(laatste.datum)}{vorige ? `, t.o.v. ${datumKort(vorige.datum)}` : ''}. Geen live koers.</p>
+    </div>
   );
 }

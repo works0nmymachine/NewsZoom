@@ -639,3 +639,14 @@ a.cat-chip { text-decoration: none; }
 .vandaag-alles .knop { display: inline-flex; align-items: center; gap: 0.3rem; }
 .stappen { padding-left: 1.2rem; margin: 0.5rem 0 0.75rem; }
 .stappen li { margin: 0.35rem 0; }
+.koers-kop { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.6rem; margin: 0.25rem 0 0.5rem; }
+.koers-kop p { margin: 0; }
+.koers-kop .koers-prijs { font-size: 2rem; font-weight: 700; letter-spacing: -0.01em; }
+.koers-kop .zacht { flex-basis: 100%; font-size: 0.85rem; }
+.koersgrafiek .grafiek { touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: crosshair; }
+.koers-uitlees { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.2rem 0.6rem; margin: 0 0 0.35rem; font-size: 0.92rem; min-height: 1.4em; }
+.grafiek .kruis { stroke: var(--zacht); stroke-width: 1; stroke-dasharray: 3 3; }
+.grafiek .kruis-punt { fill: var(--tekst); stroke: var(--vlak); stroke-width: 2; }
+.grafiek .markering-vlak { fill: transparent; }
+.koers-nieuws { list-style: none; padding: 0; margin: 0.4rem 0 0; font-size: 0.9rem; }
+.koers-nieuws li { margin: 0.2rem 0; }
