@@ -193,17 +193,20 @@ export type Koppelbaar = { id: string; koppel?: string[][] };
 
 /**
  * Koppelt een bericht aan een lopend verhaal als alle termen van één groep in kop of samenvatting staan
- * én minstens één ervan in de kop. Passen meerdere verhalen even goed, dan wordt er niet gekoppeld.
+ * én (bij een groep van één term) die term in de kop staat. Passen meerdere verhalen even goed, dan wordt er niet gekoppeld.
  */
 export function koppelVerhaal(i: { titel: string; samenvatting: string }, verhalen: Koppelbaar[]): string | undefined {
   const kop = zonderAccenten(i.titel);
   const alles = `${kop} ${zonderAccenten(i.samenvatting ?? '')}`;
+  const inleiding = `${kop} ${zonderAccenten(i.samenvatting ?? '').slice(0, 400)}`;
   const scores: { id: string; score: number }[] = [];
   for (const v of verhalen) {
     let beste = 0;
     for (const groep of v.koppel ?? []) {
       const r = groep.map(patroon);
-      if (r.every((x) => x.test(alles)) && r.some((x) => x.test(kop))) beste = Math.max(beste, groep.length);
+      // Eén term moet in de kop staan; een groep van twee of meer termen is specifiek genoeg om ook alleen in de
+      // begin van de samenvatting te tellen ("de rel bij Nvidia" in de inleiding van een stuk over techbazen).
+      if (r.every((x) => x.test(alles)) && (r.some((x) => x.test(kop)) || (groep.length >= 2 && r.every((x) => x.test(inleiding))))) beste = Math.max(beste, groep.length);
     }
     if (beste) scores.push({ id: v.id, score: beste });
   }

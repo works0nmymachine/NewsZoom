@@ -9,15 +9,15 @@ import { paginaContext } from '@/lib/pagina';
 export const metadata = { title: 'Interesse · NewsZoom' };
 
 /** Een zelf ingetypte interesse (bijvoorbeeld Databricks): samenvatting, achtergrond, laatste artikelen en beheer. */
-export default async function InteressePagina({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+export default async function InteressePagina({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ laag?: string; alle?: string }> }) {
+  const [{ id }, z] = await Promise.all([params, searchParams]);
   const ctx = await paginaContext();
   const it = (await interessesVan(ctx.gebruiker.id)).find((i) => i.id === Number(id));
   if (!it) notFound();
   const items = it.gedempt ? [] : ctx.inhoud.items.filter((i) => past(interesseTekst(i), it));
   const hier = `/mijn-nieuws/interesse/${it.id}`;
   return (
-    <InteresseOverzicht titel={it.naam} ctx={ctx} items={items} hier={hier} zoekLink={`/zoeken?q=${encodeURIComponent((it.zoektermen[0] ?? it.naam))}`}
+    <InteresseOverzicht titel={it.naam} ctx={ctx} items={items} hier={hier} soort="interesse" id={String(it.id)} laag={z.laag} alle={!!z.alle}
       sub={`Eigen interesse · zoekt op ${(it.zoektermen.length ? it.zoektermen : [it.naam]).join(', ')}${it.uitsluitingen.length ? `; niet: ${it.uitsluitingen.join(', ')}` : ''}${it.gedempt ? ' · gedempt' : ''}`}
       extra={(
         <div className="snel-links">

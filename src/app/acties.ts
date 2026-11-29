@@ -220,7 +220,7 @@ export async function categorieenStandaard(form: FormData) {
 /** Zet een achtergrond in de wachtrij; de ingest-worker voert hem uit binnen het maandbudget. */
 export async function achtergrondAanvragen(form: FormData) {
   const g = await vereisGebruiker();
-  const { aiBeschikbaar, invoerVoorBericht, invoerVoorVerhaal } = await import('@/lib/achtergrond');
+  const { aiBeschikbaar, invoerVoorBericht, invoerVoorOnderwerp, invoerVoorVerhaal } = await import('@/lib/achtergrond');
   const { inhoudMetFeeds, itemOpId } = await import('@/lib/feeds');
   const soort = String(form.get('soort'));
   const id = String(form.get('id') ?? '').slice(0, 200);
@@ -234,8 +234,18 @@ export async function achtergrondAanvragen(form: FormData) {
   } else if (soort === 'bericht') {
     const r = await itemOpId(id);
     if (r) invoer = invoerVoorBericht(r.item, r.inhoud);
+  } else if (soort === 'interesse') {
+    // Alleen je eigen interesse; de berichten worden hier op de server gekozen.
+    const { interessesVan } = await import('@/lib/interesses-db');
+    const { interesseTekst, past } = await import('@/lib/interesses');
+    const it = (await interessesVan(g.id)).find((x) => String(x.id) === id);
+    if (it) { const inhoud = await inhoudMetFeeds(); invoer = invoerVoorOnderwerp(it.naam, inhoud.items.filter((i) => past(interesseTekst(i), it)), inhoud); }
+  } else if (soort === 'onderwerp') {
+    const inhoud = await inhoudMetFeeds();
+    const o = inhoud.onderwerpen.get(id);
+    if (o) invoer = invoerVoorOnderwerp(o.naam, inhoud.items.filter((i) => i.onderwerpen.includes(o.id)), inhoud);
   }
-  if (!invoer) throw new Error('Onbekend verhaal of bericht');
+  if (!invoer) throw new Error('Onbekend verhaal, bericht of interesse');
   // Een lopende opdracht niet opnieuw starten; een klare of mislukte wel. De AI-wachtrij voert hem uit als
   // functie 'Diepgaand onderzoek', met de instellingen en het budget van die functie.
   const sleutel = `${soort}:${id}`;

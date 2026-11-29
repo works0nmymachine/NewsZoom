@@ -59,7 +59,7 @@ export default async function VerhaalBewerken({ params, searchParams }: { params
           <label>Trefwoorden
             <textarea name="trefwoorden" rows={6} defaultValue={schrijfTrefwoorden(huidig.koppel)} />
           </label>
-          <p className="zacht">Eén regel per combinatie. Een bericht krijgt het label als alle woorden van één regel erin staan (minstens één in de kop). Voorbeeld: <code>Oekraïne</code> of <code>Poetin, vredesplan</code>. Leeg = geen nieuwe berichten meer koppelen.</p>
+          <p className="zacht">Eén regel per combinatie. Een bericht krijgt het label als alle woorden van één regel erin staan: een los woord moet in de kop staan, een combinatie van twee of meer woorden mag ook in de inleiding staan. Voorbeeld: <code>Oekraïne</code> of <code>Poetin, vredesplan</code>. Leeg = geen nieuwe berichten meer koppelen.</p>
         </BewaarFormulier>
       ) : (
         <p className="zacht">Alleen een beheerder kan verhalen bewerken. Wil je dit verhaal niet zien? Kies ⋯ → Niet interessant bij een bericht.</p>

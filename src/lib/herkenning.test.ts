@@ -62,6 +62,10 @@ describe('koppelVerhaal', () => {
 
   it('koppelt als een groep volledig matcht en de kop een term bevat', () => {
     expect(koppelVerhaal({ titel: 'Nvidia verkoopt meer chips', samenvatting: '' }, verhalen)).toBe('nvidia');
+    // Eén term alleen in de samenvatting: niet; een groep van twee termen in de samenvatting: wel.
+    const nv = [{ id: 'nv', koppel: [['Nvidia'], ['Nvidia', 'rel']] }];
+    expect(koppelVerhaal({ titel: 'Beurs sluit hoger', samenvatting: 'Ook Nvidia steeg.' }, nv)).toBeUndefined();
+    expect(koppelVerhaal({ titel: 'Techbazen worden steeds machtiger', samenvatting: 'Steeds luider klinkt de roep om die macht in te perken, zeker na de rel bij Nvidia.' }, nv)).toBe('nv');
     expect(koppelVerhaal({ titel: 'ASML mag minder naar China', samenvatting: '' }, verhalen)).toBe('asml');
   });
 

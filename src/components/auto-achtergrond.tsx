@@ -1,11 +1,13 @@
 import Link from 'next/link';
 import { achtergrondAanvragen } from '@/app/acties';
 import type { AutoAchtergrond } from '@/lib/achtergrond';
+
+type AchtergrondSoort = 'verhaal' | 'bericht' | 'interesse' | 'onderwerp';
 import { wanneer } from '@/lib/weergave';
 
 const PROVIDER = { openai: 'OpenAI', anthropic: 'Claude (Anthropic)' } as Record<string, string>;
 
-function Aanvraagknop({ soort, id, terug, tekst }: { soort: 'verhaal' | 'bericht'; id: string; terug: string; tekst: string }) {
+function Aanvraagknop({ soort, id, terug, tekst }: { soort: AchtergrondSoort; id: string; terug: string; tekst: string }) {
   return (
     <form action={achtergrondAanvragen}>
       <input type="hidden" name="soort" value={soort} />
@@ -18,7 +20,7 @@ function Aanvraagknop({ soort, id, terug, tekst }: { soort: 'verhaal' | 'bericht
 
 /** Status en knoppen rond een automatisch samengestelde achtergrond. Ververst zichzelf zolang hij loopt. */
 export function AutoAchtergrondStatus({ a, soort, id, terug, beschikbaar }: {
-  a: AutoAchtergrond | null; soort: 'verhaal' | 'bericht'; id: string; terug: string; beschikbaar: boolean;
+  a: AutoAchtergrond | null; soort: AchtergrondSoort; id: string; terug: string; beschikbaar: boolean;
 }) {
   if (!a) {
     if (!beschikbaar) return <p className="zacht">Automatisch samenstellen kan nog niet: er is geen taalmodel ingesteld. Zie <Link href="/instellingen#ai">Instellingen</Link>.</p>;

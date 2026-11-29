@@ -53,6 +53,12 @@ export function invoerVoorVerhaal(v: Verhaal, inhoud: Samengevoegd) {
   };
 }
 
+/** Een interesse of onderwerp als verhaal: de nieuwste berichten die erbij horen. */
+export function invoerVoorOnderwerp(titel: string, items: Item[], inhoud: Samengevoegd) {
+  const berichten = items.filter((i) => i.herkomst === 'feed').sort((a, b) => b.gepubliceerd.localeCompare(a.gepubliceerd)).slice(0, 15);
+  return { soort: 'verhaal', titel, laatsteOntwikkeling: berichten[0]?.samenvatting ?? '', berichten: berichten.map((i) => bericht(i, inhoud)) };
+}
+
 export function invoerVoorBericht(i: Item, inhoud: Samengevoegd) {
   return { soort: 'bericht', titel: i.titel, berichten: [bericht(i, inhoud)] };
 }

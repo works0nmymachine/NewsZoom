@@ -20,10 +20,10 @@ const DOELEN = [
 
 /**
  * Verhaalpagina van een gevolgd verhaal, van boven naar beneden:
- * A. het huidige artikel (titel, bron, datum, korte samenvatting);
+ * A. het geopende artikel, alleen als je er een koos (titel, bron, datum, korte samenvatting);
  * B. achtergrond (beknopt, uitklapbaar: tijdlijn, betrokkenen, verdiepen);
- * C. wat verandert dit artikel ten opzichte van het hele verhaal (ingeklapt);
- * D. laatste artikelen (ingeklapt); E. alle artikelen (ingeklapt).
+ * C. wat verandert dat artikel ten opzichte van het hele verhaal (ingeklapt);
+ * D. alle artikelen, de relevantste vijf eerst.
  * Alles komt uit de database: openen kost geen AI-aanroep.
  */
 export default async function Dossier({ params, searchParams }: { params: Promise<{ sleutel: string }>; searchParams: Promise<{ fout?: string; artikel?: string }> }) {
@@ -60,10 +60,10 @@ export default async function Dossier({ params, searchParams }: { params: Promis
   return (
     <main className="pagina verhaalpagina">
       {(lopend || samenvattingBezig === 'wachtend' || samenvattingBezig === 'bezig') && <meta httpEquiv="refresh" content="15" />}
-      <Kop titel={dossier?.titel ?? lijn.titel} sub={dossier?.startdatum ? `Sinds ${datumKort(new Date(dossier.startdatum).toISOString())}` : 'Gevolgd verhaal'} pad={[{ naam: 'Mijn Nieuws', href: '/mijn-nieuws' }, { naam: 'Volgen', href: '/volgen' }, { naam: lijn.titel, href: `/volgen/${lijn.id}` }]} />
+      <Kop titel={dossier?.titel ?? lijn.titel} sub={dossier?.startdatum ? `Sinds ${datumKort(new Date(dossier.startdatum).toISOString())}` : 'Gevolgd verhaal'} pad={[{ naam: 'Mijn Nieuws', href: '/mijn-nieuws' }]} />
 
-      {/* A. Huidig artikel */}
-      {huidig ? (
+      {/* A. Geopend artikel (alleen als je er een koos) */}
+      {gekozen && huidig ? (
         <section className="geopend" aria-label="Huidig artikel">
           <h2>{huidig.titel}</h2>
           <p className="kaart-meta"><span>{huidig.uitgever}</span><span>{wanneer(new Date(huidig.gepubliceerd).toISOString())}</span></p>
@@ -76,9 +76,9 @@ export default async function Dossier({ params, searchParams }: { params: Promis
             {(samenvattingBezig === 'wachtend' || samenvattingBezig === 'bezig') && <span className="zacht">Samenvatting wordt gemaakt…</span>}
           </div>
         </section>
-      ) : (
+      ) : artikelen.length === 0 ? (
         <p className="leeg">Er zijn nog geen artikelen aan dit verhaal gekoppeld. Nieuwe artikelen van goedgekeurde bronnen worden automatisch gekoppeld.</p>
-      )}
+      ) : null}
 
       {/* B. Achtergrond */}
       <section className="sectie" id="achtergrond">
@@ -143,26 +143,18 @@ export default async function Dossier({ params, searchParams }: { params: Promis
       </section>
 
       {/* C. Wat verandert er? */}
-      {huidig && (
+      {gekozen && huidig && (
         <details className="blok sectie" id="impact" open={impact?.taak?.status === 'wachtend' || impact?.taak?.status === 'bezig'}>
           <summary><strong>Wat verandert er?</strong> <span className="zacht">dit artikel tegenover het hele verhaal</span></summary>
           <ImpactBlok impact={impact?.impact ?? null} taak={impact?.taak ?? null} artikel={`feed-${huidig.id}`} dossier={sleutel} terug={`${hier}#impact`} beschikbaar={ai} />
         </details>
       )}
 
-      {/* D. Laatste artikelen */}
-      {laatste.length > 0 && (
-        <details className="blok sectie">
-          <summary><strong>Laatste artikelen</strong></summary>
-          <ArtikelLijst lijst={laatste} lijn={Number(lijn.id)} pad={pad} huidig={huidig?.id} />
-        </details>
-      )}
-
-      {/* E. Alle artikelen */}
-      <details className="blok sectie">
-        <summary><strong>Alle artikelen ({artikelen.length})</strong></summary>
-        <ArtikelLijst lijst={artikelen} lijn={Number(lijn.id)} pad={pad} huidig={huidig?.id} />
-      </details>
+      {/* D. Artikelen: de relevantste eerst, daarna alles op datum */}
+      <section className="sectie" id="artikelen">
+        <h2>Artikelen <span className="zacht" style={{ fontWeight: 400 }}>({artikelen.length})</span></h2>
+        <ArtikelLijst lijst={[...laatste, ...artikelen.filter((a) => !laatste.some((l) => l.id === a.id))]} lijn={Number(lijn.id)} pad={pad} huidig={gekozen?.id} />
+      </section>
 
       <p className="zacht snel-links">
         <Link href={`/volgen/${lijn.id}`}>Afbakening{lijn.status === 'concept' ? ' (concept)' : ''}</Link>

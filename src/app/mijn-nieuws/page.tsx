@@ -99,7 +99,6 @@ export default async function MijnNieuws({ searchParams }: { searchParams: Zoek 
         <div className="tegels interesse-tegels">
           {tegels.map((t) => (
             <Link key={t.sleutel} className="tegel interesse-tegel" href={t.href}>
-              <span className="interesse-soort">{t.soort}</span>
               <span className="interesse-naam">{t.naam}</span>
               <span className="interesse-meta">{t.meta}</span>
             </Link>
