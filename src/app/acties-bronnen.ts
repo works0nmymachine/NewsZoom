@@ -47,8 +47,29 @@ export async function bronOntdekken(form: FormData) {
 }
 
 async function aiStarten(id: number, gebruiker: string) {
-  const t = await zetInWachtrij(pool(), { taak: 'onderzoek', sleutel: `bronontdekking:${id}`, invoer: { soort: 'bronontdekking', ontdekking: id }, gebruiker, prioriteit: 1 });
+  // Opnieuw zoeken mag: een klare of mislukte opdracht start dan opnieuw (de AI krijgt mee wat al gevonden is).
+  const t = await zetInWachtrij(pool(), { taak: 'onderzoek', sleutel: `bronontdekking:${id}`, invoer: { soort: 'bronontdekking', ontdekking: id }, gebruiker, prioriteit: 1, opnieuw: true });
   await pool().query(`UPDATE nz_bronontdekkingen SET ai_taak = $2, status = 'bezig' WHERE id = $1`, [id, t.id]);
+}
+
+/** Alle koppelingen van een ontdekking opnieuw testen, bijvoorbeeld nadat een API-sleutel op de server is gezet. */
+export async function ontdekkingOpnieuwTesten(form: FormData) {
+  const g = await vereisGebruiker();
+  const id = Number(form.get('id'));
+  const o = await ontdekkingVan(id);
+  if (!o || (o.gebruiker && o.gebruiker !== g.id && g.rol !== 'beheerder')) throw new Error('Onbekende ontdekking');
+  const ctx = { ...(await bronCtx()), nu: new Date() };
+  const nieuw = [];
+  for (const k of o.kandidaten) {
+    if (k.connector === 'onbekend') { nieuw.push(k); continue; }
+    const kaal: Record<string, unknown> = { ...k };
+    delete kaal.status;
+    delete kaal.fout;
+    nieuw.push({ ...k, fout: undefined, ...(await testKandidaat(kaal as never, ctx)) });
+  }
+  await pool().query(`UPDATE nz_bronontdekkingen SET kandidaten = $2, bijgewerkt_at = now() WHERE id = $1`, [id, JSON.stringify(nieuw)]);
+  revalidatePath(`/bronnen/ontdekking/${id}`);
+  redirect(`/bronnen/ontdekking/${id}?getest=1`);
 }
 
 /** Laat AI zoeken naar officiële databronnen (kost budget; alleen op verzoek). */

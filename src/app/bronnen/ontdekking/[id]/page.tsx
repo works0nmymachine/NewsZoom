@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
-import { bronOntdekken, bronOntdekkenMetAi, ontdekkingOpslaan } from '@/app/acties-bronnen';
+import { bronOntdekken, bronOntdekkenMetAi, ontdekkingOpnieuwTesten, ontdekkingOpslaan } from '@/app/acties-bronnen';
+import { SLEUTELS, sleutelUit } from '@/lib/sleutels';
 import { aiBeschikbaar } from '@/lib/achtergrond';
 import { BewaarFormulier } from '@/components/bewaar-formulier';
 import { Kop } from '@/components/kop';
@@ -27,10 +28,19 @@ function versheid(k: Kandidaat): string {
   return laatst ? `Actueel · ${laatst}` : '';
 }
 
+/** Wat voor koppeling het is, in gewone taal. */
+function soortKoppeling(k: Kandidaat): string {
+  if (k.status === 'key-nodig' || k.connector === 'ns' || k.connector === 'tmdb') return 'API met sleutel';
+  if (k.connector === 'rss' || k.connector === 'ics') return 'Open feed';
+  if (k.connector === 'jsonld' || k.config?.html) return 'Gegevens uit de webpagina';
+  if (k.connector === 'json' || k.connector === 'xml' || k.connector === 'datex2') return 'Open API';
+  return 'Koppeling';
+}
+
 const minuten = (n: number) => (n >= 1440 ? (n === 1440 ? 'elke dag' : `elke ${Math.round(n / 1440)} dagen`) : n >= 60 ? (n === 60 ? 'elk uur' : `elke ${Math.round(n / 60)} uur`) : `elke ${n} minuten`);
 
 /** Resultaat van een bronontdekking: per gegevensstroom wat erin zit, of het werkt en waar het komt. Expliciet opslaan. */
-export default async function Ontdekking({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ fout?: string }> }) {
+export default async function Ontdekking({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ fout?: string; getest?: string }> }) {
   const [{ id }, z] = await Promise.all([params, searchParams]);
   const g = await vereisGebruiker();
   const o = await ontdekkingVan(Number(id));
@@ -56,6 +66,7 @@ export default async function Ontdekking({ params, searchParams }: { params: Pro
       {bezig && <p className="melding" aria-live="polite">AI zoekt naar officiële bronnen. Wat gevonden wordt, wordt eerst getest. Deze pagina ververst vanzelf.</p>}
       {o.ai_fout && <p className="fout">Zoeken met AI mislukt: {o.ai_fout}</p>}
       {z.fout === 'niets' && <p className="fout">Vink minstens één werkende gegevensstroom aan.</p>}
+      {z.getest && <p className="gelukt" role="status">Alle koppelingen zijn opnieuw getest.</p>}
       {!bezig && !werkend.length && (
         <section className="sectie blok">
           <h2>Wat kun je nu doen?</h2>
@@ -70,13 +81,16 @@ export default async function Ontdekking({ params, searchParams }: { params: Pro
             <label>Adres van de feed of agendapagina<input name="url" type="url" required maxLength={500} placeholder="https://" inputMode="url" defaultValue={o.invoer.url ?? ''} /></label>
             <button className="knop knop-hoofd knop-klein">Opnieuw onderzoeken</button>
           </form>
-          {!o.ai_taak && aiBeschikbaar() && (
-            <form action={bronOntdekkenMetAi}><input type="hidden" name="id" value={o.id} /><button className="knop knop-klein">Laat AI zoeken naar officiële bronnen</button></form>
+          {aiBeschikbaar() && (
+            <form action={bronOntdekkenMetAi}><input type="hidden" name="id" value={o.id} /><button className="knop knop-klein">{o.ai_taak ? 'Nog eens laten zoeken met AI' : 'Laat AI zoeken naar officiële bronnen'}</button></form>
           )}
         </section>
       )}
-      {!bezig && werkend.length > 0 && !o.ai_taak && aiBeschikbaar() && !o.kandidaten.some((k) => k.status === 'werkt') && (
-        <form action={bronOntdekkenMetAi}><input type="hidden" name="id" value={o.id} /><button className="knop knop-klein">Laat AI zoeken naar officiële bronnen</button></form>
+      {!bezig && werkend.length > 0 && (
+        <div className="snel-links">
+          {aiBeschikbaar() && <form action={bronOntdekkenMetAi}><input type="hidden" name="id" value={o.id} /><button className="chip">{o.ai_taak ? 'Nog eens laten zoeken met AI' : 'Laat AI zoeken naar meer officiële bronnen'}</button></form>}
+          {o.kandidaten.some((k) => k.status === 'key-nodig' || k.status === 'fout') && <form action={ontdekkingOpnieuwTesten}><input type="hidden" name="id" value={o.id} /><button className="chip chip-zacht">Opnieuw testen</button></form>}
+        </div>
       )}
       {o.kandidaten.length > 0 && (
         <BewaarFormulier action={ontdekkingOpslaan} className="formulier" opslaanTekst="Opslaan">
@@ -84,7 +98,10 @@ export default async function Ontdekking({ params, searchParams }: { params: Pro
           {werkend.map((k) => <KandidaatBlok key={k.id} k={k} bestaat={al.has(String(k.config.url))} />)}
           {kapot.length > 0 && (
             <details className="geavanceerd"><summary>Werkt niet ({kapot.length})</summary>
-              <ul className="compact-lijst">{kapot.map((k) => <li key={k.id}>{k.naam}<div className="zacht">{k.fout}</div></li>)}</ul>
+              <ul className="compact-lijst">{kapot.map((k) => <li key={k.id}><span className="breekbaar">{k.naam}</span><div className="zacht">{k.fout}</div>
+                {k.toelichting && <div className="zacht">{k.toelichting}</div>}
+                {k.sleutel && <SleutelStappen variabele={null} aanvragen={k.sleutel.aanvragen} instructie={k.sleutel.instructie} />}
+              </li>)}</ul>
             </details>
           )}
           {g.rol === 'beheerder' && werkend.length > 0 && <label className="vink"><input type="checkbox" name="goedkeuren" defaultChecked /><span>{naam} meteen goedkeuren, zodat de gegevens direct zichtbaar zijn</span></label>}
@@ -108,11 +125,12 @@ function KandidaatBlok({ k, bestaat }: { k: Kandidaat; bestaat: boolean }) {
         <span><strong>{k.naam}</strong><span className="zacht kandidaat-regel">{regel}</span></span>
       </label>
       <p className="kandidaat-stand">
+        <span className="label label-zacht">{soortKoppeling(k)}</span>
         <span className={`status${k.status === 'werkt' ? '' : ' status-geen'}`}>{STAND[k.status]}</span>
         {vers && <span className={k.oordeel === 'verouderd' || k.oordeel === 'onvolledig' ? 'fout' : 'zacht'}>{vers}</span>}
         {bestaat && <span className="label label-zacht">Al toegevoegd</span>}
       </p>
-      {k.status === 'key-nodig' && <p className="zacht">{k.fout}</p>}
+      {k.status === 'key-nodig' && <SleutelStappen variabele={sleutelUit(k.fout)} aanvragen={k.sleutel?.aanvragen ?? null} instructie={k.sleutel?.instructie ?? null} />}
       {werkt && (
         <fieldset className="bestemmingen">
           <legend>Waar tonen?</legend>
@@ -150,5 +168,30 @@ function KandidaatBlok({ k, bestaat }: { k: Kandidaat; bestaat: boolean }) {
         </details>
       )}
     </section>
+  );
+}
+
+/**
+ * Wat je moet doen voor een API met sleutel: aanvragen (link), de regel in .env.newszoom op de server, herstarten
+ * (via de deploy), en daarna Opnieuw testen. De sleutel zelf komt nooit in de app.
+ */
+function SleutelStappen({ variabele, aanvragen, instructie }: { variabele: string | null; aanvragen: string | null; instructie: string | null }) {
+  const bekend = variabele ? SLEUTELS[variabele] : undefined;
+  const link = bekend?.aanvragen ?? aanvragen;
+  return (
+    <div className="blok sleutel-stappen">
+      <p><strong>Deze API vraagt een sleutel.</strong> Zo zet je hem aan:</p>
+      <ol className="stappen">
+        <li>{link ? <>Vraag de sleutel aan bij <a href={link} target="_blank" rel="noopener noreferrer">{bekend?.naam ?? new URL(link).hostname}</a>. </> : 'Vraag een sleutel aan bij de aanbieder. '}
+          {bekend ? bekend.stappen.join(' ') : instructie ?? ''}</li>
+        {variabele ? <>
+          <li>Zet hem op de server in <code>/srv/newszoom/app/.env.newszoom</code> als de regel <code>{variabele}=jouw-sleutel</code>. Nooit in de app, de chat of de repo.</li>
+          <li>Draai de workflow <strong>Deploy NewsZoom</strong>, zodat de app en de worker de sleutel inlezen.</li>
+          <li>Tik op <strong>Opnieuw testen</strong> (boven de koppelingen). Je kunt de koppeling ook nu al opslaan; hij haalt gegevens op zodra de sleutel er is.</li>
+        </> : (
+          <li>NewsZoom heeft voor deze API nog geen koppeling met sleutel. Laat weten welke het is; dan kan die gebouwd worden.</li>
+        )}
+      </ol>
+    </div>
   );
 }

@@ -71,6 +71,7 @@ export async function bronDetail(id: string) {
 export type Kandidaat = {
   id: string; naam: string; aanbieder?: string; connector: string; config: Record<string, unknown>; inhoudtype?: Inhoudtype; interval?: number; bron: string;
   status: 'werkt' | 'leeg' | 'fout' | 'key-nodig'; fout?: string; aantal?: number; info?: string; kwaliteit?: number; oordeel?: string; toelichting?: string;
+  sleutel?: { aanvragen: string | null; instructie: string | null } | null; // volgens de AI vraagt deze API een sleutel of account
   versheid?: { nieuwste: string; dagen: number; komend: number } | null;
   voorbeelden?: { soort: string; titel: string; datum: string | null; url: string | null; plaats: string | null; categorie: string | null }[];
   aanbevelingen?: { bestemming: string; naam: string; aanbevolen: boolean; voorbeelden: string[]; aantal: number; reden: string }[];

@@ -554,8 +554,10 @@ const onderzoek = {
         prompt: [
           `Zoek de officiële, publiek toegankelijke databronnen van deze organisatie: <bron>${ommuur(o.invoer?.naam ?? '', 200)} ${ommuur(o.invoer?.url ?? '', 300)}</bron>`,
           'Zoek naar RSS- of Atom-feeds, open-data-API\'s (JSON/XML), iCal-agenda\'s, DATEX II of andere gedocumenteerde koppelingen. Noem ook wie de data publiceert als dat een andere partij is (bijvoorbeeld NDW voor Rijkswaterstaat).',
+          ...((o.kandidaten ?? []).length ? [`Deze koppelingen zijn al gevonden; zoek aanvullende: ${(o.kandidaten ?? []).map((k) => ommuur(String(k.config?.url ?? ''), 200)).filter(Boolean).slice(0, 15).join(', ')}`] : []),
           'Geef alleen adressen die je in deze opdracht echt hebt gevonden. Geen inloggegevens, geen interne adressen.',
-          'Formaat: {"organisatie":{"naam":"…","domein":"…","land":"…","taal":"nl"},"kandidaten":[{"url":"https://…","soort":"rss|json|xml|ics|datex2|website","inhoud":"nieuws|evenementen|films|verkeer","toelichting":"…"}]}',
+          'Vraagt een API een sleutel of account? Zet dan sleutel op true en geef bij aanvragen het adres waar je die aanvraagt en bij instructie in één of twee zinnen hoe (gratis of betaald, welk product).',
+          'Formaat: {"organisatie":{"naam":"…","domein":"…","land":"…","taal":"nl"},"kandidaten":[{"url":"https://…","soort":"rss|json|xml|ics|datex2|website","inhoud":"nieuws|evenementen|films|verkeer","toelichting":"…","sleutel":false,"aanvragen":"https://…","instructie":"…"}]}',
         ].join('\n\n'),
         maxZoek: 6,
         context: { soort: 'bronontdekking', ontdekking: Number(o.id), gebruiker: o.gebruiker },
@@ -614,18 +616,22 @@ const onderzoek = {
     if (context.soort === 'bronontdekking') {
       // Voorstellen van het model worden pas kandidaat na een echte test met de connector.
       const ctx = { ophalen: (u, o = {}) => veiligOphalen(u, { timeoutMs: 20000, ...o }), ophalenStroom: (u, o = {}) => veiligOphalen(u, { ...o, stroom: true }), env: process.env, nu };
-      const voorstellen = lijst(json.kandidaten, 8).map((k) => String(k?.url ?? '')).filter((u) => /^https?:\/\//.test(u));
+      const ruw = lijst(json.kandidaten, 8).filter((k) => /^https?:\/\//.test(String(k?.url ?? '')));
       const getest = [];
-      for (const url of voorstellen) {
+      for (const v of ruw) {
+        const url = String(v.url);
+        // Sleutel nodig volgens het model: waar aanvragen (alleen https) en een korte instructie, voor de lezer.
+        const sleutel = v.sleutel === true ? { aanvragen: /^https:\/\//.test(String(v.aanvragen ?? '')) ? String(v.aanvragen).slice(0, 300) : null, instructie: tekst(v.instructie, 400) || null } : null;
         try {
-          for (const k of await kandidatenUitAdres(url, ctx)) getest.push({ ...(await testKandidaat({ ...k, bron: 'ai', toelichting: 'Voorgesteld door AI, daarna getest' }, ctx)), ai_gevonden: gevonden.has(url) });
+          for (const k of await kandidatenUitAdres(url, ctx)) getest.push({ ...(await testKandidaat({ ...k, bron: 'ai', toelichting: tekst(v.toelichting, 300) || 'Voorgesteld door AI, daarna getest' }, ctx)), ai_gevonden: gevonden.has(url), sleutel });
         } catch (e) {
-          getest.push({ naam: url, connector: 'onbekend', config: { url }, bron: 'ai', status: 'fout', fout: String(e?.message ?? e).slice(0, 200) });
+          getest.push({ naam: url, connector: 'onbekend', config: { url }, bron: 'ai', status: 'fout', fout: String(e?.message ?? e).slice(0, 200), toelichting: tekst(v.toelichting, 300) || null, sleutel });
         }
       }
       const o = (await db.query(`SELECT kandidaten FROM nz_bronontdekkingen WHERE id = $1`, [context.ontdekking])).rows[0];
       const bestaand = o?.kandidaten ?? [];
-      const nieuw = getest.map((k, n) => ({ id: `a${n + 1}`, ...k }));
+      const bekendeUrls = new Set(bestaand.map((k) => String(k.config?.url ?? '')));
+      const nieuw = getest.filter((k) => !bekendeUrls.has(String(k.config?.url ?? ''))).map((k, n) => ({ id: `a${bestaand.length + n + 1}`, ...k }));
       const org = json.organisatie ?? {};
       await db.query(
         `UPDATE nz_bronontdekkingen SET status = 'klaar', kandidaten = $2, organisatie = organisatie || $3, bijgewerkt_at = now() WHERE id = $1`,
