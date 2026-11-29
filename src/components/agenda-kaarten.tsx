@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { AgendaItem, VerkeerItem } from '@/lib/agenda-db';
 import { STATUS_NAAM } from '@/lib/agenda-filter';
 import { CATEGORIE_ICOON, CATEGORIE_NAAM } from '@/lib/agenda';
@@ -74,7 +75,7 @@ export function AgendaKaart({ e }: { e: AgendaItem }) {
         {e.status === 'uitverkocht' && <span className="label">Uitverkocht</span>}
         {e.status === 'verplaatst' && <span className="label">Verplaatst</span>}
       </p>
-      <h3 className="kaart-titel">{e.url ? <a href={e.url} target="_blank" rel="noopener noreferrer">{e.titel}</a> : e.titel}</h3>
+      <h3 className="kaart-titel"><Link href={`/agenda/evenement/${e.id}`}>{e.titel}</Link></h3>
       <p className="kaart-meta">
         <span className="cat-naam" data-cat={film ? 'film' : cat}>{film ? '🎬 ' : `${CATEGORIE_ICOON[cat] ?? '✨'} `}{film ? ({ release: 'Bioscoop', filmfestival: 'Filmfestival', 'speciale-vertoning': 'Speciale vertoning' } as Record<string, string>)[e.categorie] ?? 'Film' : CATEGORIE_NAAM[cat] ?? e.categorie}</span>
         {(e.locatie || e.plaats) && <span>{[e.locatie, e.plaats].filter(Boolean).join(', ')}</span>}
@@ -83,7 +84,7 @@ export function AgendaKaart({ e }: { e: AgendaItem }) {
         {e.familie && <span className="label label-zacht">Gezin</span>}
         <span className="zacht">{e.bron_naam}</span>
       </p>
-      {e.beschrijving && <details className="kaart-uitleg"><summary className="zacht">Meer</summary><p>{e.beschrijving.slice(0, 600)}</p></details>}
+      {e.beschrijving && <p className="kaart-uitleg">{e.beschrijving.slice(0, 140)}</p>}
     </article>
   );
 }

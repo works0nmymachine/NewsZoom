@@ -612,3 +612,11 @@ a.cat-chip { text-decoration: none; }
 .tabel tr.tabel-groep th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--zacht); padding-top: 0.7rem; background: transparent; }
 .datum-context { display: inline-flex; align-items: center; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; padding: 0.05rem 0.4rem; border-radius: 4px; background: var(--vlak-2); color: var(--tekst); }
 .datum-context.datum-nu { background: var(--accent); color: var(--accent-tekst); }
+
+/* Evenement in detail */
+.evenement-detail { border-left: 4px solid var(--cat, var(--accent)); padding-left: 0.8rem; }
+.evenement-gegevens { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 0.8rem; margin: 0.8rem 0; }
+.evenement-gegevens dt { color: var(--zacht); font-size: 0.85rem; }
+.evenement-gegevens dd { margin: 0; }
+.evenement-tekst { line-height: 1.55; }
+.kaart-titel a { color: inherit; }

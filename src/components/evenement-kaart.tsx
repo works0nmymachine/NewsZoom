@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { DatumContext } from './agenda-kaarten';
 import { AgendaKnop } from './agenda-knoppen';
 import { CategorieLabel } from './categorie-filter';
@@ -33,7 +34,7 @@ export function EvenementKaart({ e, keuzes, toonPlaats = true }: { e: Evenement;
         {e.status === 'geannuleerd' && <span className="label">Geannuleerd</span>}
         {b.gevolgd && <span className="label">Gevolgd</span>}
       </p>
-      <h3 className="kaart-titel">{e.titel}</h3>
+      <h3 className="kaart-titel"><Link href={`/agenda/evenement/${encodeURIComponent(e.id)}`}>{e.titel}</Link></h3>
       <p className="kaart-meta">
         <span>{e.locatie}{toonPlaats ? `, ${e.plaats}` : ''}{e.wijk ? ` (${e.wijk})` : ''}</span>
         <CategorieLabel c={e.categorie} />

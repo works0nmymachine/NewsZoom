@@ -121,3 +121,36 @@ export function waaromLeeg(bronnen: { gz: { status: string } }[], totaal: number
   if (totaal > 0) return 'filters';
   return 'niets';
 }
+
+/** Eén evenement of film uit de database (alleen van goedgekeurde uitgevers). */
+export async function agendaItemOpId(id: number): Promise<AgendaItem | null> {
+  try {
+    const { rows } = await pool().query(
+      `SELECT e.*, b.naam AS bron_naam FROM nz_evenementen e
+       JOIN nz_feedbronnen b ON b.id = e.bron JOIN nz_uitgevers u ON u.id = b.uitgever_id AND u.status = 'goedgekeurd'
+       WHERE e.id = $1`, [id]);
+    const r = rows[0];
+    return r ? { ...r, id: Number(r.id), start: iso(r.start_at), eind: iso(r.eind_at) } : null;
+  } catch {
+    return null;
+  }
+}
+
+export type PaginaDetail = { beschrijving: string | null; prijs: string | null; adres: string | null; afbeelding: string | null; deuren: string | null; at: string };
+
+/**
+ * Extra informatie van de evenementpagina (beschrijving, prijs, adres), één keer opgehaald en bewaard in extra.detail;
+ * na drie dagen opnieuw. Via de SSRF-veilige ophaler.
+ */
+export async function evenementDetail(e: AgendaItem): Promise<PaginaDetail | null> {
+  const bestaand = (e.extra as { detail?: PaginaDetail }).detail;
+  if (bestaand && Date.now() - new Date(bestaand.at).getTime() < 3 * 86_400_000) return bestaand;
+  if (!e.url || !/^https?:\/\//.test(e.url)) return bestaand ?? null;
+  const { veiligOphalen } = await import('../../scripts/veilig-ophalen.mjs');
+  const { haalPaginaDetails } = await import('../../scripts/nieuws/paginadetails.mjs');
+  const d = await haalPaginaDetails(e.url, (u: string, o: Record<string, unknown> = {}) => veiligOphalen(u, { ...o, headers: { 'user-agent': 'Mozilla/5.0 (compatible; NewsZoom/0.5; +https://newszoom.craftstudio.work)', ...((o.headers as object) ?? {}) } }));
+  if (!d) return bestaand ?? null;
+  const detail = { ...d, at: new Date().toISOString() };
+  await pool().query(`UPDATE nz_evenementen SET extra = extra || jsonb_build_object('detail', $2::jsonb) WHERE id = $1`, [e.id, JSON.stringify(detail)]).catch(() => null);
+  return detail;
+}
