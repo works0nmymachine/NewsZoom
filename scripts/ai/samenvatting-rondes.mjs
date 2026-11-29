@@ -3,6 +3,7 @@
 // De ronde maakt uitsluitend AI-opdrachten voor meerdere goedgekeurde bronnen over hetzelfde nieuwsfeit.
 import { bundel } from '../../src/lib/rangorde.ts';
 import { laadConfig, zetInWachtrij } from './wachtrij.mjs';
+import { financeVasteRonde } from './finance-nieuws.mjs';
 
 export const TIJDVAKKEN = [6, 12, 18];
 const tijdzone = 'Europe/Amsterdam';
@@ -79,9 +80,12 @@ export async function voerSamenvattingsRondeUit(db, ronde) {
     });
     if (r.nieuw) nieuw++;
   }
+  // Finance draait mee in dezelfde drie tijdvakken, ook zonder actieve app-sessie.
+  // Handmatig vernieuwen op Vandaag betreft alleen algemeen nieuws, niet willekeurige instrumenten.
+  const finance = ronde.soort === 'gepland' ? await financeVasteRonde(db) : [];
   await db.query(`UPDATE nz_samenvatting_rondes SET status = 'klaar', klaar_at = now(), groepen = $2, nieuw = $3, fout = $4 WHERE id = $1`,
     [ronde.id, groepen.length, nieuw, aiAan ? null : 'AI niet beschikbaar: bronnen alleen logisch gebundeld, niet gezamenlijk samengevat']);
-  return { groepen: groepen.length, nieuw, ai: aiAan };
+  return { groepen: groepen.length, nieuw, ai: aiAan, finance: finance.length };
 }
 
 export async function verwerkRonde(db, { vooraf = null } = {}) {
