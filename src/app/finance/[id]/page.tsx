@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { FinanceNieuws } from '@/components/finance-nieuws';
 import { notFound } from 'next/navigation';
 import { KoersGrafiek, type Markering } from '@/components/koers-grafiek';
 import { KoersKop } from '@/components/koers-kop';
@@ -72,6 +73,7 @@ export default async function InstrumentPagina({ params, searchParams }: { param
   return (
     <main className="pagina">
       <Kop terug="/finance" titel={inst.naam} sub={[inst.ticker, inst.beurs, inst.valuta].filter(Boolean).join(' · ') || 'Bedrijf zonder beursnotering'} />
+      <FinanceNieuws scope={{ soort: 'instrument', id: inst.id, naam: inst.naam, ticker: inst.ticker }} gebruiker={gebruiker.id} terug={`/finance/${id}`} />
       {z.toegevoegd && <p className="gelukt" role="status">Toegevoegd aan je watchlist. De koersen worden voortaan elke paar uur bijgewerkt.</p>}
       {data && data.koersen.length > 0 && <KoersKop koersen={data.koersen} valuta={inst.valuta} crypto={crypto} />}
       <form action={watchlistActie} className="snel-links">
