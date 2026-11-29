@@ -72,7 +72,7 @@ export async function voerSamenvattingsRondeUit(db, ronde) {
     const r = await zetInWachtrij(db, {
       taak: 'samenvatting', sleutel: `bundel:${sleutel}`,
       invoer: { artikelen: ids.map((id) => `feed-${id}`), geplande_ronde: ronde.id },
-      prioriteit: 3, gebruiker: ronde.gebruiker ?? null,
+      prioriteit: 3, gebruiker: ronde.gebruiker ?? null, opnieuw: true,
     });
     if (r.nieuw) nieuw++;
   }
