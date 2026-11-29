@@ -81,10 +81,11 @@ export async function voerSamenvattingsRondeUit(db, ronde) {
   return { groepen: groepen.length, nieuw };
 }
 
-export async function verwerkRonde(db) {
+export async function verwerkRonde(db, { vooraf = null } = {}) {
   const ronde = await volgendeRonde(db);
   if (!ronde) return null;
   try {
+    if (vooraf) await vooraf(ronde);
     return { id: ronde.id, ...(await voerSamenvattingsRondeUit(db, ronde)) };
   } catch (e) {
     await db.query(`UPDATE nz_samenvatting_rondes SET status = 'mislukt', klaar_at = now(), fout = $2 WHERE id = $1`,
