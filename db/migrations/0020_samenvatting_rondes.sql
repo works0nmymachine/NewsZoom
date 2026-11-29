@@ -17,3 +17,6 @@ CREATE INDEX nz_samenvatting_rondes_wacht ON nz_samenvatting_rondes (aangevraagd
 ALTER TABLE nz_samenvatting_rondes ENABLE ROW LEVEL SECURITY;
 -- Alleen de ingelogde gebruiker mag eigen handmatige rondes lezen; schrijft via serveractie.
 CREATE POLICY nz_samenvatting_rondes_lezen ON nz_samenvatting_rondes FOR SELECT USING (gebruiker = (SELECT id FROM nz_gebruikers WHERE supabase_id = auth.uid()) OR soort = 'gepland');
+
+-- Voor directe cacheopzoeking vanuit een artikel op de detailpagina.
+CREATE INDEX IF NOT EXISTS nz_bundel_samenvattingen_artikelen_idx ON nz_bundel_samenvattingen USING GIN (artikelen);
