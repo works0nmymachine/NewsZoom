@@ -1,19 +1,11 @@
-'use client';
-
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { Icoon } from './iconen';
 
-/** Terug naar het vorige scherm in de app; zonder geschiedenis naar de standaardpagina. */
+/** Terug gaat altijd één niveau omhoog in de app (de bovenliggende pagina), niet naar het vorige scherm in de geschiedenis. */
 export function TerugKnop({ standaard }: { standaard: string }) {
-  const router = useRouter();
   return (
-    <a href={standaard} className="icoonknop terug" aria-label="Terug" onClick={(e) => {
-      if (window.history.length > 1 && document.referrer.startsWith(window.location.origin)) {
-        e.preventDefault();
-        router.back();
-      }
-    }}>
+    <Link href={standaard} className="icoonknop terug" aria-label="Terug">
       <Icoon naam="terug" />
-    </a>
+    </Link>
   );
 }

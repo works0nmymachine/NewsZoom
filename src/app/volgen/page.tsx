@@ -18,7 +18,7 @@ export default async function Volgen({ searchParams }: { searchParams: Promise<{
   const aantal = (id: string) => tellingen.find((t) => String(t.verhaallijn) === id)?.n ?? 0;
   return (
     <main className="pagina">
-      <Kop titel="Volgen" sub="Lopende verhalen en brede interesses" terug="/" />
+      <Kop titel="Volgen" sub="Lopende verhalen en brede interesses" terug="/mijn-nieuws" />
       <details className="blok" open={lijnen.length === 0 || !!z.fout}>
         <summary><strong>Iets nieuws volgen</strong></summary>
         {z.fout === 'titel' && <p className="fout">Geef een naam.</p>}
