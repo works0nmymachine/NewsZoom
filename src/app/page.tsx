@@ -37,8 +37,11 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
   const { gebruiker, regels, inhoud, profiel, opties } = await paginaContext();
   const [vers, instellingen, vorigBezoek, secties, snel, samenvattingRonde] = await Promise.all([
     versheid(), instellingenVan(gebruiker.id), bezoek(gebruiker.id), sectiesVan(gebruiker.id), snelkoppelingenVoor(gebruiker.id, 'vandaag'),
-    pool().query(`SELECT soort, status, gestart_at, klaar_at, nieuw, fout FROM nz_samenvatting_rondes
-      WHERE soort = 'gepland' OR gebruiker = $1 ORDER BY aangevraagd_at DESC LIMIT 1`, [gebruiker.id])
+    pool().query(`SELECT r.soort, r.status, r.gestart_at, r.klaar_at, r.nieuw, r.fout,
+      (SELECT count(*)::int FROM nz_ai_taken t WHERE t.taak = 'samenvatting'
+         AND t.invoer->>'geplande_ronde' = r.id::text AND t.status <> 'klaar') AS resterend
+      FROM nz_samenvatting_rondes r WHERE r.soort = 'gepland' OR r.gebruiker = $1
+      ORDER BY r.aangevraagd_at DESC LIMIT 1`, [gebruiker.id])
       .then((r) => r.rows[0] ?? null).catch(() => null),
   ]);
   const nu = new Date();
@@ -109,8 +112,9 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
       <div className="vandaag-samenvatting">
         <span className="zacht">
           Samenvattingen 06:00 · 12:00 · 18:00
-          {samenvattingRonde?.status === 'klaar' && samenvattingRonde.klaar_at ? ` · Laatste ronde ${tijd(new Date(samenvattingRonde.klaar_at))}` : ''}
+          {samenvattingRonde?.status === 'klaar' && samenvattingRonde.klaar_at ? ` · Laatste planning ${tijd(new Date(samenvattingRonde.klaar_at))}` : ''}
           {samenvattingRonde?.status === 'wachtend' || samenvattingRonde?.status === 'bezig' ? ' · Wordt verwerkt' : ''}
+          {samenvattingRonde?.status === 'klaar' && Number(samenvattingRonde.resterend) > 0 ? ` · ${samenvattingRonde.resterend} samenvattingen nog in verwerking` : ''}
           {samenvattingRonde?.status === 'mislukt' ? ' · Laatste ronde mislukt' : ''}
         </span>
         <form action={samenvattingenVernieuwen}>
