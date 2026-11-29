@@ -77,12 +77,29 @@ export default async function VerhaalPagina({ params, searchParams }: { params: 
       <VolgKnoppen id={id} naam={verhaal.titel} huidig={regel?.actie ?? null} />
       <p className="zacht snel-links"><Link href={`/verhalen/${encodeURIComponent(id)}`}>Trefwoorden en onderwerpen van dit verhaal{gebruiker.rol === 'beheerder' ? ' bewerken' : ''}</Link></p>
 
-      {actueel && (
+      {verhaal.correcties && verhaal.correcties.length > 0 && (
+        <section className="sectie blok blok-correctie">
+          <h2>Aanpassingen in dit dossier</h2>
+          {verhaal.correcties.map((c, n) => (
+            <div key={n} className="correctie">
+              <p><strong>{datumKort(c.datum)}</strong>{c.voorbeeld && <span className="label">Voorbeeld</span>} {c.wordt}</p>
+              <details className="bronnen">
+                <summary>Eerder en bron</summary>
+                <p><span className="zacht">Eerder:</span> {c.was}</p>
+                <p className="zacht">Op basis van <a href={c.bron.url} rel="noopener noreferrer" target="_blank">{bronNaam(c.bron)}: {c.bron.titel}</a></p>
+              </details>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {geopend && (
         <section className="geopend">
-          <h2>{actueel.titel}</h2>
-          <p className="kaart-meta"><span>{inhoud.bronnen.get(actueel.bron)?.naam}</span><span>{wanneer(actueel.gepubliceerd)}</span></p>
-          <p>{actueel.samenvatting || actueel.nieuw || 'Nog geen samenvatting beschikbaar.'}</p>
-          <a href={actueel.url} rel="noopener noreferrer" target="_blank">Lees origineel ↗</a>
+          <p className="zacht" style={{ margin: 0 }}>Geopend bericht</p>
+          <h2>{geopend.titel}</h2>
+          <p className="kaart-meta"><span>{inhoud.bronnen.get(geopend.bron)?.naam}</span><span>{wanneer(geopend.gepubliceerd)}</span></p>
+          {(geopend.aiSamenvatting || geopend.samenvatting || geopend.nieuw) && <p>{geopend.aiSamenvatting ?? (geopend.samenvatting || geopend.nieuw)}</p>}
+          <p className="snel-links"><Link className="chip" href={`/bericht/${encodeURIComponent(geopend.id)}`}>Samenvatting en bronnen</Link><a className="chip chip-zacht" href={geopend.url} rel="noopener noreferrer" target="_blank">Lees origineel ↗</a></p>
         </section>
       )}
 
@@ -113,7 +130,7 @@ export default async function VerhaalPagina({ params, searchParams }: { params: 
         )}
       </section>
 
-      {actueel && (
+      {geopend && actueel && (
         <details className="blok sectie" id="impact" open={impact?.taak?.status === 'wachtend' || impact?.taak?.status === 'bezig'}>
           <summary><strong>Wat verandert er?</strong> <span className="zacht">dit bericht tegenover het hele verhaal</span></summary>
           {actueel.nieuw && actueel.nieuw !== actueel.samenvatting && <p>{actueel.nieuw}</p>}
@@ -136,18 +153,6 @@ export default async function VerhaalPagina({ params, searchParams }: { params: 
         </p>
       )}
 
-      {nieuwereFeed.length > 0 && (
-        <details className="blok sectie">
-          <summary><strong>Laatste artikelen ({nieuwereFeed.length})</strong></summary>
-          <ul className="tijdlijn">
-            {nieuwereFeed.slice(0, 6).map((b) => (
-              <li key={b.id}><span className="zacht">{wanneer(b.gepubliceerd)} · {inhoud.bronnen.get(b.bron)?.naam ?? b.bron}</span><br />
-                <Link href={`/verhaal/${id}?bericht=${encodeURIComponent(b.id)}`}>{b.titel}</Link></li>
-            ))}
-          </ul>
-        </details>
-      )}
-
       {partijen && partijen.length > 0 && (
         <section className="sectie">
           <h2>Betrokken partijen</h2>
@@ -155,30 +160,16 @@ export default async function VerhaalPagina({ params, searchParams }: { params: 
         </section>
       )}
 
-      {verhaal.correcties && verhaal.correcties.length > 0 && (
-        <section className="sectie blok blok-correctie">
-          <h2>Aanpassingen in dit dossier</h2>
-          {verhaal.correcties.map((c, n) => (
-            <div key={n} className="correctie">
-              <p><strong>{datumKort(c.datum)}</strong>{c.voorbeeld && <span className="label">Voorbeeld</span>}</p>
-              <p><span className="zacht">Eerder:</span> {c.was}</p>
-              <p><span className="zacht">Nu:</span> {c.wordt}</p>
-              <p className="zacht">Op basis van <a href={c.bron.url} rel="noopener noreferrer" target="_blank">{bronNaam(c.bron)}: {c.bron.titel}</a></p>
-            </div>
-          ))}
-        </section>
-      )}
-
-      <details className="sectie blok" id="alle" open={!!z.alle}>
-        <summary><strong>Alle berichten in dit verhaal ({berichten.length})</strong></summary>
+      <section className="sectie" id="alle">
+        <h2>Artikelen <span className="zacht" style={{ fontWeight: 400 }}>({berichten.length}{nieuwereFeed.length ? `, ${nieuwereFeed.length} na het dossier` : ''})</span></h2>
         {perDag(getoond, nu).map((d) => (
           <div key={d.dag}>
             <h3 className="dag-kop">{d.naam}</h3>
-            {d.kaarten.map((k) => <BerichtKaart key={k.item.id} item={k.item} ook={k.ook} b={k.b} inhoud={inhoud} regels={regels} toonVerhaal={false} nieuwSinds={vorigBezoek} />)}
+            {d.kaarten.map((k) => <BerichtKaart key={k.item.id} item={k.item} ook={k.ook} b={k.b} inhoud={inhoud} regels={regels} toonVerhaal={false} nieuwSinds={vorigBezoek} pad={[...(padUit(z.k).length ? padUit(z.k) : [{ naam: 'Vandaag', href: '/' }]), { naam: verhaal.titel, href: `/verhaal/${encodeURIComponent(id)}` }]} />)}
           </div>
         ))}
-        {verhaalKaarten.length > getoond.length && <p><Link className="knop" scroll={false} href={`${basis}alle=1`}>Meer tonen ({verhaalKaarten.length - getoond.length})</Link></p>}
-      </details>
+        {verhaalKaarten.length > getoond.length && <p><Link className="knop" scroll={false} href={`${basis}alle=1#alle`}>Meer tonen ({verhaalKaarten.length - getoond.length})</Link></p>}
+      </section>
     </main>
   );
 }
@@ -186,7 +177,7 @@ export default async function VerhaalPagina({ params, searchParams }: { params: 
 function Bronnen({ links, naam }: { links: BronLink[]; naam: (l: BronLink) => string }) {
   if (!links.length) return null;
   return (
-    <details className="bronnen">
+    <details className="bronnen" open>
       <summary>Bronnen ({links.length})</summary>
       <ul>{links.map((l) => <li key={l.url}><a href={l.url} rel="noopener noreferrer" target="_blank">{naam(l)}: {l.titel}</a> <span className="zacht">{datumKort(l.datum)}</span></li>)}</ul>
     </details>
