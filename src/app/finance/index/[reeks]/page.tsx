@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { FinanceNieuws } from '@/components/finance-nieuws';
 import { notFound } from 'next/navigation';
 import { KoersGrafiek } from '@/components/koers-grafiek';
 import { KoersKop } from '@/components/koers-kop';
@@ -17,7 +18,7 @@ const SORTERING = [['index', 'Standaard'], ['stijgers', 'Stijgers'], ['dalers', 
 /** Eén index: koers en grafiek, en de aandelen die erin zitten met hun laatste koers. Tik op een aandeel voor koers en nieuws. */
 export default async function IndexPagina({ params, searchParams }: { params: Promise<{ reeks: string }>; searchParams: Promise<{ sort?: string; periode?: string }> }) {
   const [{ reeks }, z] = await Promise.all([params, searchParams]);
-  await vereisGebruiker();
+  const gebruiker = await vereisGebruiker();
   const m = MARKT.find((x) => x.reeks === reeks);
   if (!m) notFound();
   const [data, { peildatum, indices }] = await Promise.all([koersen(reeks), Promise.resolve(samenstelling())]);
@@ -40,6 +41,7 @@ export default async function IndexPagina({ params, searchParams }: { params: Pr
   return (
     <main className="pagina">
       <Kop titel={m.naam} sub={`${m.regio} · index`} pad={[{ naam: 'Finance', href: '/finance' }]} />
+      <FinanceNieuws scope={{ soort: 'index', id: reeks, naam: m.naam, ticker: reeks }} gebruiker={gebruiker.id} terug={`/finance/index/${reeks}`} />
       {data.koersen.length > 0 ? <>
         <KoersKop koersen={data.koersen} />
         <div className="werkbalk">
