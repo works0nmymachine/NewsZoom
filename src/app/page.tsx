@@ -37,7 +37,7 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
   const { gebruiker, regels, inhoud, profiel, opties } = await paginaContext();
   const [vers, instellingen, vorigBezoek, secties, snel, samenvattingRonde] = await Promise.all([
     versheid(), instellingenVan(gebruiker.id), bezoek(gebruiker.id), sectiesVan(gebruiker.id), snelkoppelingenVoor(gebruiker.id, 'vandaag'),
-    pool().query(`SELECT r.soort, r.status, r.gestart_at, r.klaar_at, r.nieuw, r.fout,
+    pool().query(`SELECT r.soort, r.status, r.aangevraagd_at, r.gestart_at, r.klaar_at, r.nieuw, r.fout,
       (SELECT count(*)::int FROM nz_ai_taken t WHERE t.taak = 'samenvatting'
          AND t.invoer->>'geplande_ronde' = r.id::text AND t.status <> 'klaar') AS resterend
       FROM nz_samenvatting_rondes r WHERE r.soort = 'gepland' OR r.gebruiker = $1
@@ -111,10 +111,11 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
       )}
       <div className="vandaag-samenvatting">
         <span className="zacht">
-          Samenvattingen 06:00 · 12:00 · 18:00
-          {samenvattingRonde?.status === 'klaar' && samenvattingRonde.klaar_at ? ` · Laatste planning ${tijd(new Date(samenvattingRonde.klaar_at))}` : ''}
+          Rondes 06:00 · 12:00 · 18:00
+          {samenvattingRonde?.klaar_at ? ` · Laatste update ${datumLang(new Date(samenvattingRonde.klaar_at))} ${tijd(new Date(samenvattingRonde.klaar_at))}` : ''}
           {samenvattingRonde?.status === 'wachtend' || samenvattingRonde?.status === 'bezig' ? ' · Wordt verwerkt' : ''}
           {samenvattingRonde?.status === 'klaar' && Number(samenvattingRonde.resterend) > 0 ? ` · ${samenvattingRonde.resterend} samenvattingen nog in verwerking` : ''}
+          {samenvattingRonde?.status === 'klaar' && samenvattingRonde.fout ? ' · Bronnen gebundeld; AI-samenvattingen niet beschikbaar' : ''}
           {samenvattingRonde?.status === 'mislukt' ? ' · Laatste ronde mislukt' : ''}
         </span>
         <form action={samenvattingenVernieuwen}>
