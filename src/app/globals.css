@@ -674,3 +674,8 @@ html { scroll-padding-top: 6.5rem; }
 .fonds-koers { font-variant-numeric: tabular-nums; font-size: 0.88rem; white-space: nowrap; }
 .fonds-procent { font-variant-numeric: tabular-nums; font-size: 0.88rem; font-weight: 700; min-width: 4.2rem; text-align: right; white-space: nowrap; padding-right: 0.35rem; }
 .beurs-nieuws li { margin: 0.45rem 0; }
+
+/* Compacte status en handmatig verzoek, zonder extra grote bedieningsbalk. */
+.vandaag-samenvatting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem .7rem; margin: .2rem 0 .6rem; font-size: .79rem; }
+.vandaag-samenvatting form { margin: 0; }
+.vandaag-samenvatting .knop { min-height: 32px; }
