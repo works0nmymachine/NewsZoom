@@ -13,7 +13,7 @@ export type KaartOpties = {
   naam?: (scope: Scope, doel: string) => string;
   vertrouwen?: Map<string, number>;
   perVerhaal?: boolean; // standaard: berichten van hetzelfde verhaal (binnen 24 uur) worden één kaart met meerdere bronnen
-  chronologisch?: boolean; // Nieuwste: geen persoonlijke geschiktheid of scoregestuurde selectie
+  chronologisch?: boolean; // Nieuwste: geen persoonlijke geschiktheid; voorkeuren alleen als beperkte tie-breaker in tijd
 };
 
 const redactie = (i: Item) => i.uitgever ?? i.bron;
@@ -68,13 +68,24 @@ export function perVerhaalSamen<T extends { verhaal?: string; gepubliceerd: stri
 export const nieuwswaarde = (k: Kaart) => k.item.belang + (k.item.breaking ? 2 : 0) + Math.min(2, 0.5 * Math.max(0, k.bevestiging.onafhankelijk - 1));
 
 /**
- * Nieuwste eerst (standaard), meest relevant (persoonlijk) of belang (algemene nieuwswaarde, gelijk voor iedereen).
- * Publicatietijd telt, niet de volgorde van de uitgever.
+ * Nieuwste: publicatietijd domineert. Meer/Minder, geleerde interesses en algemeen belang
+ * mogen de volgorde maximaal tien minuten verschuiven. Een ruim nieuwer bericht blijft
+ * dus boven een ouder favoriet bericht, terwijl bijna gelijktijdige berichten wel
+ * rekening houden met de gekozen zwaartepunten.
  */
+export function nieuwstePrioriteit(k: Kaart): number {
+  const tijd = Date.parse(k.nieuwst);
+  const factor = Math.log2(Math.max(0.01, k.p.factor));
+  const gewicht = k.b.gewicht + k.p.extra + factor + (k.item.belang - 1) * 0.25;
+  const correctieMinuten = Math.max(-10, Math.min(10, gewicht * 3));
+  return tijd + correctieMinuten * 60_000;
+}
+
+/** Nieuwste met kleine voorkeurcorrectie, Relevant met persoonlijke score, Belang zonder persoonlijk gewicht. */
 export function sorteerKaarten(lijst: Kaart[], sortering: 'nieuwste' | 'relevant' | 'belang'): Kaart[] {
   if (sortering === 'relevant') return [...lijst].sort((a, z) => z.score - a.score);
   if (sortering === 'belang') return [...lijst].sort((a, z) => nieuwswaarde(z) - nieuwswaarde(a) || z.nieuwst.localeCompare(a.nieuwst));
-  return [...lijst].sort((a, z) => z.nieuwst.localeCompare(a.nieuwst));
+  return [...lijst].sort((a, z) => nieuwstePrioriteit(z) - nieuwstePrioriteit(a) || z.nieuwst.localeCompare(a.nieuwst));
 }
 
 /** De beste n kaarten, met spreiding over bronnen en hoogstens één kaart per verhaal. */
