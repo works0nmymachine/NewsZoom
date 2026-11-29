@@ -34,7 +34,7 @@ export default async function InstrumentPagina({ params, searchParams }: { param
   // Vast uit de voorbeeldset, of zelf toegevoegd (nz_instrumenten): dan is de reeks het instrument-id.
   const eigen = f.instrumenten.some((i) => i.id === id) ? undefined : (await eigenInstrumenten()).find((e) => e.id === id);
   const inst: Instrument | undefined = f.instrumenten.find((i) => i.id === id)
-    ?? (eigen ? { id: eigen.id, naam: eigen.kortenaam, ticker: eigen.ticker ?? undefined, soort: eigen.soort === 'crypto' ? 'crypto' : 'aandeel', valuta: eigen.valuta, beurs: eigen.beurs ?? undefined, tijdzone: eigen.soort === 'crypto' ? 'UTC' : 'America/New_York' } : undefined);
+    ?? (eigen ? { id: eigen.id, naam: eigen.kortenaam, ticker: eigen.ticker ?? undefined, soort: eigen.soort === 'crypto' ? 'crypto' : 'aandeel', valuta: eigen.valuta, beurs: eigen.beurs ?? undefined, tijdzone: eigen.tijdzone ?? (eigen.soort === 'crypto' ? 'UTC' : 'America/New_York') } : undefined);
   if (!inst) notFound();
   const [watch, inhoud] = await Promise.all([watchlistVan(gebruiker.id), inhoudMetFeeds()]);
   const termen = [inst.naam, ...(inst.ticker && inst.ticker.length >= 3 ? [inst.ticker] : [])].map(patroon);

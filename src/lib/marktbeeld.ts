@@ -3,12 +3,17 @@
 import { rendement, type Koers } from './koersmeting';
 
 export const MARKT = [
-  { reeks: 'spy', naam: 'S&P 500', noot: 'gemeten via de SPY-tracker', sector: false },
-  { reeks: 'comp', naam: 'Nasdaq Composite', noot: null, sector: false },
-  { reeks: 'sox', naam: 'Halfgeleiders (PHLX Semiconductor Index)', noot: null, sector: true },
+  { reeks: 'spx', naam: 'S&P 500', noot: null, sector: false, regio: 'Verenigde Staten' },
+  { reeks: 'comp', naam: 'Nasdaq Composite', noot: null, sector: false, regio: 'Verenigde Staten' },
+  { reeks: 'sox', naam: 'Halfgeleiders (PHLX Semiconductor Index)', noot: null, sector: true, regio: 'Verenigde Staten' },
+  { reeks: 'aex', naam: 'AEX', noot: null, sector: false, regio: 'Europa' },
+  { reeks: 'dax', naam: 'DAX', noot: null, sector: false, regio: 'Europa' },
+  { reeks: 'cac', naam: 'CAC 40', noot: null, sector: false, regio: 'Europa' },
+  { reeks: 'sx5e', naam: 'Euro Stoxx 50', noot: null, sector: false, regio: 'Europa' },
+  { reeks: 'ftse', naam: 'FTSE 100', noot: null, sector: false, regio: 'Europa' },
 ] as const;
 
-export type Cijfer = { reeks: string; naam: string; noot: string | null; sector: boolean; rendement: number; slot: number; datum: string };
+export type Cijfer = { reeks: string; naam: string; noot: string | null; sector: boolean; regio: string; rendement: number; slot: number; datum: string };
 export type WeekBeeld = { van: string; tot: string; laatste: string; lopend: boolean; cijfers: Cijfer[] };
 
 const dag = (iso: string) => new Date(`${iso}T12:00:00Z`);

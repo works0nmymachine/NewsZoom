@@ -51,10 +51,11 @@ export default async function FinancePagina() {
           <table className="tabel">
             <thead><tr><th>Index of sector</th><th className="getal">Koersrendement</th></tr></thead>
             <tbody>
-              {mb.week.cijfers.map((c) => (
+              {mb.week.cijfers.map((c, n) => [
+                n === 0 || mb.week!.cijfers[n - 1].regio !== c.regio ? <tr key={`r-${c.regio}`} className="tabel-groep"><th colSpan={2}>{c.regio}</th></tr> : null,
                 <tr key={c.reeks}><td>{c.naam}{c.sector && <> <span className="label label-zacht">Sector</span></>}{(c.noot || c.datum < mb.week!.laatste) && <div className="zacht">{[c.noot, c.datum < mb.week!.laatste ? `koers t/m ${datumKort(c.datum)}` : null].filter(Boolean).join(' · ')}</div>}</td>
-                  <td className={`getal ${c.rendement < 0 ? 'daal' : 'stijg'}`}>{procent(c.rendement)}</td></tr>
-              ))}
+                  <td className={`getal ${c.rendement < 0 ? 'daal' : 'stijg'}`}>{procent(c.rendement)}</td></tr>,
+              ])}
             </tbody>
           </table>
           {mb.toelichting?.tekst ? <>
@@ -69,7 +70,7 @@ export default async function FinancePagina() {
             <h3>Marktnieuws deze week</h3>
             <ul className="tijdlijn">{marktNieuws.map((x) => <li key={x.id}><Link href={`/bericht/${x.id}`}>{x.titel}</Link> <span className="zacht">{inhoud.bronnen.get(x.bron)?.naam ?? x.bron} · {wanneerKort(x.gepubliceerd)}</span></li>)}</ul>
           </>}
-          <p className="zacht">Koersrendement van maandag tot en met {mb.week.lopend ? 'de laatste handelsdag' : 'vrijdag'}, ten opzichte van het slot van de week ervoor. Slotkoersen via Nasdaq{mb.bijgewerkt ? `, opgehaald ${wanneer(mb.bijgewerkt)}` : ''}.</p>
+          <p className="zacht">Koersrendement van maandag tot en met {mb.week.lopend ? 'de laatste handelsdag' : 'vrijdag'}, ten opzichte van het slot van de week ervoor. Slotkoersen via Nasdaq en Yahoo Finance{mb.bijgewerkt ? `, opgehaald ${wanneer(mb.bijgewerkt)}` : ''}.</p>
         </section>
       ) : r && (
         <section className="sectie blok">

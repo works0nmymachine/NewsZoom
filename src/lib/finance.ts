@@ -72,7 +72,7 @@ export async function marktbeeld(nu = new Date()): Promise<{ week: WeekBeeld | n
 
 // ---------- Eigen instrumenten ----------
 
-export type EigenInstrument = { id: string; naam: string; kortenaam: string; ticker: string | null; soort: 'aandeel' | 'etf' | 'index' | 'crypto'; bron: string; bron_id: string; valuta: string; beurs: string | null };
+export type EigenInstrument = { id: string; naam: string; kortenaam: string; ticker: string | null; soort: 'aandeel' | 'etf' | 'index' | 'crypto'; bron: string; bron_id: string; valuta: string; beurs: string | null; tijdzone: string | null };
 
 export async function eigenInstrumenten(): Promise<EigenInstrument[]> {
   return (await pool().query(`SELECT * FROM nz_instrumenten ORDER BY naam`).catch(() => ({ rows: [] }))).rows;

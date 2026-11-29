@@ -152,7 +152,7 @@ async function rondeKoersen() {
     await db.query(
       `INSERT INTO nz_koersbronnen (reeks, bron, laatste_controle, laatste_fout) VALUES ($1, $2, now(), $3)
        ON CONFLICT (reeks) DO UPDATE SET bron = $2, laatste_controle = now(), laatste_fout = $3`,
-      [i.id, i.bron === 'coingecko' ? 'CoinGecko' : 'Nasdaq', fout],
+      [i.id, i.bron === 'coingecko' ? 'CoinGecko' : i.bron === 'yahoo' ? 'Yahoo Finance' : 'Nasdaq', fout],
     );
   }
 }

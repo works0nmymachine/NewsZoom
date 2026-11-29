@@ -22,9 +22,9 @@ export default async function Zoeken({ searchParams }: { searchParams: Promise<{
     eigen.find((e) => e.bron === r.bron && e.bron_id === r.bron_id)?.id ?? vast.find((v) => v.ticker && v.ticker.toUpperCase() === r.ticker.toUpperCase())?.id;
   return (
     <main className="pagina">
-      <Kop titel="Instrument toevoegen" sub="Aandelen, ETF's en indices (Nasdaq) en crypto (CoinGecko)" terug="/finance" />
+      <Kop titel="Instrument toevoegen" sub="Aandelen, ETF's en indices, ook Europees, en crypto" terug="/finance" />
       <form action="/finance/zoeken" className="zoekregel">
-        <input name="q" defaultValue={q} placeholder="ASML, Apple, Ethereum…" aria-label="Zoeken" enterKeyHint="search" autoFocus />
+        <input name="q" defaultValue={q} placeholder="AEX, ASML, Apple, Ethereum…" aria-label="Zoeken" enterKeyHint="search" autoFocus />
         <button className="knop knop-klein knop-hoofd">Zoek</button>
       </form>
       {z.fout && <p className="fout" role="alert">{FOUT[z.fout] ?? 'Niet gelukt.'}</p>}
@@ -35,7 +35,7 @@ export default async function Zoeken({ searchParams }: { searchParams: Promise<{
           return (
             <li key={`${r.bron}:${r.bron_id}`} className="bron-rij">
               <span className="bron-naam" title={r.naam}>{r.ticker} <span className="zacht">· {r.naam}</span></span>
-              <span className="bron-aantal">{SOORT[r.soort]}</span>
+              <span className="bron-aantal">{SOORT[r.soort]}{r.beurs ? ` · ${r.beurs}` : ''}</span>
               {id ? <Link className="chip" href={`/finance/${id}`}>Openen</Link> : (
                 <form action={instrumentToevoegen}>
                   {Object.entries({ bron: r.bron, bron_id: r.bron_id, soort: r.soort, naam: r.naam, ticker: r.ticker, beurs: r.beurs ?? '', q }).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
@@ -46,7 +46,7 @@ export default async function Zoeken({ searchParams }: { searchParams: Promise<{
           );
         })}
       </ul>
-      <p className="zacht">Koersen zijn dagelijkse slotkoersen zonder sleutel: Nasdaq voor aandelen, ETF&apos;s en indices (Amerikaanse notering, in dollar), CoinGecko voor crypto. Europese noteringen (zoals ASML in Amsterdam) zijn er niet; je krijgt dan de notering in New York.</p>
+      <p className="zacht">Dagelijkse slotkoersen zonder sleutel: Yahoo Finance voor aandelen, ETF&apos;s en indices wereldwijd (in de valuta van de beurs; .AS = Amsterdam, .DE = Xetra, .PA = Parijs, ^ = index), CoinGecko voor crypto. Yahoo is een onofficiële bron; valt die weg, dan zoekt NewsZoom alleen Amerikaanse noteringen via Nasdaq.</p>
     </main>
   );
 }

@@ -12,10 +12,12 @@ describe('marktbeeld', () => {
     const r = weekBeeld({
       comp: k([['2026-11-19', 100], ['2026-11-20', 110], ['2026-11-23', 105], ['2026-11-27', 99]]),
       sox: k([['2026-11-20', 200], ['2026-11-27', 166]]),
-      spy: k([['2026-11-27', 600]]), // geen slot van vóór de week: geen cijfer
+      spx: k([['2026-11-27', 600]]), // geen slot van vóór de week: geen cijfer
+      aex: k([['2026-11-20', 900], ['2026-11-27', 918]]),
     }, new Date('2026-11-29T10:00:00Z'))!;
     expect(r).toMatchObject({ van: '2026-11-23', tot: '2026-11-27', lopend: false });
-    expect(r.cijfers.map((c) => [c.reeks, Math.round(c.rendement * 10) / 10])).toEqual([['comp', -10], ['sox', -17]]);
+    expect(r.cijfers.map((c) => [c.reeks, Math.round(c.rendement * 10) / 10])).toEqual([['comp', -10], ['sox', -17], ['aex', 2]]);
+    expect(r.cijfers.find((c) => c.reeks === 'aex')?.regio).toBe('Europa');
     expect(r.cijfers[1].sector).toBe(true);
   });
   it('lopende week tot de laatste handelsdag', () => {
