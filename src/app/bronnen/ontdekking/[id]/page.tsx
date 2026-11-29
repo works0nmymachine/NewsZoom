@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
-import { bronOntdekkenMetAi, ontdekkingOpslaan } from '@/app/acties-bronnen';
+import { bronOntdekken, bronOntdekkenMetAi, ontdekkingOpslaan } from '@/app/acties-bronnen';
+import { aiBeschikbaar } from '@/lib/achtergrond';
 import { BewaarFormulier } from '@/components/bewaar-formulier';
 import { Kop } from '@/components/kop';
 import { BESTEMMINGEN, bestaandeFeeds, INHOUDTYPE_NAAM, ontdekkingVan, PASSEND, type Inhoudtype, type Kandidaat } from '@/lib/bronbeheer';
@@ -48,14 +49,33 @@ export default async function Ontdekking({ params, searchParams }: { params: Pro
         {werkend.length ? `${werkend.length} ${werkend.length === 1 ? 'gegevensstroom' : 'gegevensstromen'} gevonden. Vink aan wat je wilt gebruiken, kies waar het in de app komt en sla op.` : 'Nog geen bruikbare gegevensstroom gevonden.'}
         {via.length > 0 && <span className="zacht"> De gegevens komen van {via.join(', ')}.</span>}
       </p>
-      {o.meldingen.length > 0 && (
-        <details className="geavanceerd"><summary>Meer uitleg</summary>{o.meldingen.map((m, n) => <p key={n} className="zacht">{m}</p>)}</details>
-      )}
+      {o.meldingen.length > 0 && (werkend.length
+        ? <details className="geavanceerd"><summary>Meer uitleg</summary>{o.meldingen.map((m, n) => <p key={n} className="zacht">{m}</p>)}</details>
+        : <div className="blok">{o.meldingen.map((m, n) => <p key={n} className="zacht">{m}</p>)}</div>)}
       {o.fout && <p className="fout">{o.fout}</p>}
       {bezig && <p className="melding" aria-live="polite">AI zoekt naar officiële bronnen. Wat gevonden wordt, wordt eerst getest. Deze pagina ververst vanzelf.</p>}
       {o.ai_fout && <p className="fout">Zoeken met AI mislukt: {o.ai_fout}</p>}
       {z.fout === 'niets' && <p className="fout">Vink minstens één werkende gegevensstroom aan.</p>}
-      {!bezig && !o.ai_taak && !o.kandidaten.some((k) => k.status === 'werkt') && (
+      {!bezig && !werkend.length && (
+        <section className="sectie blok">
+          <h2>Wat kun je nu doen?</h2>
+          <p>NewsZoom heeft een vaste koppeling nodig die de site zelf aanbiedt, zoals een RSS-feed, een agenda-bestand (.ics) of een agendapagina met evenementgegevens erin. Gewone webpagina&apos;s leest NewsZoom niet over.</p>
+          <ol className="stappen">
+            <li><strong>Ken je zo&apos;n adres?</strong> Zoek op de site naar een RSS-icoon, &lsquo;Abonneren&rsquo;, &lsquo;Toevoegen aan agenda&rsquo; of &lsquo;iCal&rsquo;, kopieer dat adres en plak het hieronder. Ook de agendapagina zelf mag (bijvoorbeeld <span className="breekbaar">https://www.voorbeeld.nl/agenda</span>), niet de homepage.</li>
+            <li><strong>Geen idee?</strong> {aiBeschikbaar() ? 'Laat AI zoeken naar officiële bronnen (kost een klein beetje budget).' : 'AI-zoeken kan pas als er een taalmodel is ingesteld.'}</li>
+            <li><strong>Vindt dat ook niets?</strong> Dan biedt deze organisatie geen gegevens aan die NewsZoom mag ophalen. Je hoeft niets te doen; er wordt niets opgeslagen.</li>
+          </ol>
+          <form action={bronOntdekken} className="formulier">
+            <input type="hidden" name="naam" value={o.invoer.naam ?? ''} />
+            <label>Adres van de feed of agendapagina<input name="url" type="url" required maxLength={500} placeholder="https://" inputMode="url" defaultValue={o.invoer.url ?? ''} /></label>
+            <button className="knop knop-hoofd knop-klein">Opnieuw onderzoeken</button>
+          </form>
+          {!o.ai_taak && aiBeschikbaar() && (
+            <form action={bronOntdekkenMetAi}><input type="hidden" name="id" value={o.id} /><button className="knop knop-klein">Laat AI zoeken naar officiële bronnen</button></form>
+          )}
+        </section>
+      )}
+      {!bezig && werkend.length > 0 && !o.ai_taak && aiBeschikbaar() && !o.kandidaten.some((k) => k.status === 'werkt') && (
         <form action={bronOntdekkenMetAi}><input type="hidden" name="id" value={o.id} /><button className="knop knop-klein">Laat AI zoeken naar officiële bronnen</button></form>
       )}
       {o.kandidaten.length > 0 && (

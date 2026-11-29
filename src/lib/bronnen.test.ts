@@ -138,6 +138,10 @@ describe('connectoren en ontdekking (puur)', () => {
     expect(ndw?.naam).toBe('Rijkswaterstaat');
     expect(ndw?.via).toMatch(/^NDW/);
   });
+  it('exacte naam gaat voor een deel van een naam: I amsterdam is niet RAI Amsterdam', () => {
+    expect(zoekOrganisatie({ naam: 'I amsterdam', url: undefined })?.naam).toBe('I amsterdam');
+    expect(zoekOrganisatie({ naam: 'RAI', url: undefined })?.naam).toBe('RAI Amsterdam');
+  });
   it('kwaliteit en versheid', () => {
     const nu = new Date('2026-11-28T00:00:00Z');
     expect(beoordeel([], nu).oordeel).toBe('leeg');

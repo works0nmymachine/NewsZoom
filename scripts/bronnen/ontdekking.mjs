@@ -20,7 +20,12 @@ export function register() {
 export function zoekOrganisatie({ naam, url }, lijst = register()) {
   const d = url ? domeinVan(url) : null;
   const n = normaal(naam);
-  const org = lijst.find((o) => (d && (d === o.domein || d.endsWith(`.${o.domein}`))) || (n && [o.naam, ...(o.alias ?? [])].some((a) => normaal(a) === n || (n.length >= 4 && normaal(a).includes(n)))));
+  const namen = (o) => [o.naam, ...(o.alias ?? [])].map(normaal);
+  // Domein, dan exacte naam, pas daarna een deel van een naam ("iamsterdam" zit ook in "raiamsterdam").
+  const org = (d && lijst.find((o) => d === o.domein || d.endsWith(`.${o.domein}`)))
+    || (n && lijst.find((o) => namen(o).includes(n)))
+    || (n && n.length >= 4 && lijst.find((o) => namen(o).some((a) => a.includes(n))))
+    || undefined;
   if (org?.verwijs) return { ...lijst.find((o) => o.naam === org.verwijs), via: org.naam };
   return org ?? null;
 }
