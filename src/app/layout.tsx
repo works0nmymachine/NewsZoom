@@ -30,7 +30,7 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [gebruiker, jar] = await Promise.all([huidigeGebruiker().catch(() => null), cookies()]);
-  const thema = jar.get('nz_thema')?.value;
+  const thema = jar.get('nz_thema')?.value ?? 'zon';
   const instellingen = gebruiker ? await instellingenVan(gebruiker.id) : null;
   const letter = instellingen?.lettergrootte ?? 'normaal';
   const plaats = plaatsVan(instellingen?.gebied?.id);
