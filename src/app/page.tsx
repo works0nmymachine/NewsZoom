@@ -5,6 +5,7 @@ import { BewaarFormulier } from '@/components/bewaar-formulier';
 import { Icoon } from '@/components/iconen';
 import { KlapSectie } from '@/components/klap-sectie';
 import { Kop } from '@/components/kop';
+import { LokaleTijd } from '@/components/lokale-tijd';
 import { VerkeerKaart } from '@/components/agenda-kaarten';
 import { Paneel } from '@/components/paneel';
 import { ScrollHerstel } from '@/components/scroll-herstel';
@@ -112,7 +113,7 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
       <div className="vandaag-samenvatting">
         <span className="zacht">
           Rondes 06:00 · 12:00 · 18:00
-          {samenvattingRonde?.klaar_at ? ` · Laatste update ${datumLang(new Date(samenvattingRonde.klaar_at))} ${tijd(new Date(samenvattingRonde.klaar_at))}` : ''}
+          {samenvattingRonde?.klaar_at && <> · Laatste update <LokaleTijd iso={new Date(samenvattingRonde.klaar_at).toISOString()} fallback={`${datumLang(new Date(samenvattingRonde.klaar_at))} ${tijd(new Date(samenvattingRonde.klaar_at))}`} /></>}
           {samenvattingRonde?.status === 'wachtend' || samenvattingRonde?.status === 'bezig' ? ' · Wordt verwerkt' : ''}
           {samenvattingRonde?.status === 'klaar' && Number(samenvattingRonde.resterend) > 0 ? ` · ${samenvattingRonde.resterend} samenvattingen nog in verwerking` : ''}
           {samenvattingRonde?.status === 'klaar' && samenvattingRonde.fout ? ' · Bronnen gebundeld; AI-samenvattingen niet beschikbaar' : ''}
