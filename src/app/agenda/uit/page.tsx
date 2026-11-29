@@ -5,6 +5,7 @@ import { AgendaKaart } from '@/components/agenda-kaarten';
 import { AgendaBronStatus, LeegAgenda } from '@/components/agenda-status';
 import { CategorieKeuze } from '@/components/categorie-keuze';
 import { EvenementKaart } from '@/components/evenement-kaart';
+import { KaartWeergave, WeergaveKeuze } from '@/components/kaart-weergave';
 import { Kop } from '@/components/kop';
 import { Paneel } from '@/components/paneel';
 import { SchoonFormulier } from '@/components/schoon-formulier';
@@ -17,7 +18,13 @@ import { instellingenVan } from '@/lib/instellingen';
 import { vereisGebruiker } from '@/lib/sessie';
 import { EVENEMENT_CATEGORIEEN } from '../../../../scripts/connectors/categorie.mjs';
 
-type Zoek = Promise<{ periode?: string; van?: string; tot?: string; plaats?: string; straal?: string; cat?: string; prijs?: string; gezin?: string; q?: string }>;
+type Zoek = Promise<{ periode?: string; van?: string; tot?: string; plaats?: string; straal?: string; cat?: string; prijs?: string; gezin?: string; q?: string; weergave?: string }>;
+
+/** Kleur per categorie op de kaart (zelfde tinten als de kaarten in de lijst). */
+const KLEUR: Record<string, string> = {
+  festival: '#c026d3', livemuziek: '#4f46e5', theater: '#dc2626', expositie: '#0d9488', 'open-dag': '#2563eb', markt: '#ea580c',
+  traditie: '#b45309', wijkfeest: '#16a34a', kinderen: '#db2777', sport: '#059669', overig: '#64748b',
+};
 
 const naam = (c: string) => CATEGORIE_NAAM[c as EvenementCategorie] ?? c;
 const icoon = (c: string) => CATEGORIE_ICOON[c as EvenementCategorie] ?? '✨';
@@ -92,6 +99,17 @@ export default async function Uitgaan({ searchParams }: { searchParams: Zoek }) 
           </div>
           {geenBronnen && <p className="voorbeeld">Nog geen evenementbronnen gekoppeld; de aantallen komen uit de voorbeeldset van 27 november. <Link href="/bronnen/voorstellen?type=evenementen">Bronnen zoeken</Link> of <Link href="/bronnen/nieuw">zelf toevoegen</Link>.</p>}
         </section>
+      ) : <>
+        <WeergaveKeuze lijst={url({ weergave: undefined })} kaart={url({ weergave: 'kaart' })} actief={z.weergave === 'kaart' ? 'kaart' : 'lijst'} />
+      </>}
+      {kiezen ? null : z.weergave === 'kaart' ? (
+        geenBronnen ? <p className="leeg">De kaart werkt met gekoppelde bronnen; de voorbeeldset heeft geen locaties. <Link href="/bronnen/voorstellen?type=evenementen">Bronnen zoeken</Link></p> : <>
+          <KaartWeergave midden={plaats} punten={lijst.filter((e) => e.lat != null && e.lon != null).slice(0, 400).map((e) => ({
+            id: String(e.id), lat: e.lat!, lon: e.lon!, titel: e.titel, kleur: KLEUR[e.categorie] ?? '#64748b', href: `/agenda/evenement/${e.id}`,
+            sub: `${e.start ? new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Amsterdam', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(e.start)) : ''} · ${e.locatie ?? ''}`,
+          }))} />
+          <p className="zacht">{lijst.filter((e) => e.lat != null).length} van {lijst.length} evenementen hebben een locatie op de kaart.</p>
+        </>
       ) : geenBronnen ? <>
         <p className="voorbeeld">Voorbeeldset van 27 november: nog geen evenementbronnen gekoppeld. <Link href="/bronnen/voorstellen?type=evenementen">Bronnen zoeken</Link></p>
         {voorbeeld.length === 0 && <p className="leeg">Niets in deze categorie in de voorbeeldset. <Link href={url({ cat: undefined, q: undefined })}>Andere categorie kiezen</Link></p>}

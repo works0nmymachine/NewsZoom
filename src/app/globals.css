@@ -620,3 +620,12 @@ a.cat-chip { text-decoration: none; }
 .evenement-gegevens dd { margin: 0; }
 .evenement-tekst { line-height: 1.55; }
 .kaart-titel a { color: inherit; }
+
+/* Kaartweergave (Uitgaan, Bereikbaarheid) */
+.kaartweergave { height: calc(100dvh - 300px); min-height: 320px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--lijn); margin: 0.5rem 0; z-index: 0; }
+.kaartweergave .leaflet-popup-content { font: 0.85rem/1.4 system-ui, sans-serif; }
+.kaartweergave .leaflet-popup-content a { color: #b45309; }
+.kaartweergave .leaflet-popup-content hr { border: 0; border-top: 1px solid #e5e7eb; margin: 0.4rem 0; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .kaartweergave .leaflet-tile-pane { filter: brightness(0.75) invert(1) contrast(0.9) hue-rotate(200deg) saturate(0.5); } }
+:root[data-theme="dark"] .kaartweergave .leaflet-tile-pane { filter: brightness(0.75) invert(1) contrast(0.9) hue-rotate(200deg) saturate(0.5); }
+.weergave-keuze { margin: 0.3rem 0 0.5rem; }

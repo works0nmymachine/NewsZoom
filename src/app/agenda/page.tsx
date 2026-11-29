@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { wegVolgen } from '@/app/acties-lezer';
 import { AgendaDock, DockKnop } from '@/components/agenda-dock';
+import { KaartWeergave, WeergaveKeuze } from '@/components/kaart-weergave';
 import { PeriodePlekVelden } from '@/components/agenda-filtervelden';
 import { VerkeerKaart } from '@/components/agenda-kaarten';
 import { AgendaBronStatus, LeegAgenda } from '@/components/agenda-status';
@@ -9,13 +10,15 @@ import { Kop } from '@/components/kop';
 import { Paneel } from '@/components/paneel';
 import { SchoonFormulier } from '@/components/schoon-formulier';
 import { agendaBronnen, gevolgdeWegen, verkeerItems } from '@/lib/agenda-db';
-import { bereik, binnenStraal, inBereik, plaatsVan, PRESETS, type Preset } from '@/lib/agenda-filter';
+import { bereik, binnenStraal, inBereik, plaatsVan, PRESETS, STATUS_NAAM, type Preset } from '@/lib/agenda-filter';
 import { agenda, agendaKeuzes } from '@/lib/agenda-data';
 import { instellingenVan } from '@/lib/instellingen';
 import { vereisGebruiker } from '@/lib/sessie';
 import { SOORT_NAAM } from '../../../scripts/connectors/datex2.mjs';
 
-type Zoek = Promise<{ periode?: string; van?: string; tot?: string; status?: string; soort?: string; weg?: string; plaats?: string; straal?: string }>;
+type Zoek = Promise<{ periode?: string; van?: string; tot?: string; status?: string; soort?: string; weg?: string; plaats?: string; straal?: string; weergave?: string }>;
+
+const STATUS_KLEUR: Record<string, string> = { actief: '#dc2626', gepland: '#2563eb', opgeheven: '#64748b', geannuleerd: '#94a3b8' };
 const SOORTEN = ['afsluiting', 'wegwerkzaamheden', 'ongeval', 'omleiding', 'brug', 'tunnel', 'file', 'obstakel', 'evenement', 'trein', 'tram', 'metro', 'bus'];
 
 /**
@@ -52,6 +55,9 @@ export default async function Bereikbaarheid({ searchParams }: { searchParams: Z
   const voorbeeld = geenBronnen ? agenda().evenementen.filter((e) => e.categorie === 'verstoring') : [];
   const keuzes = geenBronnen ? await agendaKeuzes(g.id) : [];
   const hier = `/agenda?${new URLSearchParams(Object.entries(z).filter(([, v]) => v) as [string, string][])}`;
+  const metWeergave = (w?: string) => `/agenda?${new URLSearchParams(Object.entries({ ...z, weergave: w }).filter(([, v]) => v) as [string, string][])}`;
+  const opKaart = z.weergave === 'kaart';
+  const dFmtK = new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Amsterdam', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const filterActief = !!(z.soort || z.status || z.straal || z.periode || z.plaats);
 
   return (
@@ -64,10 +70,20 @@ export default async function Bereikbaarheid({ searchParams }: { searchParams: Z
         {voorbeeld.map((e) => <EvenementKaart key={e.id} e={e} keuzes={keuzes} />)}
       </>}
 
+      {!geenBronnen && <WeergaveKeuze lijst={metWeergave(undefined)} kaart={metWeergave('kaart')} actief={opKaart ? 'kaart' : 'lijst'} />}
       {!geenBronnen && lijst.length === 0 && <LeegAgenda bronnen={bronnen} totaal={alles.length} wat="verkeer" wisFilters="/agenda" />}
-      {actief.length > 0 && <section className="sectie"><h2>Nu actief <span className="zacht">({actief.length})</span></h2>{actief.slice(0, 60).map((v) => <VerkeerKaart key={v.id} v={v} gevolgd={wegen} />)}</section>}
-      {gepland.length > 0 && <details className="sectie blok" open={actief.length === 0}><summary><strong>Gepland</strong> <span className="zacht">({gepland.length})</span></summary>{gepland.slice(0, 80).map((v) => <VerkeerKaart key={v.id} v={v} gevolgd={wegen} />)}</details>}
-      {voorbij.length > 0 && <details className="sectie blok"><summary><strong>Opgeheven of geannuleerd</strong> <span className="zacht">({voorbij.length})</span></summary>{voorbij.slice(0, 40).map((v) => <VerkeerKaart key={v.id} v={v} gevolgd={wegen} />)}</details>}
+      {opKaart && lijst.length > 0 && <>
+        <KaartWeergave midden={plaats} zoom={11} klein punten={lijst.filter((v) => v.lat != null && v.lon != null).slice(0, 600)
+          // Actieve meldingen als laatste: die liggen dan bovenop.
+          .sort((a, b) => (a.status === 'actief' ? 1 : 0) - (b.status === 'actief' ? 1 : 0)).map((v) => ({
+          id: String(v.id), lat: v.lat!, lon: v.lon!, titel: v.titel, kleur: STATUS_KLEUR[v.status] ?? '#64748b', href: `${metWeergave(undefined)}#v${v.id}`,
+          sub: `${STATUS_NAAM[v.status]}${v.start ? ` · ${dFmtK.format(new Date(v.start))}` : ''}${v.eind ? ` – ${dFmtK.format(new Date(v.eind))}` : ''}`,
+        }))} />
+        <p className="zacht kaart-legenda"><span style={{ color: STATUS_KLEUR.actief }}>●</span> Nu actief <span style={{ color: STATUS_KLEUR.gepland }}>●</span> Gepland <span style={{ color: STATUS_KLEUR.opgeheven }}>●</span> Opgeheven · {lijst.filter((v) => v.lat != null).length} meldingen</p>
+      </>}
+      {!opKaart && actief.length > 0 && <section className="sectie"><h2>Nu actief <span className="zacht">({actief.length})</span></h2>{actief.slice(0, 60).map((v) => <VerkeerKaart key={v.id} v={v} gevolgd={wegen} />)}</section>}
+      {!opKaart && gepland.length > 0 && <details className="sectie blok" open={actief.length === 0}><summary><strong>Gepland</strong> <span className="zacht">({gepland.length})</span></summary>{gepland.slice(0, 80).map((v) => <VerkeerKaart key={v.id} v={v} gevolgd={wegen} />)}</details>}
+      {!opKaart && voorbij.length > 0 && <details className="sectie blok"><summary><strong>Opgeheven of geannuleerd</strong> <span className="zacht">({voorbij.length})</span></summary>{voorbij.slice(0, 40).map((v) => <VerkeerKaart key={v.id} v={v} gevolgd={wegen} />)}</details>}
       {!geenBronnen && <AgendaBronStatus bronnen={bronnen} type="verkeer" />}
 
       <AgendaDock actief="agenda">
