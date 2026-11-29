@@ -138,26 +138,41 @@ export async function interesseOpslaan(form: FormData) {
   const zoek = termen(String(form.get('zoektermen') ?? ''));
   const uit = termen(String(form.get('uitsluitingen') ?? ''));
   const id = Number(form.get('interesse') ?? 0);
+  let nieuwId = id;
   if (id) {
     await pool().query(
       `UPDATE nz_interesses SET naam = $3, zoektermen = $4, uitsluitingen = $5 WHERE id = $1 AND gebruiker = $2`,
       [id, g.id, naam, zoek, uit],
     );
   } else {
-    await pool().query(
-      `INSERT INTO nz_interesses (gebruiker, naam, zoektermen, uitsluitingen) VALUES ($1, $2, $3, $4)`,
+    nieuwId = Number((await pool().query(
+      `INSERT INTO nz_interesses (gebruiker, naam, zoektermen, uitsluitingen) VALUES ($1, $2, $3, $4) RETURNING id`,
       [g.id, naam, zoek, uit],
-    );
+    )).rows[0].id);
+  }
+  // Meteen een groeiend dossier: verhaallijn aanmaken of bijwerken en de passende artikelen van deze week koppelen.
+  const { interessesVan } = await import('@/lib/interesses-db');
+  const { interesseLijn, interesseLijnBijwerken } = await import('@/lib/interesse-dossier');
+  const { inhoudMetFeeds } = await import('@/lib/feeds');
+  const it = (await interessesVan(g.id)).find((x) => x.id === nieuwId);
+  if (it) {
+    if (id) await interesseLijnBijwerken(g.id, it).catch(() => null);
+    await interesseLijn(g.id, it, await inhoudMetFeeds());
   }
   revalidatePath('/', 'layout');
-  redirect('/mijn-nieuws');
+  redirect(it ? `/mijn-nieuws/interesse/${it.id}` : '/mijn-nieuws');
 }
 
 export async function interesseWijzig(form: FormData) {
   const g = await vereisGebruiker();
   const id = Number(form.get('interesse'));
   const wat = String(form.get('wat'));
-  if (wat === 'verwijder') await pool().query(`DELETE FROM nz_interesses WHERE id = $1 AND gebruiker = $2`, [id, g.id]);
+  if (wat === 'verwijder') {
+    // Ook het dossier en de gekoppelde artikelen van deze interesse (de verhaallijn) gaan weg.
+    const r = await pool().query(`DELETE FROM nz_interesses WHERE id = $1 AND gebruiker = $2 RETURNING verhaallijn`, [id, g.id]);
+    const lijn = r.rows[0]?.verhaallijn;
+    if (lijn) await pool().query(`DELETE FROM nz_verhaallijnen WHERE id = $1 AND gebruiker = $2`, [lijn, g.id]);
+  }
   else if (wat === 'demp' || wat === 'activeer') {
     await pool().query(`UPDATE nz_interesses SET gedempt = $3 WHERE id = $1 AND gebruiker = $2`, [id, g.id, wat === 'demp']);
   }

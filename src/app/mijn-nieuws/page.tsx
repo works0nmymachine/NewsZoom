@@ -59,7 +59,7 @@ export default async function MijnNieuws({ searchParams }: { searchParams: Zoek 
       const o = inhoud.onderwerpen.get(r.doelId);
       return o ? [{ sleutel: `o-${o.id}`, soort: 'Onderwerp', naam: o.naam, meta: `${dezeWeek((i) => i.onderwerpen.includes(o.id))} deze week`, href: `/mijn-nieuws/onderwerp/${encodeURIComponent(o.id)}` }] : [];
     }),
-    ...lijnen.filter((l) => !l.verhaal_ref || !volgVerhaalIds.has(l.verhaal_ref)).map((l) => ({
+    ...lijnen.filter((l) => (!l.verhaal_ref || !volgVerhaalIds.has(l.verhaal_ref)) && !interesses.some((i) => i.verhaallijn === Number(l.id))).map((l) => ({
       sleutel: `l-${l.id}`, soort: l.soort === 'interesse' ? 'Brede interesse' : 'Volgen', naam: l.titel, meta: l.status === 'concept' ? 'concept' : 'dossier', href: `/dossier/${encodeURIComponent(`verhaallijn:${l.id}`)}`,
     })),
   ];

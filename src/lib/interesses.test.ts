@@ -22,3 +22,15 @@ describe('interesses', () => {
     expect(termen('Nvidia, nvidia,\nJensen Huang, x')).toEqual(['Nvidia', 'Jensen Huang']);
   });
 });
+
+describe('interesse in de planner (scripts/nieuws/interesses.mjs)', () => {
+  it('zelfde regel als past()', async () => {
+    const { pastInteresse, artikelTekst } = await import('../../scripts/nieuws/interesses.mjs');
+    const it = { naam: 'Databricks', zoektermen: ['databricks', 'lakehouse'], uitsluitingen: ['vacature'] };
+    for (const [tekst, verwacht] of [['Databricks koopt start-up', true], ['Nieuw lakehousegebied', true], ['Databricks vacature', false], ['Snowflake groeit', false]] as const) {
+      expect(pastInteresse(tekst, it)).toBe(verwacht);
+      expect(past(tekst, it)).toBe(verwacht);
+    }
+    expect(pastInteresse(artikelTekst({ titel: 'Release notes', samenvatting: '', uitgever: '', bron: 'databricks-release-notes' }), it)).toBe(true);
+  });
+});

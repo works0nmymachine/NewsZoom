@@ -10,8 +10,8 @@ export type Artikel = { id: number; titel: string; samenvatting: string; url: st
  * Begint direct met volgen: verhaallijn met voorlopige afbakening (concept). De AI-functie Verhaalkoppeling
  * stelt daarna een conceptafbakening op; de lezer slaat de definitieve versie zelf op. Idempotent per verhaal.
  */
-export async function maakVerhaallijn(gebruiker: string, a: { titel: string; omschrijving?: string; soort?: 'verhaal' | 'interesse'; ref?: string | null; trefwoorden?: string[] }) {
-  const afbakening = voorlopigeAfbakening({ titel: a.titel, omschrijving: a.omschrijving ?? '', trefwoorden: a.trefwoorden ?? [] });
+export async function maakVerhaallijn(gebruiker: string, a: { titel: string; omschrijving?: string; soort?: 'verhaal' | 'interesse'; ref?: string | null; trefwoorden?: string[]; uitsluiten?: string[] }) {
+  const afbakening = { ...voorlopigeAfbakening({ titel: a.titel, omschrijving: a.omschrijving ?? '', trefwoorden: a.trefwoorden ?? [] }), uitsluiten: a.uitsluiten ?? [] };
   const c = await pool().connect();
   let id: number;
   let nieuw: boolean;

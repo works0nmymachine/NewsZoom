@@ -5,6 +5,7 @@ import { InteresseOverzicht } from '@/components/interesse-overzicht';
 import { interesseTekst, past } from '@/lib/interesses';
 import { interessesVan } from '@/lib/interesses-db';
 import { paginaContext } from '@/lib/pagina';
+import { interesseLijn } from '@/lib/interesse-dossier';
 
 export const metadata = { title: 'Interesse · NewsZoom' };
 
@@ -16,8 +17,10 @@ export default async function InteressePagina({ params, searchParams }: { params
   if (!it) notFound();
   const items = it.gedempt ? [] : ctx.inhoud.items.filter((i) => past(interesseTekst(i), it));
   const hier = `/mijn-nieuws/interesse/${it.id}`;
+  // Groeiend dossier: verhaallijn aanmaken (bestaande interesses) en de artikelen van deze week koppelen.
+  const lijn = await interesseLijn(ctx.gebruiker.id, it, ctx.inhoud);
   return (
-    <InteresseOverzicht titel={it.naam} ctx={ctx} items={items} hier={hier} soort="interesse" id={String(it.id)} laag={z.laag} alle={!!z.alle}
+    <InteresseOverzicht titel={it.naam} ctx={ctx} items={items} hier={hier} soort="interesse" id={String(it.id)} laag={z.laag} alle={!!z.alle} lijn={lijn}
       sub={`Eigen interesse · zoekt op ${(it.zoektermen.length ? it.zoektermen : [it.naam]).join(', ')}${it.uitsluitingen.length ? `; niet: ${it.uitsluitingen.join(', ')}` : ''}${it.gedempt ? ' · gedempt' : ''}`}
       extra={(
         <div className="snel-links">

@@ -1,5 +1,5 @@
 // Eigen interesses: een naam plus zoektermen en uitsluitingen. Pure functies, getest.
-export type Interesse = { id: number; naam: string; zoektermen: string[]; uitsluitingen: string[]; gedempt: boolean };
+export type Interesse = { id: number; naam: string; zoektermen: string[]; uitsluitingen: string[]; gedempt: boolean; verhaallijn?: number | null };
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const woord = (term: string) => new RegExp(`(^|[^\\p{L}\\p{N}])${escape(term.trim())}`, 'iu');

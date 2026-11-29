@@ -2,6 +2,7 @@
 // die aan staan in de modus 'automatisch' (bij nieuw werk, per kort tijdvak) of 'periodiek' (vast ritme,
 // trigger.periode_minuten). Idempotent per tijdvak. Er is geen geplande web-scan. Daarnaast meldingen voor
 // budgetwaarschuwingen en (opt-in) breaking news.
+import { artikelTekst, pastInteresse } from '../nieuws/interesses.mjs';
 import { bundel } from '../../src/lib/rangorde.ts';
 import { besteedDezeMaand, budgetUsd } from '../llm/budget.mjs';
 import { maandVan } from '../llm/prijzen.mjs';
@@ -89,6 +90,9 @@ async function actieveLezers(db) {
 
 /** Regels: koppel nieuwe artikelen aan verhaallijnen; geeft twijfelgevallen per verhaallijn terug. */
 export async function koppelMetRegels(db) {
+  // Eigen interesses: hun eigen regel (zoektermen en uitsluitingen) bepaalt het, zonder model en zonder twijfelgevallen.
+  const { rows: interesses } = await db.query(`SELECT verhaallijn, naam, zoektermen, uitsluitingen FROM nz_interesses WHERE verhaallijn IS NOT NULL AND NOT gedempt`).catch(() => ({ rows: [] }));
+  const vanInteresse = new Set(interesses.map((i) => Number(i.verhaallijn)));
   const { rows: lijnen } = await db.query(
     `SELECT l.id, v.afbakening FROM nz_verhaallijnen l
      JOIN nz_verhaallijn_versies v ON v.verhaallijn = l.id AND v.versie = l.versie`,
@@ -96,8 +100,16 @@ export async function koppelMetRegels(db) {
   if (!lijnen.length) return { gekoppeld: 0, twijfel: new Map() };
   const { rows: artikelen } = await db.query(`${ARTIKEL_SQL} AND f.gepubliceerd > now() - interval '72 hours'`);
   let gekoppeld = 0;
+  for (const i of interesses) {
+    for (const a of artikelen) {
+      if (!pastInteresse(artikelTekst(a), i)) continue;
+      const r = await db.query(`INSERT INTO nz_artikel_koppelingen (verhaallijn, artikel, bron, zekerheid) VALUES ($1, $2, 'regel', 1) ON CONFLICT DO NOTHING`, [i.verhaallijn, a.id]);
+      gekoppeld += r.rowCount ?? 0;
+    }
+  }
   const twijfel = new Map();
   for (const l of lijnen) {
+    if (vanInteresse.has(Number(l.id))) continue;
     const { rows: koppelingen } = await db.query(
       `SELECT k.artikel, k.status, k.bron, k.gewicht, f.titel FROM nz_artikel_koppelingen k JOIN nz_feeditems f ON f.id = k.artikel WHERE k.verhaallijn = $1`, [l.id]);
     const bekend = new Set(koppelingen.map((r) => Number(r.artikel)));
