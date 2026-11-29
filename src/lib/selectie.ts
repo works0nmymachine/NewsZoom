@@ -13,6 +13,7 @@ export type KaartOpties = {
   naam?: (scope: Scope, doel: string) => string;
   vertrouwen?: Map<string, number>;
   perVerhaal?: boolean; // standaard: berichten van hetzelfde verhaal (binnen 24 uur) worden één kaart met meerdere bronnen
+  chronologisch?: boolean; // Nieuwste: geen persoonlijke geschiktheid of scoregestuurde selectie
 };
 
 const redactie = (i: Item) => i.uitgever ?? i.bron;
@@ -21,14 +22,16 @@ const redactie = (i: Item) => i.uitgever ?? i.bron;
  * Kaarten in volgorde van score. Breed = ook verborgen berichten (gedimd).
  * Een zoekterm negeert verberg-regels niet hier; dat doet de zoekpagina zelf.
  */
-export function kaarten(items: Item[], regels: Regel[], nu: Date, { breed = false, profiel, naam, vertrouwen, perVerhaal = true }: KaartOpties = {}): Kaart[] {
+export function kaarten(items: Item[], regels: Regel[], nu: Date, { breed = false, profiel, naam, vertrouwen, perVerhaal = true, chronologisch = false }: KaartOpties = {}): Kaart[] {
   const s = profiel ? selectiviteit(profiel.signalen) : 0;
   const beoordeeld = items
     .map((item) => ({ item, b: beoordeel(item, regels), p: persoonlijk(item, profiel, nu, naam) }))
-    .filter((x) => breed || (x.b.zichtbaar && geschikt(x.item, x.p, s)));
+    .filter((x) => breed || (x.b.zichtbaar && !x.p.verborgen && (chronologisch || geschikt(x.item, x.p, s))));
   const perId = new Map(beoordeeld.map((x) => [x.item.id, x]));
   const sc = (x: (typeof beoordeeld)[number], extraBronnen = 0) => score(x.item, x.b.gewicht + x.p.extra, nu, extraBronnen) * x.p.factor;
-  const opScore = [...beoordeeld].sort((a, z) => sc(z) - sc(a));
+  const opScore = [...beoordeeld].sort((a, z) => chronologisch
+    ? z.item.gepubliceerd.localeCompare(a.item.gepubliceerd) || a.item.id.localeCompare(z.item.id)
+    : sc(z) - sc(a));
   const vertrouwd = (bron: string) => vertrouwen?.get(bron) ?? 0;
   const bundels = bundel(opScore.map((x) => x.item));
   return (perVerhaal ? perVerhaalSamen(bundels) : bundels).map(({ hoofd, ook }) => {
@@ -36,7 +39,9 @@ export function kaarten(items: Item[], regels: Regel[], nu: Date, { breed = fals
     const onafhankelijk = new Set(ook.filter((o) => !o.syndicatie).map(redactie).filter((r) => r !== redactie(hoofd)));
     const nieuwst = [hoofd, ...ook].map((i) => i.gepubliceerd).sort().at(-1)!;
     return { item: hoofd, ook, b: x.b, p: x.p, score: sc(x, onafhankelijk.size), nieuwst, bevestiging: bevestiging(hoofd, ook, vertrouwd) };
-  }).sort((a, z) => z.score - a.score);
+  }).sort((a, z) => chronologisch
+    ? z.nieuwst.localeCompare(a.nieuwst) || a.item.id.localeCompare(z.item.id)
+    : z.score - a.score);
 }
 
 const DAG_MS = 24 * 3_600_000;
