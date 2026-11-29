@@ -5,6 +5,7 @@ import { huidigeGebruiker } from '@/lib/sessie';
 import { Bijgewerkt } from './bijgewerkt';
 import { Icoon } from './iconen';
 import { HoofdMenu } from './hoofd-menu';
+import { KopScroll } from './kop-scroll';
 import { TerugKnop } from './terug-knop';
 
 /** Paginakop: titel, optioneel een terugknop, hoe vers het nieuws is, en het menu (filters, bronnen, instellingen). */
@@ -13,6 +14,7 @@ export async function Kop({ titel, sub, versheid, terug }: { titel: string; sub?
   const n = g ? await ongelezen(g.id) : 0;
   return (
     <header className="kop">
+      <KopScroll />
       {terug && <TerugKnop standaard={terug} />}
       <div className="kop-tekst">
         <h1>{titel}</h1>

@@ -63,13 +63,16 @@ p { margin: 0.35rem 0; }
 .icoon { flex-shrink: 0; display: block; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
-.pagina { max-width: 46rem; margin: 0 auto; padding: max(0.75rem, env(safe-area-inset-top)) 1rem 2rem; }
+.pagina { --boven: max(0.75rem, env(safe-area-inset-top)); --zij: 1rem; max-width: 46rem; margin: 0 auto; padding: var(--boven) var(--zij) 2rem; }
 .smal { max-width: 26rem; margin: 0 auto; padding: 3rem 1rem; }
 .merk { font-size: 2.25rem; margin: 0; letter-spacing: -0.02em; }
 .zacht { color: var(--zacht); }
 
 /* Kop */
-.kop { display: flex; align-items: flex-start; gap: 0.35rem; margin: 0 0 0.6rem; }
+/* De kop (terug, titel, zoeken, meldingen, menu) blijft bovenaan staan tijdens het scrollen. */
+.kop { display: flex; align-items: flex-start; gap: 0.35rem; position: sticky; top: 0; z-index: 25; background: var(--grond);
+  margin: calc(-1 * var(--boven, 0px)) calc(-1 * var(--zij, 0px)) 0.6rem; padding: var(--boven, 0px) var(--zij, 0px) 0.45rem; border-bottom: 1px solid transparent; }
+.kop h1 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .kop-tekst { flex: 1; min-width: 0; }
 .kop h1 { margin: 0; font-size: 1.6rem; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .kop-sub { margin: 0.1rem 0 0; color: var(--zacht); font-size: 0.88rem; }
@@ -309,7 +312,7 @@ input:focus, textarea:focus, select:focus, .knop:focus-visible, .chip:focus-visi
   .zijbalk-menu { display: grid; gap: 0.1rem; margin-top: auto; border-top: 1px solid var(--lijn); padding-top: 0.75rem; }
   .tab-klein { font-size: 0.88rem; min-height: 40px; color: var(--zacht); }
   .kop-acties .menu { display: none; }
-  .pagina { padding-top: 1.5rem; }
+  .pagina { --boven: 1.5rem; }
   .melding-houder { bottom: 24px; padding-left: var(--zijbalk); }
   .zoekdock { position: static; border: 0; background: transparent; padding: 0; margin: 0.5rem 0; }
   .zoekdock-rij { max-width: none; }
@@ -505,7 +508,7 @@ form[data-gewijzigd="ja"] { outline: 2px dashed color-mix(in srgb, var(--accent)
 
 /* Compact op de telefoon */
 @media (max-width: 640px) {
-  .pagina { padding-left: 0.75rem; padding-right: 0.75rem; }
+  .pagina { --zij: 0.75rem; }
   .kop h1 { font-size: 1.35rem; }
   .sectie { margin: 0.9rem 0; }
   .kaart { padding: 0.6rem 0.75rem 0.45rem; margin: 0.4rem 0; }
@@ -650,3 +653,8 @@ a.cat-chip { text-decoration: none; }
 .grafiek .markering-vlak { fill: transparent; }
 .koers-nieuws { list-style: none; padding: 0; margin: 0.4rem 0 0; font-size: 0.9rem; }
 .koers-nieuws li { margin: 0.2rem 0; }
+html { scroll-padding-top: 6.5rem; }
+/* Gescrold: compacte kop, één regel titel, geen onderregel. */
+[data-gescrold] .kop { border-bottom-color: var(--lijn); padding-bottom: 0.3rem; }
+[data-gescrold] .kop .kop-sub { display: none; }
+[data-gescrold] .kop h1 { font-size: 1.15rem; -webkit-line-clamp: 1; margin-top: 0.45rem; }
