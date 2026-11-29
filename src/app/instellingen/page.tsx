@@ -38,11 +38,12 @@ export default async function Instellingen({ searchParams }: { searchParams: Pro
           <fieldset className="filtergroep" style={{ marginBottom: '0.5rem' }}>
             <legend>Thema</legend>
             <div className="keuzes">
-              {[['systeem', 'Zoals systeem'], ['licht', 'Licht'], ['donker', 'Donker']].map(([k, naam]) => (
+              {[['systeem', 'Zoals systeem'], ['zon', 'Automatisch op basis van zon (gekozen gebied)'], ['licht', 'Licht'], ['donker', 'Donker']].map(([k, naam]) => (
                 <label key={k} className="keuze"><input type="radio" name="thema" value={k} defaultChecked={thema === k} /><span>{naam}</span></label>
               ))}
             </div>
           </fieldset>
+          <p className="zacht">Bij Zon bepaalt je gebied voor lokaal nieuws wanneer het licht of donker wordt. Zonder gekozen gebied geldt Amsterdam; er is geen GPS-toegang nodig.</p>
           <OpslaanKnop />
         </form>
       </section>
