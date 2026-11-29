@@ -53,6 +53,8 @@ Niet uitgerold. Migraties `0009_bronnen_agenda_rls.sql` en `0010_sortering_belan
 
 - **Kaartweergave**: Uitgaan en Bereikbaarheid hebben een schakelaar Lijst | Kaart. Evenementen in hun categoriekleur (meerdere op één plek in één popup), verkeer rood (nu actief), blauw (gepland), grijs (opgeheven); popups linken naar de details. Kaart van OpenStreetMap via Leaflet (gebundeld), donkere tegels in donker thema.
 
+- **Agenda per podium**: tik op een podium (op een kaart, de evenementpagina of in een kaartpopup) en je ziet de hele komende agenda daar, alle categorieën, met een Maps-link. Het keuzescherm van Uitgaan toont ook de podia met aantallen.
+
 ### Overig
 - Sortering Belang naast Nieuwste en Meest relevant; sectie Technologie standaard (ingeklapt); leespositie op Vandaag terug na terugnavigeren.
 - Meldingen: breaking news (opt-in, hooguit 3 per dag), budget, bronstoringen.

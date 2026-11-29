@@ -36,7 +36,7 @@ export function EvenementKaart({ e, keuzes, toonPlaats = true }: { e: Evenement;
       </p>
       <h3 className="kaart-titel"><Link href={`/agenda/evenement/${encodeURIComponent(e.id)}`}>{e.titel}</Link></h3>
       <p className="kaart-meta">
-        <span>{e.locatie}{toonPlaats ? `, ${e.plaats}` : ''}{e.wijk ? ` (${e.wijk})` : ''}</span>
+        <Link className="podium-link" href={`/agenda/uit?locatie=${encodeURIComponent(e.locatie)}`}>{e.locatie}{toonPlaats ? `, ${e.plaats}` : ''}{e.wijk ? ` (${e.wijk})` : ''}</Link>
         <CategorieLabel c={e.categorie} />
         {e.locatieType && <span>{LOCATIETYPE_NAAM[e.locatieType]}</span>}
         {e.genre && <span>{e.genre}</span>}

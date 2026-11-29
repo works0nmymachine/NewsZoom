@@ -3,7 +3,7 @@
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef } from 'react';
 
-export type KaartPunt = { id: string; lat: number; lon: number; titel: string; sub: string; kleur: string; href: string };
+export type KaartPunt = { id: string; lat: number; lon: number; titel: string; sub: string; kleur: string; href: string; plek?: { naam: string; href: string } };
 
 /**
  * Kaart met punten (evenementen of verkeersmeldingen). OpenStreetMap-tegels, Leaflet gebundeld (geen extern script).
@@ -32,7 +32,8 @@ export function KaartWeergave({ punten, midden, zoom = 12, klein = false }: { pu
         const p = groep[0];
         grenzen.push([p.lat, p.lon]);
         const html = groep.slice(0, 8).map((x) => `<a href="${esc(x.href)}"><strong>${esc(x.titel)}</strong></a><br><span>${esc(x.sub)}</span>`).join('<hr>')
-          + (groep.length > 8 ? `<hr><span>en nog ${groep.length - 8}</span>` : '');
+          + (groep.length > 8 ? `<hr><span>en nog ${groep.length - 8}</span>` : '')
+          + (p.plek ? `<hr><a href="${esc(p.plek.href)}">Hele agenda van ${esc(p.plek.naam)}</a>` : '');
         L.circleMarker([p.lat, p.lon], klein ? { radius: 5, color: '#ffffff', fillColor: p.kleur, fillOpacity: 0.9, weight: 1 } : { radius: Math.min(14, 6 + groep.length), color: p.kleur, fillColor: p.kleur, fillOpacity: 0.75, weight: 2 })
           .bindPopup(html, { maxWidth: 260 }).addTo(kaart);
       }

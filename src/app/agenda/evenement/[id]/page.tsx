@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CategorieLabel } from '@/components/categorie-filter';
 import { DatumContext, wanneerVan } from '@/components/agenda-kaarten';
@@ -64,7 +65,7 @@ export default async function Evenement({ params }: { params: Promise<{ id: stri
         </p>
 
         <dl className="evenement-gegevens">
-          {locatie && <><dt>Waar</dt><dd>{locatie}{adres ? <><br /><span className="zacht">{adres}</span></> : plaats ? <span className="zacht">, {plaats}</span> : null}</dd></>}
+          {locatie && <><dt>Waar</dt><dd><Link href={`/agenda/uit?locatie=${encodeURIComponent(locatie)}`}>{locatie}</Link>{adres ? <><br /><span className="zacht">{adres}</span></> : plaats ? <span className="zacht">, {plaats}</span> : null}</dd></>}
           {prijs && <><dt>Prijs</dt><dd>{prijs}{db?.prijs || detail?.prijs ? <span className="zacht"> (volgens de website)</span> : null}</dd></>}
           {detail?.deuren && <><dt>Deuren open</dt><dd>{wanneer(detail.deuren)}</dd></>}
           {vb?.organisator && <><dt>Organisator</dt><dd>{vb.organisator}</dd></>}
@@ -77,6 +78,7 @@ export default async function Evenement({ params }: { params: Promise<{ id: stri
           {website && <a className="knop knop-hoofd" href={website} target="_blank" rel="noopener noreferrer">{status === 'uitverkocht' ? 'Website' : film ? 'Website en tijden' : 'Website en tickets'} <Icoon naam="extern" grootte={16} /></a>}
           {maps && <a className="knop" href={maps} target="_blank" rel="noopener noreferrer">Bekijk in Maps <Icoon naam="extern" grootte={16} /></a>}
           {start && <a className="chip" href={`/agenda/evenement/${encodeURIComponent(id)}/ics`}>In je agenda zetten</a>}
+          {locatie && !film && <Link className="chip" href={`/agenda/uit?locatie=${encodeURIComponent(locatie)}`}>Hele agenda van {locatie}</Link>}
         </div>
         <p className="zacht">Bron: {db?.bron_naam ?? vb?.bron.naam}{!db ? ' · voorbeeldset' : ''}{detail ? ` · extra informatie van de website, ${wanneer(detail.at)}` : ''}.</p>
       </article>

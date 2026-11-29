@@ -12,13 +12,14 @@ import { SchoonFormulier } from '@/components/schoon-formulier';
 import { agendaBeoordeel, CATEGORIE_ICOON, CATEGORIE_NAAM, inPeriode, normaal, zoekScore } from '@/lib/agenda';
 import { agenda, agendaKeuzes, vandaagIso } from '@/lib/agenda-data';
 import { agendaBronnen, agendaItems } from '@/lib/agenda-db';
-import { bereik, binnenStraal, inBereik, plaatsVan, PRESETS, type Preset } from '@/lib/agenda-filter';
+import { bereik, binnenStraal, dagVan, inBereik, plaatsVan, PRESETS, type Preset } from '@/lib/agenda-filter';
+import { mapsLink } from '@/lib/agenda-links';
 import type { EvenementCategorie } from '@/lib/finance-agenda-types';
 import { instellingenVan } from '@/lib/instellingen';
 import { vereisGebruiker } from '@/lib/sessie';
 import { EVENEMENT_CATEGORIEEN } from '../../../../scripts/connectors/categorie.mjs';
 
-type Zoek = Promise<{ periode?: string; van?: string; tot?: string; plaats?: string; straal?: string; cat?: string; prijs?: string; gezin?: string; q?: string; weergave?: string }>;
+type Zoek = Promise<{ periode?: string; van?: string; tot?: string; plaats?: string; straal?: string; cat?: string; prijs?: string; gezin?: string; q?: string; weergave?: string; locatie?: string }>;
 
 /** Kleur per categorie op de kaart (zelfde tinten als de kaarten in de lijst). */
 const KLEUR: Record<string, string> = {
@@ -39,26 +40,29 @@ export default async function Uitgaan({ searchParams }: { searchParams: Zoek }) 
   const g = await vereisGebruiker();
   const nu = new Date();
   const [items, films, bronnen, keuzes, inst] = await Promise.all([agendaItems('evenement', nu), agendaItems('film', nu), agendaBronnen('evenementen'), agendaKeuzes(g.id), instellingenVan(g.id)]);
+  // Per podium: de hele komende agenda daar (een jaar vooruit), tenzij je zelf een periode kiest.
+  const podium = (z.locatie ?? '').trim().slice(0, 120);
+  const zelfde = (a: string | null | undefined) => !!a && normaal(a) === normaal(podium);
   const preset = (PRESETS.find((p) => p.id === z.periode)?.id ?? 'week') as Preset;
-  const b = bereik(preset, nu, z.van, z.tot);
+  const b = podium && !z.periode ? { van: dagVan(nu), tot: dagVan(new Date(nu.getTime() + 365 * 86_400_000)) } : bereik(preset, nu, z.van, z.tot);
   const plaats = plaatsVan(z.plaats ?? inst.gebied?.id);
   const straal = Math.max(1, Math.min(300, Number(z.straal) || inst.straal_km || 25));
   const q = normaal((z.q ?? '').slice(0, 100));
   const verborgenCat = new Set(keuzes.filter((k) => k.doelSoort === 'categorie' && k.actie === 'verbergen').map((k) => k.doelId));
   const standaard = EVENEMENT_CATEGORIEEN.filter((c) => !verborgenCat.has(c));
   // Zonder categorie (en zonder zoekterm) eerst het keuzescherm. 'alle' = alles; '-' = niets; anders een lijst.
-  const kiezen = !z.cat && !z.q;
-  const gekozen = !z.cat || z.cat === 'alle' ? standaard : z.cat === '-' ? [] : z.cat.split(',').filter((c) => EVENEMENT_CATEGORIEEN.includes(c));
+  const kiezen = !z.cat && !z.q && !podium;
+  const gekozen = podium && !z.cat ? EVENEMENT_CATEGORIEEN : !z.cat || z.cat === 'alle' ? standaard : z.cat === '-' ? [] : z.cat.split(',').filter((c) => EVENEMENT_CATEGORIEEN.includes(c));
 
   const geenBronnen = bronnen.length === 0;
   const zonderCat = keuzes.filter((k) => k.doelSoort !== 'categorie');
   // Alles wat in periode, plek en de andere filters valt, nog zonder categorie: voor de aantallen en de lijst.
   const basis = geenBronnen
-    ? agenda().evenementen.filter((e) => e.categorie !== 'verstoring' && e.categorie !== 'demonstratie' && inPeriode(e, preset === 'maand' ? 'maand' : preset === 'vandaag' ? 'vandaag' : 'week', vandaagIso()) && agendaBeoordeel(e, zonderCat).zichtbaar && (!q || zoekScore(e, q) > 0))
+    ? agenda().evenementen.filter((e) => e.categorie !== 'verstoring' && e.categorie !== 'demonstratie' && (podium ? zelfde(e.locatie) && (e.eind ?? e.start) >= vandaagIso() : inPeriode(e, preset === 'maand' ? 'maand' : preset === 'vandaag' ? 'vandaag' : 'week', vandaagIso())) && agendaBeoordeel(e, zonderCat).zichtbaar && (!q || zoekScore(e, q) > 0))
     : [];
   const echt = items
     .filter((e) => inBereik(e, b, nu))
-    .filter((e) => binnenStraal(e, plaats, straal))
+    .filter((e) => (podium ? zelfde(e.locatie) : binnenStraal(e, plaats, straal)))
     .filter((e) => !z.prijs || (z.prijs === 'gratis' ? e.gratis === true : e.gratis !== true))
     .filter((e) => !z.gezin || e.familie === true || e.categorie === 'kinderen')
     .filter((e) => !q || q.split(/\s+/).every((w) => normaal(`${e.titel} ${e.beschrijving} ${e.locatie ?? ''} ${e.plaats ?? ''}`).includes(w)));
@@ -74,13 +78,23 @@ export default async function Uitgaan({ searchParams }: { searchParams: Zoek }) 
     return `/agenda/uit${p.size ? `?${p}` : ''}`;
   };
   const filterActief = !!(z.prijs || z.gezin || z.q || z.straal || z.plaats || z.periode);
-  const titelCat = kiezen ? null : z.cat === 'alle' || !z.cat ? 'Alles' : gekozen.length === 1 ? naam(gekozen[0]) : `${gekozen.length} categorieën`;
+  // Podia in de gekozen periode en plek, met aantallen: om direct een agenda per podium te openen.
+  const podia = [...(geenBronnen
+    ? agenda().evenementen.filter((e) => e.categorie !== 'verstoring' && e.categorie !== 'demonstratie' && (e.eind ?? e.start) >= vandaagIso()).map((e) => e.locatie)
+    : items.filter((e) => inBereik(e, b, nu) && binnenStraal(e, plaats, straal)).map((e) => e.locatie)
+  ).filter((l): l is string => !!l).reduce((m, l) => m.set(l, (m.get(l) ?? 0) + 1), new Map<string, number>())].sort((a, c) => c[1] - a[1]).slice(0, 16);
+  const titelCat = podium ? podium : kiezen ? null : z.cat === 'alle' || !z.cat ? 'Alles' : gekozen.length === 1 ? naam(gekozen[0]) : `${gekozen.length} categorieën`;
   const tegels = [...EVENEMENT_CATEGORIEEN, 'film'].sort((a, c) => (c === 'film' ? filmAantal : aantallen.get(c) ?? 0) - (a === 'film' ? filmAantal : aantallen.get(a) ?? 0));
   const totaal = [...aantallen.entries()].filter(([c]) => standaard.includes(c)).reduce((s, [, n]) => s + n, 0);
 
   return (
     <main className="pagina met-agendadock">
-      <Kop titel={titelCat ? `Uitgaan · ${titelCat}` : 'Uitgaan'} sub={`${PRESETS.find((p) => p.id === preset)?.naam} · ${plaats.naam} +${straal} km`} terug={kiezen ? undefined : url({ cat: undefined, q: undefined })} />
+      <Kop titel={titelCat ? `Uitgaan · ${titelCat}` : 'Uitgaan'} sub={podium ? `${z.periode ? PRESETS.find((p) => p.id === preset)?.naam : 'Hele komende agenda'} · ${geenBronnen ? voorbeeld.length : lijst.length} evenementen` : `${PRESETS.find((p) => p.id === preset)?.naam} · ${plaats.naam} +${straal} km`} terug={kiezen ? undefined : url({ cat: undefined, q: undefined, locatie: undefined })} />
+      {podium && (() => {
+        const eerste = items.find((e) => zelfde(e.locatie));
+        const maps = mapsLink({ locatie: podium, plaats: eerste?.plaats ?? 'Amsterdam', lat: eerste?.lat, lon: eerste?.lon });
+        return <p className="snel-links">{maps && <a className="chip" href={maps} target="_blank" rel="noopener noreferrer">{podium} in Maps ↗</a>}<Link className="chip chip-zacht" href={url({ locatie: undefined })}>Alle podia</Link></p>;
+      })()}
 
       {kiezen ? (
         <section aria-label="Wat zoek je?">
@@ -97,6 +111,10 @@ export default async function Uitgaan({ searchParams }: { searchParams: Zoek }) 
               );
             })}
           </div>
+          {podia.length > 0 && <>
+            <p className="zacht">Of kies een podium</p>
+            <div className="filters-rij">{podia.map(([l, n]) => <Link key={l} className="chip" href={url({ locatie: l, cat: undefined })}>{l} <span className="zacht">{n}</span></Link>)}</div>
+          </>}
           {geenBronnen && <p className="voorbeeld">Nog geen evenementbronnen gekoppeld; de aantallen komen uit de voorbeeldset van 27 november. <Link href="/bronnen/voorstellen?type=evenementen">Bronnen zoeken</Link> of <Link href="/bronnen/nieuw">zelf toevoegen</Link>.</p>}
         </section>
       ) : <>
@@ -106,6 +124,7 @@ export default async function Uitgaan({ searchParams }: { searchParams: Zoek }) 
         geenBronnen ? <p className="leeg">De kaart werkt met gekoppelde bronnen; de voorbeeldset heeft geen locaties. <Link href="/bronnen/voorstellen?type=evenementen">Bronnen zoeken</Link></p> : <>
           <KaartWeergave midden={plaats} punten={lijst.filter((e) => e.lat != null && e.lon != null).slice(0, 400).map((e) => ({
             id: String(e.id), lat: e.lat!, lon: e.lon!, titel: e.titel, kleur: KLEUR[e.categorie] ?? '#64748b', href: `/agenda/evenement/${e.id}`,
+            plek: e.locatie ? { naam: e.locatie, href: `/agenda/uit?locatie=${encodeURIComponent(e.locatie)}` } : undefined,
             sub: `${e.start ? new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Amsterdam', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(e.start)) : ''} · ${e.locatie ?? ''}`,
           }))} />
           <p className="zacht">{lijst.filter((e) => e.lat != null).length} van {lijst.length} evenementen hebben een locatie op de kaart.</p>
@@ -116,8 +135,8 @@ export default async function Uitgaan({ searchParams }: { searchParams: Zoek }) 
         {voorbeeld.map((e) => <EvenementKaart key={e.id} e={e} keuzes={keuzes} />)}
       </> : <>
         {lijst.length === 0 && <LeegAgenda bronnen={bronnen} totaal={items.length} wat="evenementen" wisFilters="/agenda/uit" />}
-        {lijst.slice(0, 120).map((e) => <AgendaKaart key={e.id} e={e} />)}
-        {lijst.length > 120 && <p className="zacht">En nog {lijst.length - 120}. Kies een kortere periode.</p>}
+        {lijst.slice(0, podium ? 400 : 120).map((e) => <AgendaKaart key={e.id} e={e} />)}
+        {lijst.length > (podium ? 400 : 120) && <p className="zacht">En nog {lijst.length - (podium ? 400 : 120)}. Kies een kortere periode.</p>}
         <AgendaBronStatus bronnen={bronnen} type="evenementen" />
       </>}
 

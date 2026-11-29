@@ -78,7 +78,7 @@ export function AgendaKaart({ e }: { e: AgendaItem }) {
       <h3 className="kaart-titel"><Link href={`/agenda/evenement/${e.id}`}>{e.titel}</Link></h3>
       <p className="kaart-meta">
         <span className="cat-naam" data-cat={film ? 'film' : cat}>{film ? '🎬 ' : `${CATEGORIE_ICOON[cat] ?? '✨'} `}{film ? ({ release: 'Bioscoop', filmfestival: 'Filmfestival', 'speciale-vertoning': 'Speciale vertoning' } as Record<string, string>)[e.categorie] ?? 'Film' : CATEGORIE_NAAM[cat] ?? e.categorie}</span>
-        {(e.locatie || e.plaats) && <span>{[e.locatie, e.plaats].filter(Boolean).join(', ')}</span>}
+        {e.locatie ? <Link className="podium-link" href={`/agenda/uit?locatie=${encodeURIComponent(e.locatie)}`}>{[e.locatie, e.plaats].filter(Boolean).join(', ')}</Link> : e.plaats && <span>{e.plaats}</span>}
         {e.gratis && <span className="label label-zacht">Gratis</span>}
         {e.prijs && !e.gratis && <span>{e.prijs}</span>}
         {e.familie && <span className="label label-zacht">Gezin</span>}
