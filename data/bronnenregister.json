@@ -116,8 +116,19 @@
       "domein": "iamsterdam.com",
       "land": "Nederland",
       "taal": "nl",
-      "feeds": [],
-      "meldingen": ["De uitagenda heeft geen publieke API of feed; de pagina bevat alleen een overzicht zonder evenementgegevens."]
+      "feeds": [
+        { "naam": "Agenda: Concerten en muziek", "aanbieder": "I amsterdam (website, schema.org)", "connector": "jsonld", "inhoudtype": "evenementen", "interval": 1440,
+          "config": { "url": "https://www.iamsterdam.com/en/whats-on/calendar/concerts-and-music", "max_volgen": 25, "plaats": "Amsterdam", "categorie_hint": "livemuziek" } },
+        { "naam": "Agenda: Theater en podium", "aanbieder": "I amsterdam (website, schema.org)", "connector": "jsonld", "inhoudtype": "evenementen", "interval": 1440,
+          "config": { "url": "https://www.iamsterdam.com/en/whats-on/calendar/theatre-and-stage", "max_volgen": 25, "plaats": "Amsterdam", "categorie_hint": "theater" } },
+        { "naam": "Agenda: Festivals", "aanbieder": "I amsterdam (website, schema.org)", "connector": "jsonld", "inhoudtype": "evenementen", "interval": 1440,
+          "config": { "url": "https://www.iamsterdam.com/en/whats-on/calendar/festivals", "max_volgen": 25, "plaats": "Amsterdam", "categorie_hint": "festival" } },
+        { "naam": "Agenda: Exposities", "aanbieder": "I amsterdam (website, schema.org)", "connector": "jsonld", "inhoudtype": "evenementen", "interval": 1440,
+          "config": { "url": "https://www.iamsterdam.com/en/whats-on/calendar/exhibitions", "max_volgen": 25, "plaats": "Amsterdam", "categorie_hint": "expositie" } },
+        { "naam": "Agenda: Uitgaan en nachtleven", "aanbieder": "I amsterdam (website, schema.org)", "connector": "jsonld", "inhoudtype": "evenementen", "interval": 1440,
+          "config": { "url": "https://www.iamsterdam.com/en/whats-on/calendar/nightlife", "max_volgen": 25, "plaats": "Amsterdam" } }
+      ],
+      "meldingen": ["Gegevens uit de agendapagina's (schema.org), geen officiële API. Per categorie de uitgelichte evenementen (ongeveer twaalf), niet de volledige agenda."]
     },
     {
       "naam": "Pathé",

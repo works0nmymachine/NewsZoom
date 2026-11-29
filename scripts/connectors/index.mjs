@@ -197,7 +197,10 @@ export function jsonLdObjecten(html) {
     try {
       const v = JSON.parse(m[1].trim());
       const plat = (x) => (Array.isArray(x) ? x.flatMap(plat) : x?.['@graph'] ? plat(x['@graph']) : [x]);
-      uit.push(...plat(v).filter(Boolean));
+      // Ook geneste objecten (CollectionPage.mainEntity → ItemList, WebPage.mainEntity → Event); ListItem zelf niet.
+      const genest = (o, diep = 0) => (diep > 3 || !o || typeof o !== 'object' ? [] : ['mainEntity', 'hasPart', 'about', 'subjectOf']
+        .flatMap((k) => [].concat(o[k] ?? [])).filter((x) => x && typeof x === 'object' && x['@type']).flatMap((x) => [x, ...genest(x, diep + 1)]));
+      for (const o of plat(v).filter(Boolean)) uit.push(o, ...genest(o));
     } catch { /* ongeldige JSON-LD overslaan */ }
   }
   return uit;

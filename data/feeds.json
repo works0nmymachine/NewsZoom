@@ -7,6 +7,11 @@
     { "id": "std-ndw-planning", "organisatie": "Rijkswaterstaat", "feed": "Planning wegwerkzaamheden en evenementen", "bestemmingen": ["agenda-verkeer"] },
     { "id": "std-amsterdam-evenementen", "organisatie": "Gemeente Amsterdam", "feed": "Evenementen (open data)", "bestemmingen": ["agenda-evenementen"] },
     { "id": "std-rai-agenda", "organisatie": "RAI Amsterdam", "feed": "Agenda (beurzen, congressen, shows)", "bestemmingen": ["agenda-evenementen"] },
+    { "id": "std-iamsterdam-concerts-and-music", "organisatie": "I amsterdam", "feed": "Agenda: Concerten en muziek", "bestemmingen": ["agenda-evenementen"] },
+    { "id": "std-iamsterdam-theatre-and-stage", "organisatie": "I amsterdam", "feed": "Agenda: Theater en podium", "bestemmingen": ["agenda-evenementen"] },
+    { "id": "std-iamsterdam-festivals", "organisatie": "I amsterdam", "feed": "Agenda: Festivals", "bestemmingen": ["agenda-evenementen"] },
+    { "id": "std-iamsterdam-exhibitions", "organisatie": "I amsterdam", "feed": "Agenda: Exposities", "bestemmingen": ["agenda-evenementen"] },
+    { "id": "std-iamsterdam-nightlife", "organisatie": "I amsterdam", "feed": "Agenda: Uitgaan en nachtleven", "bestemmingen": ["agenda-evenementen"] },
     { "id": "std-pathe-tuschinski", "organisatie": "Pathé", "feed": "Films in Pathé Tuschinski", "bestemmingen": ["agenda-films"] }
   ],
   "bronnen": [

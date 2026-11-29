@@ -42,16 +42,17 @@ export default async function Bronnen({ searchParams }: { searchParams: Promise<
         <div><strong className={storing ? 'fout' : ''}>{storing}</strong><span className="zacht">met storing</span></div>
         <div><strong>{nieuw24}</strong><span className="zacht">nieuws in 24 uur</span></div>
       </div>
-      <p className="snel-links"><Link className="knop knop-klein knop-hoofd" href="/bronnen/nieuw"><Icoon naam="plus" grootte={16} />Bron toevoegen</Link><Link className="chip" href="/bronnen/voorstellen">Bronnen zoeken</Link>
-        {beheer && <Link className="chip" href="/beheer/bronnen">Goedkeuren</Link>}</p>
+      {beheer && <p className="snel-links"><Link className="chip" href="/beheer/bronnen">Goedkeuren</Link></p>}
 
       {(['verkeer', 'evenementen', 'films', 'nieuws'] as Inhoudtype[]).map((t) => {
         const lijst = bronnen.filter((b) => b.inhoudtype === t);
-        if (!lijst.length && t !== 'verkeer' && t !== 'evenementen') return null;
         return (
-          <section key={t} className="sectie">
-            <h2>{INHOUDTYPE_NAAM[t]} <span className="zacht" style={{ fontWeight: 400 }}>({lijst.length})</span></h2>
-            {lijst.length === 0 ? <p className="leeg">Nog geen bronnen. <Link href="/bronnen/nieuw">Bron toevoegen</Link>, bijvoorbeeld {t === 'verkeer' ? 'Rijkswaterstaat' : 'Melkweg'}.</p> : (
+          <section key={t} className="sectie" id={`soort-${t}`}>
+            <div className="sectie-kop">
+              <h2>{INHOUDTYPE_NAAM[t]} <span className="zacht" style={{ fontWeight: 400 }}>({lijst.length})</span></h2>
+              <Link className="chip" href={`/bronnen/nieuw?soort=${t}`}><Icoon naam="plus" grootte={14} />Toevoegen</Link>
+            </div>
+            {lijst.length === 0 ? <p className="leeg">Nog geen bronnen. Tik op Toevoegen om er een te zoeken of in te voeren.</p> : (
               <ul className="bron-rijen">{lijst.map((b) => <Rij key={b.id} b={b} huidig={huidig(b.id)} beheer={beheer} />)}</ul>
             )}
           </section>

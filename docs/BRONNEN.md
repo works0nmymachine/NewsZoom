@@ -65,7 +65,7 @@ Gecontroleerd op 28 november 2026. Deze bronnen staan wel in de voorbeeldset en 
 
 ## Standaardbronnen
 
-Verkeer, evenementen en films staan net als de nieuwsfeeds vast in `data/feeds.json` (`standaardbronnen`), met een verwijzing naar de koppeling in `data/bronnenregister.json`. De worker maakt ze aan bij elke ronde en keurt de uitgever goed (een afwijzing blijft staan). Nu: NDW actueel beeld, NDW afsluitingen en NDW planning (Rijkswaterstaat), Evenementen van de Gemeente Amsterdam, RAI-agenda en Pathé Tuschinski. Niet standaard: Melkweg (botcontrole), NS en TMDB (vragen een API-key).
+Verkeer, evenementen en films staan net als de nieuwsfeeds vast in `data/feeds.json` (`standaardbronnen`), met een verwijzing naar de koppeling in `data/bronnenregister.json`. De worker maakt ze aan bij elke ronde en keurt de uitgever goed (een afwijzing blijft staan). Nu: NDW actueel beeld, NDW afsluitingen en NDW planning (Rijkswaterstaat), Evenementen van de Gemeente Amsterdam, RAI-agenda, vijf agendacategorieën van I amsterdam (concerten, theater, festivals, exposities, uitgaan; schema.org op de agendapagina, ongeveer twaalf uitgelichte evenementen per categorie) en Pathé Tuschinski. Niet standaard: Melkweg (botcontrole), NS en TMDB (vragen een API-key).
 
 Heeft iemand dezelfde koppeling al zelf toegevoegd, dan komt er geen tweede. Pauzeren, interval en bestemmingen die in de app zijn aangepast blijven staan. Een beheerder kan per bron ook adres, type verbinding en soort inhoud wijzigen; de nieuwe verbinding wordt eerst getest, en daarna overschrijft de worker dat adres niet meer (`handmatig`, migratie `0017`).
 

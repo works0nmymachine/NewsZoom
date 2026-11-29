@@ -10,7 +10,6 @@ import { registerSuggesties } from '../../../../scripts/bronnen/suggesties.mjs';
 export const metadata = { title: 'Bronnen zoeken · NewsZoom' };
 
 const TYPES = [['evenementen', 'Uitgaan'], ['films', 'Films'], ['verkeer', 'Bereikbaarheid'], ['nieuws', 'Nieuws']] as const;
-const TERUG: Record<string, string> = { evenementen: '/agenda/uit', films: '/agenda/films', verkeer: '/agenda', nieuws: '/bronnen' };
 type Suggestie = {
   id: number; naam: string; url: string; waarom: string; herkomst: 'register' | 'ai'; status: string; gevonden_at: Date;
   test: { status?: string; aantal?: number; voorbeelden?: string[]; oordeel?: string | null; aanbieders?: string[]; fout?: string | null };
@@ -49,7 +48,7 @@ export default async function Voorstellen({ searchParams }: { searchParams: Prom
   return (
     <main className="pagina">
       {bezig && <meta httpEquiv="refresh" content="10" />}
-      <Kop titel="Bronnen zoeken" sub={`Voor ${naam}: bronnen die je nog niet hebt`} terug={TERUG[type]} />
+      <Kop titel="Bronnen zoeken" sub={`Voor ${naam}: bronnen die je nog niet hebt`} terug={`/bronnen/nieuw?soort=${type}`} />
       <nav className="segmenten segmenten-klein" aria-label="Onderdeel">
         {TYPES.map(([k, n]) => <Link key={k} href={`/bronnen/voorstellen?type=${k}`} aria-current={k === type ? 'page' : undefined}>{n}</Link>)}
       </nav>
