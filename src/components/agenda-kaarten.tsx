@@ -27,6 +27,12 @@ export function wanneerVan(start: string | null, eind: string | null, heleDag = 
 }
 
 /** Eén verkeersmelding, compact: status, soort, wegen, tijd, plek en bron. */
+/** Titel van een melding: met wegnummer als dat er is, anders met straat en plaats (als die al is opgezocht). */
+export function verkeerTitel(v: Pick<VerkeerItem, 'titel' | 'wegen' | 'adres' | 'type'>): string {
+  if (v.wegen.length || !v.adres) return v.titel;
+  return `${SOORT_NAAM[v.type] ?? v.titel.split(' · ')[0]} · ${v.adres}`;
+}
+
 export function VerkeerKaart({ v, gevolgd = [], compact = false }: { v: VerkeerItem; gevolgd?: string[]; compact?: boolean }) {
   if (compact) {
     // Op Vandaag: één regel status en tijd, de titel, en een link naar de details in de Agenda.
@@ -38,7 +44,7 @@ export function VerkeerKaart({ v, gevolgd = [], compact = false }: { v: VerkeerI
           {v.status === 'gepland' && <DatumContext start={v.start} eind={v.eind} />}
           <span>{wanneerVan(v.start, v.eind)}</span>
         </p>
-        <h3 className="kaart-titel"><a href={`/agenda?periode=maand${v.wegen[0] ? `&weg=${v.wegen[0]}` : ''}#v${v.id}`}>{v.titel}</a></h3>
+        <h3 className="kaart-titel"><Link href={`/agenda/verkeer/${v.id}`}>{verkeerTitel(v)}</Link></h3>
       </article>
     );
   }
@@ -50,13 +56,14 @@ export function VerkeerKaart({ v, gevolgd = [], compact = false }: { v: VerkeerI
         {(v.status === 'gepland' || v.status === 'actief') && <DatumContext start={v.start} eind={v.eind} />}
         <span>{wanneerVan(v.start, v.eind)}</span>
       </p>
-      <h3 className="kaart-titel">{v.titel}</h3>
+      <h3 className="kaart-titel"><Link href={`/agenda/verkeer/${v.id}`}>{verkeerTitel(v)}</Link></h3>
       {v.beschrijving && <p className="kaart-samenvatting">{v.beschrijving}</p>}
+      {(v.adres || v.plaats) && <p className="zacht" style={{ margin: '0.1rem 0' }}>Waar: {v.adres || v.plaats}</p>}
       <p className="kaart-meta">
         <span>{SOORT_NAAM[v.type] ?? v.type}</span>
         {v.beheerder && <span>{v.beheerder}</span>}
         <span>{v.bron_naam}{v.bronnen > 1 ? ` + ${v.bronnen - 1} andere bron${v.bronnen > 2 ? 'nen' : ''}` : ''}</span>
-        {v.lat != null && v.lon != null && <a href={`https://www.openstreetmap.org/?mlat=${v.lat}&mlon=${v.lon}#map=15/${v.lat}/${v.lon}`} target="_blank" rel="noopener noreferrer">Kaart ↗</a>}
+        <Link href={`/agenda/verkeer/${v.id}`}>Details en kaart</Link>
       </p>
     </article>
   );

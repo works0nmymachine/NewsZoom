@@ -3,7 +3,7 @@ import { wegVolgen } from '@/app/acties-lezer';
 import { AgendaDock, DockKnop } from '@/components/agenda-dock';
 import { KaartWeergave, WeergaveKeuze } from '@/components/kaart-weergave';
 import { PeriodePlekVelden } from '@/components/agenda-filtervelden';
-import { VerkeerKaart } from '@/components/agenda-kaarten';
+import { VerkeerKaart, verkeerTitel } from '@/components/agenda-kaarten';
 import { AgendaBronStatus, LeegAgenda } from '@/components/agenda-status';
 import { EvenementKaart } from '@/components/evenement-kaart';
 import { Kop } from '@/components/kop';
@@ -76,7 +76,7 @@ export default async function Bereikbaarheid({ searchParams }: { searchParams: Z
         <KaartWeergave midden={plaats} zoom={11} klein punten={lijst.filter((v) => v.lat != null && v.lon != null).slice(0, 600)
           // Actieve meldingen als laatste: die liggen dan bovenop.
           .sort((a, b) => (a.status === 'actief' ? 1 : 0) - (b.status === 'actief' ? 1 : 0)).map((v) => ({
-          id: String(v.id), lat: v.lat!, lon: v.lon!, titel: v.titel, kleur: STATUS_KLEUR[v.status] ?? '#64748b', href: `${metWeergave(undefined)}#v${v.id}`,
+          id: String(v.id), lat: v.lat!, lon: v.lon!, titel: verkeerTitel(v), kleur: STATUS_KLEUR[v.status] ?? '#64748b', href: `/agenda/verkeer/${v.id}`,
           sub: `${STATUS_NAAM[v.status]}${v.start ? ` · ${dFmtK.format(new Date(v.start))}` : ''}${v.eind ? ` – ${dFmtK.format(new Date(v.eind))}` : ''}`,
         }))} />
         <p className="zacht kaart-legenda"><span style={{ color: STATUS_KLEUR.actief }}>●</span> Nu actief <span style={{ color: STATUS_KLEUR.gepland }}>●</span> Gepland <span style={{ color: STATUS_KLEUR.opgeheven }}>●</span> Opgeheven · {lijst.filter((v) => v.lat != null).length} meldingen</p>

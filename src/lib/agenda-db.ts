@@ -15,6 +15,7 @@ export type VerkeerItem = {
   id: number; bron: string; bron_naam: string; type: string; titel: string; beschrijving: string; wegen: string[]; start: string | null; eind: string | null;
   status: VerkeerStatus; ernst: 'laag' | 'middel' | 'hoog'; lat: number | null; lon: number | null; plaats: string | null; beheerder: string | null; url: string | null;
   bijgewerkt: string; bronnen: number; geannuleerd: boolean; opgeheven_at: string | null;
+  adres: string | null; // straat en plaats bij de coördinaten (OpenStreetMap), als die al is opgezocht
 };
 
 const iso = (d: Date | null) => (d ? new Date(d).toISOString() : null);
@@ -60,7 +61,7 @@ export async function verkeerItems(nu = new Date(), { metOpgeheven = false } = {
       return {
         id: Number(r.id), bron: r.bron, bron_naam: r.bron_naam, type: r.soort, titel: r.titel, beschrijving: r.beschrijving, wegen: r.wegen, start: m.start, eind: m.eind,
         status: verkeerStatus(m, nu) as VerkeerStatus, ernst: r.ernst, lat: r.lat, lon: r.lon, plaats: r.plaats, beheerder: r.beheerder, url: r.url, bijgewerkt: iso(r.laatst_gezien_at)!,
-        bronnen: r.bronnen, geannuleerd: r.geannuleerd, opgeheven_at: iso(r.opgeheven_at),
+        bronnen: r.bronnen, geannuleerd: r.geannuleerd, opgeheven_at: iso(r.opgeheven_at), adres: r.adres || null,
       };
     });
   } catch (e) {

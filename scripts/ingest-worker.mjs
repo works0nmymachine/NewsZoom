@@ -16,6 +16,7 @@ import { domeinVan } from './nieuws/normaliseer.mjs';
 import { uitgeverVoor } from './nieuws/poort.mjs';
 import { routeer } from './bronnen/routering.mjs';
 import { standaardBronnenBijwerken } from './bronnen/standaard.mjs';
+import { adressenAanvullen } from './nieuws/adres.mjs';
 import { bronnenAanDeBeurt, syncBron } from './bronnen/sync.mjs';
 import { veiligOphalen } from './veilig-ophalen.mjs';
 
@@ -198,6 +199,9 @@ async function rondeBronnen() {
     const r = await syncBron(db, b, bronCtx);
     log('bron', b.id, r.status, r.info ?? r.fout ?? '');
   }
+  // Straat en plaats bij verkeersmeldingen met alleen coördinaten (rustig, hooguit twintig per ronde).
+  const n = await adressenAanvullen(db, { max: 20 }).catch(() => 0);
+  if (n) log('adressen', n);
 }
 
 async function lusBronnen() {
