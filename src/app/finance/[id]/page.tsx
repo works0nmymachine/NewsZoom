@@ -1,14 +1,18 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Kop } from '@/components/kop';
-import { BENCHMARK_REEKS, finance, koersen, REEKS_VAN } from '@/lib/finance';
+import { watchlistActie } from '@/app/acties';
+import { BENCHMARK_REEKS, eigenInstrumenten, finance, koersen, REEKS_VAN, watchlistVan } from '@/lib/finance';
+import { inhoudMetFeeds } from '@/lib/feeds';
+import { patroon } from '@/lib/herkenning';
+import type { Instrument } from '@/lib/finance-agenda-types';
 import type { FinanceBericht } from '@/lib/finance-agenda-types';
 import { meet, procent, VENSTER_NAAM, zoneTijd, type Koers, type Meting, type Venster } from '@/lib/koersmeting';
 import { vereisGebruiker } from '@/lib/sessie';
 import { datumKort, wanneer } from '@/lib/weergave';
 
 type Params = Promise<{ id: string }>;
-type Zoek = Promise<{ bericht?: string; venster?: string; periode?: string }>;
+type Zoek = Promise<{ bericht?: string; venster?: string; periode?: string; toegevoegd?: string }>;
 
 const tijdFmt = (iso: string, tz: string) => new Intl.DateTimeFormat('nl-NL', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }).format(new Date(iso));
 
@@ -25,14 +29,20 @@ function beursmoment(iso: string, tz: string): string {
 
 export default async function InstrumentPagina({ params, searchParams }: { params: Params; searchParams: Zoek }) {
   const [{ id }, z] = await Promise.all([params, searchParams]);
-  await vereisGebruiker();
+  const gebruiker = await vereisGebruiker();
   const f = finance();
-  const inst = f.instrumenten.find((i) => i.id === id);
+  // Vast uit de voorbeeldset, of zelf toegevoegd (nz_instrumenten): dan is de reeks het instrument-id.
+  const eigen = f.instrumenten.some((i) => i.id === id) ? undefined : (await eigenInstrumenten()).find((e) => e.id === id);
+  const inst: Instrument | undefined = f.instrumenten.find((i) => i.id === id)
+    ?? (eigen ? { id: eigen.id, naam: eigen.kortenaam, ticker: eigen.ticker ?? undefined, soort: eigen.soort === 'crypto' ? 'crypto' : 'aandeel', valuta: eigen.valuta, beurs: eigen.beurs ?? undefined, tijdzone: eigen.soort === 'crypto' ? 'UTC' : 'America/New_York' } : undefined);
   if (!inst) notFound();
+  const [watch, inhoud] = await Promise.all([watchlistVan(gebruiker.id), inhoudMetFeeds()]);
+  const termen = [inst.naam, ...(inst.ticker && inst.ticker.length >= 3 ? [inst.ticker] : [])].map(patroon);
+  const feedNieuws = inhoud.items.filter((x) => x.herkomst === 'feed' && termen.some((p) => p.test(x.titel))).sort((a, b) => b.gepubliceerd.localeCompare(a.gepubliceerd)).slice(0, 8);
   const crypto = inst.soort === 'crypto';
   const vensters: Venster[] = crypto ? ['24u', '7d'] : ['1d', '5d'];
   const venster = vensters.find((v) => v === z.venster) ?? vensters[0];
-  const reeks = REEKS_VAN[inst.id];
+  const reeks = REEKS_VAN[inst.id] ?? (eigen ? eigen.id : undefined);
   const data = reeks ? await koersen(reeks) : null;
   const bench = BENCHMARK_REEKS[inst.id] ? await koersen(BENCHMARK_REEKS[inst.id].reeks) : null;
   const tz = inst.tijdzone ?? 'UTC';
@@ -52,7 +62,12 @@ export default async function InstrumentPagina({ params, searchParams }: { param
   return (
     <main className="pagina">
       <Kop terug="/finance" titel={inst.naam} sub={[inst.ticker, inst.beurs, inst.valuta].filter(Boolean).join(' · ') || 'Bedrijf zonder beursnotering'} />
-      <p><Link href="/finance">← Finance</Link></p>
+      {z.toegevoegd && <p className="gelukt" role="status">Toegevoegd aan je watchlist. De koersen worden voortaan elke paar uur bijgewerkt.</p>}
+      <form action={watchlistActie} className="snel-links">
+        <input type="hidden" name="instrument" value={inst.id} />
+        <input type="hidden" name="terug" value={`/finance/${inst.id}`} />
+        <button className="chip" name="wat" value={watch.has(inst.id) ? 'stop' : 'volg'} aria-pressed={watch.has(inst.id)}>{watch.has(inst.id) ? '★ In watchlist' : '☆ Volgen'}</button>
+      </form>
 
       {data && data.koersen.length > 0 ? (
         <section className="sectie">
@@ -94,9 +109,15 @@ export default async function InstrumentPagina({ params, searchParams }: { param
         </section>
       )}
 
-      <section className="sectie">
-        <h2>Nieuwstijdlijn</h2>
-        {berichten.length === 0 && <p className="leeg">Nog geen berichten.</p>}
+      {feedNieuws.length > 0 && (
+        <section className="sectie">
+          <h2>Nieuws uit de feeds</h2>
+          <ul className="tijdlijn">{feedNieuws.map((x) => <li key={x.id}><Link href={`/bericht/${x.id}`}>{x.titel}</Link> <span className="zacht">{inhoud.bronnen.get(x.bron)?.naam ?? x.bron} · {wanneer(x.gepubliceerd)}</span></li>)}</ul>
+        </section>
+      )}
+
+      {berichten.length > 0 && <section className="sectie">
+        <h2>Nieuwstijdlijn <span className="label label-zacht">Voorbeeld</span></h2>
         {[...berichten].reverse().map((b) => {
           const m = metingen.get(b.id)!;
           return (
@@ -108,7 +129,7 @@ export default async function InstrumentPagina({ params, searchParams }: { param
             </article>
           );
         })}
-      </section>
+      </section>}
     </main>
   );
 }

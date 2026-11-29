@@ -11,7 +11,7 @@ import { voerTaakUit } from './ai/uitvoeren.mjs';
 import { pakVolgende } from './ai/wachtrij.mjs';
 import { negeren, parseFeed } from './feed-parser.mjs';
 import { slaItemsOp } from './feed-opslaan.mjs';
-import { haalAlles } from './koersen-ophalen.mjs';
+import { haalAlles, haalInstrument } from './koersen-ophalen.mjs';
 import { domeinVan } from './nieuws/normaliseer.mjs';
 import { uitgeverVoor } from './nieuws/poort.mjs';
 import { routeer } from './bronnen/routering.mjs';
@@ -139,6 +139,21 @@ async function rondeKoersen() {
       [reeks, r.bron, r.fout ?? null],
     );
     log('koersen', reeks, r.koersen.length, r.fout ?? '');
+  }
+  // Zelf toegevoegde instrumenten: zelfde opslag, reeks = instrument-id.
+  const { rows: eigen } = await db.query(`SELECT * FROM nz_instrumenten`).catch(() => ({ rows: [] }));
+  for (const i of eigen) {
+    let fout = null;
+    try {
+      for (const k of await haalInstrument(i, 30)) {
+        await db.query(`INSERT INTO nz_koersen (reeks, datum, slot) VALUES ($1, $2, $3) ON CONFLICT (reeks, datum) DO UPDATE SET slot = EXCLUDED.slot`, [i.id, k.datum, k.slot]);
+      }
+    } catch (e) { fout = String(e?.message ?? e).slice(0, 200); }
+    await db.query(
+      `INSERT INTO nz_koersbronnen (reeks, bron, laatste_controle, laatste_fout) VALUES ($1, $2, now(), $3)
+       ON CONFLICT (reeks) DO UPDATE SET bron = $2, laatste_controle = now(), laatste_fout = $3`,
+      [i.id, i.bron === 'coingecko' ? 'CoinGecko' : 'Nasdaq', fout],
+    );
   }
 }
 

@@ -605,3 +605,7 @@ a.cat-chip { text-decoration: none; }
 .bericht-titel { font-size: 1.3rem; line-height: 1.3; margin: 0.2rem 0 0.4rem; }
 .bericht-samenvatting { margin: 0.8rem 0; font-size: 1.02rem; line-height: 1.55; }
 .bericht-acties .knop { display: inline-flex; align-items: center; gap: 0.4rem; }
+
+/* Zoekregel met knop (instrument toevoegen) */
+.zoekregel { display: flex; gap: 0.5rem; margin: 0.5rem 0 1rem; }
+.zoekregel input { flex: 1; min-width: 0; font: inherit; padding: 0.5rem 0.7rem; border: 1px solid var(--lijn); border-radius: 999px; background: var(--vlak); color: var(--tekst); }

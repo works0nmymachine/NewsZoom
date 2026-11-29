@@ -473,11 +473,33 @@ async function impactVerwerken(db, json, context, config) {
   return { nieuw: json.nieuw === true, ernst };
 }
 
+const MARKT_PATROON = '\\m(beurs\\w*|\\w*aandel\\w*|wall street|nasdaq|s&p 500|dow jones|koers\\w*|stocks?|shares|markets?|chip\\w*|halfgeleider\\w*|semiconductors?|nvidia|rente\\w*|interest rates?|inflatie|inflation|fed|bitcoin|crypto\\w*|damrak|aex)\\M';
+
 // ---------- 8. Diepgaand onderzoek (achtergrond en Verfijnen) ----------
 const onderzoek = {
   sleutels: ['dossier', 'tekst', 'bevindingen', 'kandidaten', 'voorstellen'],
   async voorbereiden(db, taak, config, { nu }) {
     const inv = taak.invoer ?? {};
+    if (inv.soort === 'marktbeeld') {
+      // Toelichting bij de weekcijfers, alleen uit opgeslagen artikelen van goedgekeurde uitgevers (geen webzoeken).
+      const { rows } = await db.query(
+        `${ARTIKEL_SQL} AND f.gepubliceerd BETWEEN $1::date - interval '2 days' AND $2::date + interval '2 days'
+         AND f.titel ~* $3 ORDER BY f.gepubliceerd DESC LIMIT 40`,
+        [inv.van, inv.tot, MARKT_PATROON],
+      );
+      if (!rows.length) return { klaar: { overgeslagen: 'geen marktnieuws in deze week' } };
+      const cijfers = lijst(inv.cijfers, 6).map((c) => `- ${ommuur(c.naam, 80)}: ${Number(c.rendement).toFixed(1)}%`).join('\n');
+      return {
+        prompt: [
+          `Week ${inv.van} t/m ${inv.tot}${inv.lopend ? ` (nog bezig, tot en met ${inv.laatste})` : ''}. Koersrendement (gegeven, niet wijzigen):\n${cijfers}`,
+          `Marktnieuws uit die week (genummerd):\n${rows.map((a, n) => artikelRegel(a, n + 1)).join('\n')}`,
+          'Leg in 3 tot 5 zinnen in het Nederlands uit wat de markt die week bewoog, alleen met wat in deze artikelen staat. Noem geen cijfers die hier niet staan. Noem 0 tot 5 bijdragers (bedrijven, sectoren of gebeurtenissen) met de nummers van de artikelen als bewijs. Is de oorzaak onduidelijk, zeg dat.',
+          'Formaat: {"tekst":"…","bijdragers":[{"naam":"…","toelichting":"…","bewijs":[1]}]}',
+        ].join('\n\n'),
+        maxZoek: 0,
+        context: { soort: 'marktbeeld', sleutel: inv.sleutel, van: inv.van, tot: inv.tot, cijfers: inv.cijfers, bewijs: rows.map((a) => ({ artikel: Number(a.id), titel: a.titel, uitgever: a.uitgever, url: a.url })) },
+      };
+    }
     if (inv.soort === 'bronsuggesties') {
       const WAT = { evenementen: 'evenementen en uitgaan (concerten, theater, festivals, markten, exposities, sport, kinderactiviteiten)', films: 'films en bioscoopprogramma\'s (filmhuizen, bioscopen, filmfestivals)', verkeer: 'verkeer en bereikbaarheid (afsluitingen, werkzaamheden, openbaar vervoer)', nieuws: 'nieuws' };
       const bekend = [...(await gekoppeldeDomeinen(db))].slice(0, 80);
@@ -536,6 +558,20 @@ const onderzoek = {
   },
   async verwerk(db, json, { context, antwoord, config, nu }) {
     const gevonden = new Set([...(antwoord.gevondenUrls ?? [])]);
+    if (context.soort === 'marktbeeld') {
+      const tekstUit = tekst(json.tekst, 1500);
+      if (!tekstUit) throw new Error('Geen toelichting.');
+      const n = context.bewijs.length;
+      const bijdragers = lijst(json.bijdragers, 5)
+        .map((b) => ({ naam: tekst(b?.naam, 100), toelichting: tekst(b?.toelichting, 400), bewijs: nummers(b?.bewijs, n).map((i) => context.bewijs[i - 1]) }))
+        .filter((b) => b.naam && b.bewijs.length);
+      await db.query(
+        `INSERT INTO nz_marktbeelden (sleutel, week_van, week_tot, cijfers, tekst, bijdragers, model) VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (sleutel) DO UPDATE SET cijfers = EXCLUDED.cijfers, tekst = EXCLUDED.tekst, bijdragers = EXCLUDED.bijdragers, model = EXCLUDED.model, bijgewerkt_at = now()`,
+        [context.sleutel, context.van, context.tot, JSON.stringify(context.cijfers ?? []), tekstUit, JSON.stringify(bijdragers), config.model],
+      );
+      return { bijdragers: bijdragers.length };
+    }
     if (context.soort === 'bronsuggesties') {
       // Voorstellen van het model worden pas zichtbaar na een echte test met de connectoren.
       const ctx = { ophalen: (u, o = {}) => veiligOphalen(u, { timeoutMs: 20000, ...o }), ophalenStroom: (u, o = {}) => veiligOphalen(u, { ...o, stroom: true }), env: process.env, nu };

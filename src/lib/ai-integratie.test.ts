@@ -55,7 +55,7 @@ async function draai(taak: string, sleutel: string, invoer: object, model: Retur
 }
 
 async function leeg() {
-  await db!.query(`TRUNCATE nz_ai_taken, nz_llm_gebruik, nz_artikel_analyse, nz_relevantie, nz_dossiers, nz_artikel_impact, nz_meldingen, nz_ai_taakconfig, nz_app_instellingen, nz_signalen, nz_ai_modellen, nz_ai_instructies, nz_verhaallijnen CASCADE`);
+  await db!.query(`TRUNCATE nz_ai_taken, nz_llm_gebruik, nz_artikel_analyse, nz_relevantie, nz_dossiers, nz_artikel_impact, nz_meldingen, nz_ai_taakconfig, nz_app_instellingen, nz_signalen, nz_ai_modellen, nz_ai_instructies, nz_verhaallijnen, nz_marktbeelden CASCADE`);
 }
 
 beforeAll(async () => {
@@ -432,5 +432,24 @@ describe('verhaalkoppeling met feedback (puur)', () => {
     expect(feedbackScore({ titel: 'Meer hulpkonvooien rijden Gaza binnen' }, fb)).toBe(2);
     expect(feedbackScore({ titel: 'Voetbalwedstrijd Israël opnieuw afgelast' }, fb)).toBe(-3);
     expect(feedbackScore({ titel: 'Iets heel anders' }, fb)).toBe(0);
+  });
+});
+
+describe.skipIf(!db)('marktbeeld (AI-toelichting)', () => {
+  it('alleen uit opgeslagen marktnieuws, bijdragers met bewijs, gegeven cijfers', async () => {
+    const a1 = await artikel(goed, 'Chipaandelen onderuit op Wall Street na tegenvallende cijfers', 'Nvidia en AMD daalden.', 20);
+    await artikel(goed, 'Weerbericht: regen in het weekend', '', 20);
+    const nu = new Date(); const van = new Date(nu.getTime() - 3 * 86400000).toISOString().slice(0, 10); const tot = nu.toISOString().slice(0, 10);
+    const m = nepModel([{ tekst: JSON.stringify({ tekst: 'Chipaandelen drukten de markt.', bijdragers: [{ naam: 'Nvidia', toelichting: 'Daalde sterk.', bewijs: [1] }, { naam: 'Zonder bewijs', toelichting: 'x', bewijs: [] }] }) }]);
+    const sleutel = `${van}:${tot}`;
+    const r = await draai('onderzoek', `marktbeeld:${sleutel}`, { soort: 'marktbeeld', sleutel, van, tot, laatste: tot, cijfers: [{ naam: 'Nasdaq Composite', rendement: -2.5 }] }, m);
+    expect(r.status).toBe('klaar');
+    expect(m.log[0].prompt).toContain('Chipaandelen onderuit');
+    expect(m.log[0].prompt).not.toContain('Weerbericht');
+    expect(m.log[0].prompt).toContain('Nasdaq Composite: -2.5%');
+    expect(m.log[0].maxZoek).toBe(0);
+    const rij = (await db!.query(`SELECT tekst, bijdragers FROM nz_marktbeelden WHERE sleutel = $1`, [sleutel])).rows[0];
+    expect(rij.tekst).toBe('Chipaandelen drukten de markt.');
+    expect(rij.bijdragers).toEqual([{ naam: 'Nvidia', toelichting: 'Daalde sterk.', bewijs: [expect.objectContaining({ artikel: a1 })] }]);
   });
 });

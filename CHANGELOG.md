@@ -38,6 +38,9 @@ Niet uitgerold. Migraties `0009_bronnen_agenda_rls.sql` en `0010_sortering_belan
 - **Uitgaan**: eerst een categorie kiezen (met aantallen), dan de lijst; Films is een categorie onder Uitgaan; periode en plek staan in Filters (ook bij Bereikbaarheid).
 - **Dataplatformnieuws**: bronnen voor Databricks (blog en release notes), Snowflake, dbt, Microsoft Fabric, BigQuery, SiliconANGLE, TechCrunch en InfoWorld. Ze verschijnen in Technologie, interesses en Ontdekken, niet in Wereld. De bron telt mee bij interesses.
 
+- **Finance live**: het marktbeeld rekent het weekrendement van S&P 500 (via de SPY-tracker), Nasdaq Composite en de halfgeleiderindex uit echte slotkoersen; de toelichting schrijft AI uit opgeslagen marktnieuws, met bewijs (zonder AI: de marktkoppen van die week). Het oude marktbeeld en de duiding heten nu duidelijk Voorbeeld.
+- **Instrument toevoegen**: zoek een aandeel, ETF, index (Nasdaq) of cryptomunt (CoinGecko) en zet hem op je watchlist; koersen worden meteen getest en daarna door de worker bijgehouden, met nieuws uit de feeds op de detailpagina.
+
 ### Overig
 - Sortering Belang naast Nieuwste en Meest relevant; sectie Technologie standaard (ingeklapt); leespositie op Vandaag terug na terugnavigeren.
 - Meldingen: breaking news (opt-in, hooguit 3 per dag), budget, bronstoringen.
