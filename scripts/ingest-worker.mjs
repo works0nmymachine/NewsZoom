@@ -15,6 +15,7 @@ import { haalAlles, haalInstrument } from './koersen-ophalen.mjs';
 import { domeinVan } from './nieuws/normaliseer.mjs';
 import { uitgeverVoor } from './nieuws/poort.mjs';
 import { routeer } from './bronnen/routering.mjs';
+import { standaardBronnenBijwerken } from './bronnen/standaard.mjs';
 import { bronnenAanDeBeurt, syncBron } from './bronnen/sync.mjs';
 import { veiligOphalen } from './veilig-ophalen.mjs';
 
@@ -38,12 +39,12 @@ async function hartslag(naam, info = {}) {
 }
 
 async function bronnenBijwerken() {
-  const { bronnen } = JSON.parse(await readFile(path.join(ROOT, 'data', 'feeds.json'), 'utf8'));
+  const { bronnen, standaardbronnen = [] } = JSON.parse(await readFile(path.join(ROOT, 'data', 'feeds.json'), 'utf8'));
   for (const b of bronnen) {
     await db.query(
       `INSERT INTO nz_feedbronnen (id, naam, homepage, feed_url, soort, reikwijdte, gebied, onderwerpen, taal, uitgever, actief)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, true)
-       ON CONFLICT (id) DO UPDATE SET naam = $2, homepage = $3, feed_url = $4, soort = $5, reikwijdte = $6,
+       ON CONFLICT (id) DO UPDATE SET naam = $2, homepage = $3, feed_url = CASE WHEN nz_feedbronnen.handmatig THEN nz_feedbronnen.feed_url ELSE $4 END, soort = $5, reikwijdte = $6,
          gebied = $7, onderwerpen = $8, taal = $9, uitgever = $10, actief = true`,
       [b.id, b.naam, b.homepage, b.feed, b.soort, b.reikwijdte, b.gebied ?? null, b.onderwerpen ?? [], b.taal ?? 'nl', b.uitgever ?? null],
     );
@@ -60,8 +61,12 @@ async function bronnenBijwerken() {
     );
     await db.query(`UPDATE nz_feedbronnen SET uitgever_id = (SELECT id FROM nz_uitgevers WHERE domein = $2) WHERE id = $1 AND uitgever_id IS NULL`, [b.id, domein]);
   }
+  // Standaardbronnen voor verkeer, evenementen en films (koppeling uit het bronnenregister).
+  const { organisaties } = JSON.parse(await readFile(path.join(ROOT, 'data', 'bronnenregister.json'), 'utf8'));
+  const standaard = await standaardBronnenBijwerken(db, standaardbronnen, organisaties).catch((e) => { log('standaardbronnen', 'MISLUKT', e?.message ?? e); return null; });
   // Alleen bronnen uit het bestand uitzetten; bronnen die gebruikers toevoegden blijven staan.
-  await db.query(`UPDATE nz_feedbronnen SET actief = false WHERE herkomst = 'bestand' AND NOT (id = ANY($1))`, [bronnen.map((b) => b.id)]);
+  const houden = [...bronnen.map((b) => b.id), ...(standaard ?? standaardbronnen.map((s) => s.id))];
+  await db.query(`UPDATE nz_feedbronnen SET actief = false WHERE herkomst = 'bestand' AND NOT (id = ANY($1))`, [houden]);
   return new Map(bronnen.map((b) => [b.id, b]));
 }
 

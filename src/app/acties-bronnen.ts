@@ -4,11 +4,12 @@
 // expliciet opslaan, en bestaande bronnen pauzeren, opnieuw verbinden of verwijderen.
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { ontdek } from '../../scripts/bronnen/ontdekking.mjs';
+import { ontdek, testKandidaat } from '../../scripts/bronnen/ontdekking.mjs';
 import { PASSEND } from '../../scripts/bronnen/routering.mjs';
 import { syncBron } from '../../scripts/bronnen/sync.mjs';
 import { bewaarKandidaten } from '../../scripts/bronnen/opslaan.mjs';
 import { EVENEMENT_CATEGORIEEN } from '../../scripts/connectors/categorie.mjs';
+import { CONNECTOREN } from '../../scripts/connectors/index.mjs';
 import { zetInWachtrij } from '../../scripts/ai/wachtrij.mjs';
 import { veiligOphalen } from '../../scripts/veilig-ophalen.mjs';
 import { ontdekkingVan } from '@/lib/bronbeheer';
@@ -91,14 +92,41 @@ export async function ontdekkingOpslaan(form: FormData) {
   redirect(`/bronnen?opgeslagen=${nieuweIds.length}${goedkeuren ? '' : '&quarantaine=1'}`);
 }
 
-/** Bestemmingen en categorie van een bestaande bron wijzigen (expliciet opslaan; geldt voor iedereen). */
+/**
+ * Een bestaande bron aanpassen (alleen beheerders, expliciet opslaan): adres, type verbinding, soort inhoud,
+ * bestemmingen, categorie en interval. Een nieuw adres of een andere verbinding wordt eerst getest; werkt die
+ * niet, dan verandert er niets. Daarna overschrijft de worker het adres niet meer met de configuratie.
+ */
 export async function bestemmingenOpslaan(form: FormData) {
   await vereisBeheerder();
   const id = String(form.get('id'));
-  const b = (await pool().query(`SELECT inhoudtype FROM nz_feedbronnen WHERE id = $1`, [id])).rows[0];
+  const b = (await pool().query(`SELECT * FROM nz_feedbronnen WHERE id = $1`, [id])).rows[0];
   if (!b) throw new Error('Onbekende bron');
+  const terug = (q: string) => `/bronnen/${encodeURIComponent(id)}?${q}`;
+  const huidigAdres = String(b.config?.url ?? b.feed_url ?? '');
+  const adres = String(form.get('adres') ?? huidigAdres).trim() || huidigAdres;
+  const connector = String(form.get('connector') ?? b.connector);
+  const inhoudtype = String(form.get('inhoudtype') ?? b.inhoudtype) as keyof typeof PASSEND;
+  if (!/^https?:\/\//i.test(adres)) redirect(terug('fout=adres'));
+  if (!CONNECTOREN[connector as keyof typeof CONNECTOREN]) redirect(terug('fout=verbinding'));
+  if (!PASSEND[inhoudtype]) redirect(terug('fout=soort'));
+
+  const technisch = adres !== huidigAdres || connector !== b.connector;
+  if (technisch) {
+    const config = { ...(b.config ?? {}), url: adres };
+    const t = await testKandidaat({ naam: b.naam, connector, config, inhoudtype }, await bronCtx());
+    if (t.status === 'fout' || t.status === 'leeg') redirect(terug(`fout=test&melding=${encodeURIComponent(String(t.status === 'leeg' ? 'De verbinding werkt, maar levert nu niets op.' : t.fout ?? 'onbekende fout').slice(0, 200))}`));
+    await pool().query(
+      `UPDATE nz_feedbronnen SET feed_url = $2, connector = $3, config = $4, handmatig = true, fouten_op_rij = 0, laatste_fout = NULL, volgende_sync_at = now(), etag = NULL, last_modified = NULL WHERE id = $1`,
+      [id, adres, connector, config],
+    );
+  }
+  if (inhoudtype !== b.inhoudtype) {
+    await pool().query(`UPDATE nz_feedbronnen SET inhoudtype = $2, handmatig = true WHERE id = $1`, [id, inhoudtype]);
+    await pool().query(`DELETE FROM nz_bron_bestemmingen WHERE bron = $1 AND NOT (bestemming = ANY($2))`, [id, PASSEND[inhoudtype]]);
+  }
   const categorie = String(form.get('categorie') ?? '');
-  for (const best of PASSEND[b.inhoudtype as keyof typeof PASSEND]) {
+  for (const best of PASSEND[inhoudtype]) {
     await pool().query(
       `INSERT INTO nz_bron_bestemmingen (bron, bestemming, aan, categorie) VALUES ($1, $2, $3, $4)
        ON CONFLICT (bron, bestemming) DO UPDATE SET aan = EXCLUDED.aan, categorie = EXCLUDED.categorie, gewijzigd_at = now()`,
@@ -109,8 +137,10 @@ export async function bestemmingenOpslaan(form: FormData) {
   if (Number.isFinite(interval) && interval >= 1 && interval <= 10080) await pool().query(`UPDATE nz_feedbronnen SET interval_minuten = $2 WHERE id = $1`, [id, Math.round(interval)]);
   // Bestaande items opnieuw routeren gebeurt bij de volgende synchronisatie; die zetten we nu in gang.
   await pool().query(`UPDATE nz_feedbronnen SET volgende_sync_at = now() WHERE id = $1`, [id]);
+  const nieuw = (await pool().query(`SELECT * FROM nz_feedbronnen WHERE id = $1`, [id])).rows[0];
+  if (technisch && nieuw.connector !== 'rss') await syncBron(pool(), nieuw, await bronCtx()).catch(() => null);
   revalidatePath('/', 'layout');
-  redirect(`/bronnen/${encodeURIComponent(id)}?opgeslagen=1`);
+  redirect(terug(`opgeslagen=1${technisch ? '&getest=1' : ''}`));
 }
 
 /** Pauzeren, hervatten, opnieuw verbinden (direct opnieuw proberen) of verwijderen (alleen deze koppeling). */

@@ -12,7 +12,7 @@ import { CONNECTOR_NAMEN } from '../../../../scripts/connectors/index.mjs';
 export const metadata = { title: 'Bron · NewsZoom' };
 
 /** Eén bron: gezondheid, synchronisatiegeschiedenis, bestemmingen (expliciet opslaan), pauzeren, opnieuw verbinden, verwijderen. */
-export default async function Bron({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ opgeslagen?: string }> }) {
+export default async function Bron({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ opgeslagen?: string; getest?: string; fout?: string; melding?: string }> }) {
   const [{ id }, z] = await Promise.all([params, searchParams]);
   const g = await vereisGebruiker();
   const d = await bronDetail(decodeURIComponent(id));
@@ -25,7 +25,8 @@ export default async function Bron({ params, searchParams }: { params: Promise<{
   return (
     <main className="pagina">
       <Kop titel={b.naam} sub={`${INHOUDTYPE_NAAM[b.inhoudtype]} · ${CONNECTOR_NAMEN[b.connector] ?? b.connector}`} terug="/bronnen" />
-      {z.opgeslagen && <p className="gelukt" role="status">Opgeslagen. De volgende synchronisatie gebruikt de nieuwe bestemmingen.</p>}
+      {z.opgeslagen && <p className="gelukt" role="status">Opgeslagen.{z.getest ? ' De nieuwe verbinding is getest en werkt; hij wordt nu gesynchroniseerd.' : ' De volgende synchronisatie gebruikt de nieuwe instellingen.'}</p>}
+      {z.fout && <p className="fout" role="alert">Niet opgeslagen: {z.fout === 'adres' ? 'een adres begint met http:// of https://.' : z.fout === 'verbinding' ? 'onbekend type verbinding.' : z.fout === 'soort' ? 'onbekende soort inhoud.' : `de nieuwe verbinding werkt niet (${String(z.melding ?? '').slice(0, 200)}). Er is niets veranderd.`}</p>}
       <dl className="cijfers">
         <div><dt>Status</dt><dd className={gz.status === 'storing' ? 'fout' : ''}>{gz.tekst}</dd></div>
         <div><dt>Laatst gelukt</dt><dd>{b.laatste_succes ? wanneer(new Date(b.laatste_succes).toISOString()) : '–'}</dd></div>
@@ -39,20 +40,33 @@ export default async function Bron({ params, searchParams }: { params: Promise<{
         {b.nieuwste && <> · nieuwste gegevens {wanneer(new Date(b.nieuwste).toISOString())}</>}</p>
 
       <section className="sectie">
-        <h2>Bestemmingen</h2>
+        <h2>{beheer ? 'Aanpassen' : 'Bestemmingen'}</h2>
         {beheer ? (
           <BewaarFormulier action={bestemmingenOpslaan} className="formulier blok">
             <input type="hidden" name="id" value={b.id} />
-            {PASSEND[b.inhoudtype].map((best) => (
-              <label key={best} className="keuze"><input type="checkbox" name={`best_${best}`} defaultChecked={!!aan.get(best)?.aan} /><span>{BESTEMMINGEN[best]}{aan.get(best)?.aanbevolen ? ' · aanbevolen' : ''}</span></label>
-            ))}
+            <label>Adres<input name="adres" type="url" inputMode="url" required maxLength={500} defaultValue={String(d.config.url ?? b.feed_url)} /></label>
+            <label>Type verbinding<select name="connector" defaultValue={b.connector}>
+              {Object.entries(CONNECTOR_NAMEN).map(([k, naam]) => <option key={k} value={k}>{naam}</option>)}
+            </select></label>
+            <label>Soort inhoud<select name="inhoudtype" defaultValue={b.inhoudtype}>
+              {Object.entries(INHOUDTYPE_NAAM).map(([k, naam]) => <option key={k} value={k}>{naam}</option>)}
+            </select></label>
+            <p className="zacht" style={{ margin: 0 }}>Een nieuw adres of een ander type verbinding wordt eerst getest. Werkt het niet, dan blijft alles zoals het was.{b.herkomst === 'bestand' ? ' Na aanpassen blijft jouw adres staan, ook als de standaardconfiguratie verandert.' : ''}</p>
+            <fieldset className="filtergroep"><legend>Waar verschijnt het?</legend>
+              {PASSEND[b.inhoudtype].map((best) => (
+                <label key={best} className="keuze"><input type="checkbox" name={`best_${best}`} defaultChecked={!!aan.get(best)?.aan} /><span>{BESTEMMINGEN[best]}{aan.get(best)?.aanbevolen ? ' · aanbevolen' : ''}</span></label>
+              ))}
+            </fieldset>
+            <p className="zacht" style={{ margin: 0 }}>Wijzig je de soort inhoud, kies dan na opslaan opnieuw waar het verschijnt. Aan betekent: mag hier verschijnen; per item beslist de inhoud (bijvoorbeeld alleen grote actuele afsluitingen naar Vandaag → Lokaal).</p>
             {b.inhoudtype === 'evenementen' && (
               <label>Categorie (override)<select name="categorie" defaultValue={aan.get('agenda-evenementen')?.categorie ?? ''}><option value="">Automatisch per item</option>{EVENEMENT_CATEGORIEEN.map((c) => <option key={c}>{c}</option>)}</select></label>
             )}
             <label>Synchroniseren elke (minuten)<input type="number" name="interval" min={1} max={10080} defaultValue={interval} /></label>
-            <p className="zacht" style={{ margin: 0 }}>Aan betekent: mag hier verschijnen. Per item beslist de inhoud (bijvoorbeeld alleen grote actuele afsluitingen naar Vandaag → Lokaal).</p>
           </BewaarFormulier>
-        ) : <p className="zacht">{b.bestemmingen.map((x) => BESTEMMINGEN[x] ?? x).join(', ') || 'Geen'}. Alleen een beheerder wijzigt bestemmingen.</p>}
+        ) : <>
+          <p className="zacht">{b.bestemmingen.map((x) => BESTEMMINGEN[x] ?? x).join(', ') || 'Geen'}.</p>
+          <p className="zacht">Adres, verbinding en bestemmingen aanpassen kan alleen een beheerder. Ben jij de eigenaar? Zet dan je inlog-e-mailadres in <code>NZ_BEHEERDERS</code> op de server (zie de handleiding voor de eigenaar).</p>
+        </>}
       </section>
 
       {beheer && (

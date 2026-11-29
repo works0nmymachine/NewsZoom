@@ -8,6 +8,9 @@ import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { bewaarKandidaten } from '../../scripts/bronnen/opslaan.mjs';
 import { beoordeel, ontdek, zoekOrganisatie } from '../../scripts/bronnen/ontdekking.mjs';
+import { standaardBronnen } from '../../scripts/bronnen/standaard.mjs';
+import feedsJson from '../../data/feeds.json';
+import registerJson from '../../data/bronnenregister.json';
 import { aanbevelingen, routeer, STANDAARD_GEBIED } from '../../scripts/bronnen/routering.mjs';
 import { bronnenAanDeBeurt, syncBron, wachtMinuten } from '../../scripts/bronnen/sync.mjs';
 import { registerSuggesties, slaAiSuggestiesOp } from '../../scripts/bronnen/suggesties.mjs';
@@ -137,6 +140,13 @@ describe('connectoren en ontdekking (puur)', () => {
     const ndw = zoekOrganisatie({ naam: 'NDW', url: undefined });
     expect(ndw?.naam).toBe('Rijkswaterstaat');
     expect(ndw?.via).toMatch(/^NDW/);
+  });
+  it('standaardbronnen in feeds.json verwijzen naar bestaande koppelingen met passende bestemmingen', () => {
+    const lijst = standaardBronnen(feedsJson.standaardbronnen, registerJson.organisaties);
+    expect(lijst.length).toBeGreaterThanOrEqual(6);
+    expect(lijst.filter((s) => s.inhoudtype === 'verkeer').length).toBeGreaterThanOrEqual(3);
+    expect(() => standaardBronnen([{ id: 'x', organisatie: 'Bestaat niet', feed: 'y', bestemmingen: [] }], registerJson.organisaties)).toThrow();
+    expect(() => standaardBronnen([{ id: 'x', organisatie: 'Pathé', feed: 'Films in Pathé Tuschinski', bestemmingen: ['vandaag-wereld'] }], registerJson.organisaties)).toThrow();
   });
   it('exacte naam gaat voor een deel van een naam: I amsterdam is niet RAI Amsterdam', () => {
     expect(zoekOrganisatie({ naam: 'I amsterdam', url: undefined })?.naam).toBe('I amsterdam');

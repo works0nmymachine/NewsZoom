@@ -63,6 +63,12 @@ Gecontroleerd op 28 november 2026. Deze bronnen staan wel in de voorbeeldset en 
 - **Bestemmingen** (`nz_bron_bestemmingen`): per bron aan of uit, met aanbeveling en reden. Per item beslist `scripts/bronnen/routering.mjs` op inhoud. Verkeer wordt bij het lezen opnieuw gerouteerd, omdat de status met de tijd verandert.
 - **Sync** (`scripts/bronnen/sync.mjs`): per bron een interval, geschiedenis in `nz_bron_syncs`, backoff bij fouten, melding na drie fouten, momentopnames (wat niet meer in de feed staat is opgeheven), ontdubbeling over aanbieders (NDW-referentie of zelfde plek, dag en soort).
 
+## Standaardbronnen
+
+Verkeer, evenementen en films staan net als de nieuwsfeeds vast in `data/feeds.json` (`standaardbronnen`), met een verwijzing naar de koppeling in `data/bronnenregister.json`. De worker maakt ze aan bij elke ronde en keurt de uitgever goed (een afwijzing blijft staan). Nu: NDW actueel beeld, NDW afsluitingen en NDW planning (Rijkswaterstaat), Evenementen van de Gemeente Amsterdam, RAI-agenda en Pathé Tuschinski. Niet standaard: Melkweg (botcontrole), NS en TMDB (vragen een API-key).
+
+Heeft iemand dezelfde koppeling al zelf toegevoegd, dan komt er geen tweede. Pauzeren, interval en bestemmingen die in de app zijn aangepast blijven staan. Een beheerder kan per bron ook adres, type verbinding en soort inhoud wijzigen; de nieuwe verbinding wordt eerst getest, en daarna overschrijft de worker dat adres niet meer (`handmatig`, migratie `0017`).
+
 ## Blokkades (29 november 2026)
 
 - **Melkweg** zet een botcontrole (AWS WAF) voor automatische verzoeken. NewsZoom omzeilt die niet; de bron staat dan als storing met die reden. Zonder officiële feed of afspraak met Melkweg komt deze bron niet terug.

@@ -1,5 +1,14 @@
 {
   "toelichting": "Bronnen die de ingest-worker periodiek ophaalt. reikwijdte bepaalt waar berichten verschijnen; gebied bij lokaal; taal nl of en; uitgever groepeert feeds van dezelfde redactie (NOS, NU.nl, AD), zodat ze niet als aparte bronnen tellen. negeer: titelpatronen (regex) of feedcategorieën die niet worden opgeslagen, zoals puzzels en aanbiedingen. Bronnen zonder werkende feed (AT5, gemeente Amsterdam) staan niet hier maar in de voorbeeldset en docs/BRONNEN.md.",
+  "standaardbronnen_toelichting": "Verkeer, evenementen en films die de worker standaard koppelt. organisatie en feed verwijzen naar data/bronnenregister.json (daar staat de technische koppeling); bestemmingen: waar het verschijnt. In de app kun je ze pauzeren of de bestemmingen aanpassen; dat blijft staan.",
+  "standaardbronnen": [
+    { "id": "std-ndw-actueel", "organisatie": "Rijkswaterstaat", "feed": "Actuele verkeerssituatie (afsluitingen, werkzaamheden, ongevallen)", "bestemmingen": ["agenda-verkeer", "vandaag-lokaal", "vandaag-nederland"] },
+    { "id": "std-ndw-afsluitingen", "organisatie": "Rijkswaterstaat", "feed": "Tijdelijke verkeersmaatregelen: afsluitingen", "bestemmingen": ["agenda-verkeer"] },
+    { "id": "std-ndw-planning", "organisatie": "Rijkswaterstaat", "feed": "Planning wegwerkzaamheden en evenementen", "bestemmingen": ["agenda-verkeer"] },
+    { "id": "std-amsterdam-evenementen", "organisatie": "Gemeente Amsterdam", "feed": "Evenementen (open data)", "bestemmingen": ["agenda-evenementen"] },
+    { "id": "std-rai-agenda", "organisatie": "RAI Amsterdam", "feed": "Agenda (beurzen, congressen, shows)", "bestemmingen": ["agenda-evenementen"] },
+    { "id": "std-pathe-tuschinski", "organisatie": "Pathé", "feed": "Films in Pathé Tuschinski", "bestemmingen": ["agenda-films"] }
+  ],
   "bronnen": [
     {
       "id": "nos",
