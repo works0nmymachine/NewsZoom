@@ -528,6 +528,8 @@ form[data-gewijzigd="ja"] { outline: 2px dashed color-mix(in srgb, var(--accent)
 .bron-rij:first-child { border-top: 0; }
 .bron-naam { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 0.92rem; color: var(--tekst); text-decoration: none; }
 .bron-aantal { color: var(--zacht); font-size: 0.8rem; white-space: nowrap; }
+.verhaal-keuze-tekst { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
+.verhaal-keuze-tekst a { font-weight: 600; font-size: 0.92rem; color: var(--tekst); text-decoration: none; overflow-wrap: anywhere; }
 .bronstatus { margin-top: 1rem; font-size: 0.85rem; }
 .kaart-uitleg { color: var(--zacht); font-size: 0.82rem; margin: 0.2rem 0 0; }
 

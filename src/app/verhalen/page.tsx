@@ -12,7 +12,7 @@ const REIK: Record<string, string> = { nederland: 'Nederland', wereld: 'Wereld',
 
 /**
  * Alle verhalen die als label boven berichten staan (zoals "Oorlog in Oekraïne"): wat erin zit, hoeveel berichten
- * er nu bij horen, en bewerken of verwijderen. Gevolgde verhalen van jezelf staan onder Volgen.
+ * er nu bij horen, en bewerken of verwijderen. Volgen gebeurt in Mijn Nieuws.
  */
 export default async function Verhalen({ searchParams }: { searchParams: Promise<{ verwijderd?: string }> }) {
   const z = await searchParams;
@@ -30,8 +30,8 @@ export default async function Verhalen({ searchParams }: { searchParams: Promise
   const lijst = [...i.verhalen.values()].sort((a, b) => (aantal.get(b.id) ?? 0) - (aantal.get(a.id) ?? 0) || a.titel.localeCompare(b.titel));
   return (
     <main className="pagina">
-      <Kop titel="Verhalen" sub={`${lijst.length} verhalen als label boven berichten`} terug="/instellingen" />
-      <p className="zacht">Een verhaal zet een label (zoals <strong>Oorlog in Oekraïne</strong>) boven berichten die de trefwoorden bevatten, en heeft een eigen pagina met achtergrond. Verhalen die je zelf volgt, staan onder <Link href="/volgen">Volgen</Link>.</p>
+      <Kop titel="Verhalen" sub={`${lijst.length} verhalen als label boven berichten`} terug="/mijn-nieuws#verhalen" />
+      <p className="zacht">Een verhaal zet een label (zoals <strong>Oorlog in Oekraïne</strong>) boven berichten die de trefwoorden bevatten, en heeft een eigen pagina met achtergrond. Volgen doe je in <Link href="/mijn-nieuws#verhalen">Mijn Nieuws</Link>.</p>
       {z.verwijderd && <p className="gelukt" role="status">Verhaal verwijderd. Het label verschijnt niet meer; herstellen kan hieronder.</p>}
       <ul className="bron-rijen">
         {lijst.map((v) => (

@@ -5,6 +5,7 @@ import { verhaallijnenVan } from '@/lib/profiel';
 import { BerichtKaart } from '@/components/bericht-kaart';
 import { Kop } from '@/components/kop';
 import { VerhaalKaart } from '@/components/verhaal-kaart';
+import { VerhaalVolgChip } from '@/components/verhaal-volg-chip';
 import { pool } from '@/lib/db';
 import { beoordeel, gevolgd } from '@/lib/filters';
 import type { Item } from '@/lib/inhoud';
@@ -32,6 +33,12 @@ export default async function MijnNieuws({ searchParams }: { searchParams: Zoek 
   const verhalen = [...inhoud.verhalen.values()].filter((v) => gevolgd({ verhaal: v.id, onderwerpen: v.onderwerpen, bron: '' }, regels));
   const volgOnderwerpen = regels.filter((r) => r.doelSoort === 'onderwerp' && r.actie === 'meer');
   const volgVerhaalIds = new Set(verhalen.map((v) => v.id));
+  // Alle verhalen om uit te kiezen: de drukste (meeste berichten deze week) eerst.
+  const perVerhaal = new Map<string, number>();
+  for (const i of inhoud.items) if (i.verhaal && i.herkomst === 'feed') perVerhaal.set(i.verhaal, (perVerhaal.get(i.verhaal) ?? 0) + 1);
+  const verborgenVerhalen = new Set(regels.filter((r) => r.doelSoort === 'verhaal' && r.actie === 'verbergen').map((r) => r.doelId));
+  const kiesbaar = [...inhoud.verhalen.values()].filter((v) => !volgVerhaalIds.has(v.id))
+    .sort((a, b) => (perVerhaal.get(b.id) ?? 0) - (perVerhaal.get(a.id) ?? 0) || a.titel.localeCompare(b.titel));
   // Wat je filters wegdrukken (laatste twee dagen): hier zichtbaar, zodat niets ongemerkt verdwijnt.
   const grens = new Date(new Date().getTime() - 2 * 86_400_000).toISOString();
   const verborgen = inhoud.items.filter((i) => i.herkomst === 'feed' && i.gepubliceerd >= grens && !beoordeel(i, regels).zichtbaar)
@@ -74,14 +81,37 @@ export default async function MijnNieuws({ searchParams }: { searchParams: Zoek 
         </section>
       )}
 
-      <section className="sectie">
-        <h2>Gevolgde verhalen</h2>
-        {verhalen.length === 0 && <p className="leeg">Je volgt nog geen verhaal. Open een verhaal en kies <strong>Volg dit verhaal</strong>, of kies bij een bericht ⋯ → <strong>Meer</strong>.</p>}
+      <section className="sectie" id="verhalen">
+        <div className="sectie-kop"><h2>Gevolgde verhalen</h2><Link href="/verhalen">Beheren</Link></div>
+        {verhalen.length === 0 && <p className="leeg">Je volgt nog geen verhaal. Kies er hieronder een.</p>}
         {verhalen.map((v) => {
           const vorig = gelezen.get(v.id);
           const sinds = vorig ? inhoud.items.filter((i) => i.verhaal === v.id && new Date(i.gepubliceerd) > vorig).length : 0;
-          return <VerhaalKaart key={v.id} verhaal={v} inhoud={inhoud} sinds={sinds} />;
+          return (
+            <div key={v.id}>
+              <VerhaalKaart verhaal={v} inhoud={inhoud} sinds={sinds} />
+              <p className="snel-links"><VerhaalVolgChip id={v.id} naam={v.titel} volgt /></p>
+            </div>
+          );
         })}
+        {kiesbaar.length > 0 && (
+          <details className="blok" open={verhalen.length === 0}>
+            <summary><strong>Verhalen kiezen</strong> <span className="zacht">({kiesbaar.length})</span></summary>
+            <p className="zacht">Een verhaal is een lopend onderwerp; het gele label boven een bericht. Volg je het, dan staat het hier met wat er nieuw is.</p>
+            <ul className="bron-rijen">
+              {kiesbaar.map((v) => (
+                <li key={v.id} className="bron-rij verhaal-keuze">
+                  <span className="verhaal-keuze-tekst">
+                    <Link href={`/verhaal/${encodeURIComponent(v.id)}`}>{v.titel}</Link>
+                    <span className="bron-aantal">{perVerhaal.get(v.id) ?? 0} berichten deze week{verborgenVerhalen.has(v.id) ? ' · verborgen' : ''}</span>
+                  </span>
+                  <VerhaalVolgChip id={v.id} naam={v.titel} volgt={false} />
+                </li>
+              ))}
+            </ul>
+            <p className="zacht"><Link href="/verhalen">Verhalen beheren</Link>: titel, trefwoorden en gebied aanpassen, of een verhaal verwijderen.</p>
+          </details>
+        )}
       </section>
 
       {(volgOnderwerpen.length > 0 || losseBerichten.length > 0) && (

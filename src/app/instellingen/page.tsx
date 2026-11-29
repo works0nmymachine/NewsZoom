@@ -126,7 +126,6 @@ export default async function Instellingen({ searchParams }: { searchParams: Pro
           <li><Link className="menu-item" href="/filters"><Icoon naam="filter" />Mijn filters</Link></li>
           <li><Link className="menu-item" href="/start"><Icoon naam="ster" />Onderwerpen opnieuw kiezen</Link></li>
           <li><Link className="menu-item" href="/bronnen"><Icoon naam="bronnen" />Bronnen per doel: status en toevoegen</Link></li>
-          <li><Link className="menu-item" href="/verhalen"><Icoon naam="volgen" />Verhalen (labels zoals Oorlog in Oekraïne): bekijken en bewerken</Link></li>
         </ul>
       </section>
 
