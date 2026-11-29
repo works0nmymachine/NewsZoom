@@ -99,7 +99,14 @@ export const ONDERWERPEN: OnderwerpDef[] = [
       'wildfire', 'aardbeving', 'earthquake', 'natuurijs'],
   },
   {
-    id: 'cultuur', naam: 'Cultuur', categorie: ['cultuur', 'culture', 'entertainment', 'showbizz', 'muziek', 'film', 'media', 'arts'],
+    // Showbizz los van cultuur: zo kun je roddels en realitytelevisie afwijzen zonder kunst, muziek en boeken kwijt te raken.
+    id: 'showbizz', naam: 'Showbizz', categorie: ['showbizz', 'shownieuws', 'entertainment', 'celebrities', 'celebrity', 'royals'],
+    termen: ['Shownieuws', 'RTL Boulevard', 'Vandaag Inside', 'Beau$', 'BN\'er', 'BN’er', 'BN\'ers', 'realityster', 'realityserie', 'reality-ster',
+      'influencer', 'celebrity', 'celebrities', 'beroemdheid', 'Kardashian', 'Hollywood', 'De Slimste Mens', 'Wie is de Mol', 'Boer zoekt Vrouw',
+      'Big Brother', 'Love Island', 'GTST', 'Linda de Mol', 'Gordon$', 'roddel', 'gossip', 'paparazzi', 'Privé$'],
+  },
+  {
+    id: 'cultuur', naam: 'Cultuur', categorie: ['cultuur', 'culture', 'muziek', 'film', 'media', 'arts'],
     termen: ['film$', 'films$', 'movie', 'bioscoop', 'cinema', 'muziek', 'music', 'concert', 'festival', 'album', 'zanger', 'zangeres',
       'singer', 'theater', 'museum', 'tentoonstelling', 'exhibition', 'kunstenaar', 'artist', 'schrijver', 'auteur', 'author$', 'authors$', 'nl:roman$',
       'boek$', 'boeken$', 'Songfestival', 'Eurovisie', 'Eurovision', 'televisie', 'Netflix', 'Oscar', 'Grammy', 'acteur', 'actrice',

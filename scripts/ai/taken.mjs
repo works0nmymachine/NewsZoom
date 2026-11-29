@@ -51,7 +51,7 @@ export const TAKEN = [
     id: 'voorkeuren', naam: 'Voorkeuren leren', doel: 'Vat expliciete en impliciete signalen samen tot inspecteerbare voorkeuren.',
     niveau: 'zuinig', trigger: 'Periodiek', essentieel: false, maxZoek: 0,
     standaard: { aan: true, modus: 'automatisch', budget_usd: 0.25, max_uitvoer: 1500, trigger: { interval_minuten: 1440, min_signalen: 10 } },
-    instructies: 'Leid maximaal 8 voorkeuren af. Expliciete signalen wegen zwaarder dan openen. Leid geen algemene afkeer af van één afgewezen verhaal. Gewicht van −1 (minder) tot 1 (meer).',
+    instructies: 'Leid maximaal 8 voorkeuren af. Expliciete signalen wegen zwaarder dan openen. Leid geen algemene afkeer af van één afgewezen verhaal of van afgewezen losse berichten: een afgewezen bericht zegt niets over het hele onderwerp. Alleen als de lezer een onderwerp zelf afwees, telt dat. Gewicht van −1 (minder) tot 1 (meer).',
     formaat: '{"voorkeuren":[{"scope":"term","doel":"…","gewicht":0.5,"uitleg":"…"}]}',
   },
   {

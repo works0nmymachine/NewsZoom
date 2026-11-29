@@ -64,7 +64,8 @@ export function BerichtKaart({ item, inhoud, regels, ook = [], b, reden, nieuwSi
   // Adaptieve snelkoppelingen: alleen acties die de lezer zelf vaak gebruikt, op vaste posities.
   const Snel = ({ actie }: { actie: string }) => {
     if (actie === 'leuk') return <SignaalKnop klein soort="leuk" scope={scope.scope} doel={scope.doel} naam={scope.naam} label="Interessant" scherm={scherm} actie="leuk" />;
-    if (actie === 'niet_interessant') return <SignaalKnop klein soort="niet_interessant" scope={scope.scope} doel={scope.doel} naam={scope.naam} label="Niet interessant" scherm={scherm} actie="niet_interessant" />;
+    // Snelknop: alleen dit bericht. Een heel onderwerp, verhaal of bron afwijzen kies je bewust via ⋯.
+    if (actie === 'niet_interessant') return <SignaalKnop klein soort="niet_interessant" scope="artikel" doel={item.id} naam="dit bericht" label="Niet interessant" scherm={scherm} actie="niet_interessant" />;
     if (actie === 'achtergrond' && !verhaal) return <GebruikLink className="snelknop" scherm={scherm} actie="achtergrond" href={`/achtergrond/${encodeURIComponent(item.id)}`}>Achtergrond</GebruikLink>;
     if (actie === 'samenvatten' && feedNr && !item.aiSamenvatting) return (
       <form action={samenvattingAanvragen}><input type="hidden" name="artikel" value={item.id} /><input type="hidden" name="terug" value="/" /><input type="hidden" name="scherm" value={scherm} /><button className="snelknop">Samenvatten</button></form>
@@ -100,6 +101,7 @@ export function BerichtKaart({ item, inhoud, regels, ook = [], b, reden, nieuwSi
       </section>
       <section className="paneel-sectie">
         <h4>Niet interessant</h4>
+        <p className="zacht">Alleen dit bericht, of bewust een heel verhaal, onderwerp of bron.</p>
         <div className="knoppenrij">
           <SignaalKnop soort="niet_interessant" scope="artikel" doel={item.id} naam="dit bericht" label="Dit bericht" scherm={scherm} actie="niet_interessant" />
           {verhaal && <SignaalKnop soort="niet_interessant" scope="verhaal" doel={verhaal.id} naam="dit verhaal" label="Dit verhaal" scherm={scherm} actie="niet_interessant" />}

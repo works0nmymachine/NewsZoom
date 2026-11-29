@@ -97,3 +97,15 @@ describe('taalgebonden termen', () => {
     expect(ids(herkenOnderwerpen({ titel: 'Apple launches new brand campaign', samenvatting: '', reikwijdte: 'wereld', taal: 'en' }))).not.toContain('veiligheid');
   });
 });
+
+describe('showbizz los van cultuur', () => {
+  const ids = (titel: string, samenvatting = '') => herkenOnderwerpen({ titel, samenvatting, reikwijdte: 'nederland', taal: 'nl' }).map((h) => h.id);
+  it('shownieuws wordt showbizz', () => {
+    expect(ids('Shownieuws: BN\'er en realityster gaan uit elkaar')).toContain('showbizz');
+  });
+  it('een tentoonstelling blijft cultuur, geen showbizz', () => {
+    const r = ids('Rijksmuseum opent grote tentoonstelling over Vermeer', 'De kunstenaar staat centraal.');
+    expect(r).toContain('cultuur');
+    expect(r).not.toContain('showbizz');
+  });
+});
