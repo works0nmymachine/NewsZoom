@@ -4,7 +4,7 @@
 // ingebedde JSON) → gangbare paden. Zonder kandidaten kan de AI-functie Diepgaand onderzoek zoeken (op verzoek).
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { CONNECTOREN, jsonLdObjecten, vindLijst } from '../connectors/index.mjs';
+import { CONNECTOREN, geblokkeerd, jsonLdObjecten, vindLijst } from '../connectors/index.mjs';
 import { lijktFeed, vindFeedLinks } from '../veilig-ophalen.mjs';
 import { domeinVan } from '../nieuws/normaliseer.mjs';
 import { aanbevelingen } from './routering.mjs';
@@ -71,6 +71,7 @@ export async function testKandidaat(k, ctx) {
 export async function kandidatenUitAdres(url, ctx) {
   const r = await ctx.ophalen(url, { headers: { accept: '*/*' }, maxBytes: 4_000_000 });
   if (r.status >= 400) throw new Error(`HTTP ${r.status} bij ${url}`);
+  if (geblokkeerd(r)) throw new Error('De site blokkeert automatische toegang (botcontrole); NewsZoom omzeilt dat niet');
   const body = String(r.body ?? '');
   const type = String(r.headers?.['content-type'] ?? '');
   const basis = r.url ?? url;

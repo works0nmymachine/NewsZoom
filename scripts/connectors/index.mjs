@@ -33,8 +33,15 @@ async function tekstVan(ctx, url, extraKop = {}) {
   const r = await ctx.ophalen(url, { headers: { ...KOP, ...extraKop } });
   if (r.status === 401 || r.status === 403) throw new Error(`HTTP ${r.status}: toegang geweigerd (key of toestemming nodig)`);
   if (r.status === 429) throw new Error('HTTP 429: te veel verzoeken (limiet van de aanbieder)');
+  if (geblokkeerd(r)) throw new Error('De site blokkeert automatische toegang (botcontrole); NewsZoom omzeilt dat niet');
   if (r.status < 200 || r.status >= 300) throw new Error(`HTTP ${r.status}`);
   return { body: r.body, url: r.url, headers: r.headers };
+}
+
+/** Een botcontrole (bijvoorbeeld AWS WAF of Cloudflare) in plaats van de pagina zelf. */
+export function geblokkeerd(r) {
+  const h = r.headers ?? {};
+  return !!h['x-amzn-waf-action'] || h['cf-mitigated'] === 'challenge' || (r.status === 202 && !String(r.body ?? '').trim());
 }
 
 // ---------- RSS en Atom ----------

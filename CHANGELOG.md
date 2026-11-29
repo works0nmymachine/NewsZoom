@@ -48,6 +48,9 @@ Niet uitgerold. Migraties `0009_bronnen_agenda_rls.sql` en `0010_sortering_belan
 - **Niet interessant**: de snelknop op een kaart geldt nu alleen voor dat bericht, niet meer voor het hele onderwerp of verhaal (dat kies je bewust via ⋯). Nieuw onderwerp **Showbizz**, los van Cultuur. Voorkeuren leren leidt geen afkeer van een onderwerp af uit losse afgewezen berichten.
 - **Agenda**: naast de datum een context als vandaag, morgen, dit weekend, volgende week, over 2 weken, nu (nog 3 dagen) of sinds vorige week.
 
+- **Evenement openen**: een detailpagina met datum en context, categorie en genres, waar (met adres als de site dat geeft), prijs, beschrijving, en de knoppen Website en tickets, Bekijk in Maps en In je agenda zetten (.ics). Extra beschrijving en prijs komen van de evenementpagina zelf als die dat toelaat.
+- **Bronnen**: een botcontrole van een site geldt als storing ("de site blokkeert automatische toegang") in plaats van een lege lijst; NewsZoom omzeilt die niet. Melkweg doet dat sinds 29 november. Pathé: nieuw adres van Tuschinski (migratie `0016`).
+
 ### Overig
 - Sortering Belang naast Nieuwste en Meest relevant; sectie Technologie standaard (ingeklapt); leespositie op Vandaag terug na terugnavigeren.
 - Meldingen: breaking news (opt-in, hooguit 3 per dag), budget, bronstoringen.

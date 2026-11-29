@@ -79,7 +79,7 @@
         { "naam": "Agenda", "aanbieder": "Melkweg (website)", "connector": "json", "inhoudtype": "evenementen", "interval": 1440,
           "config": { "url": "https://www.melkweg.nl/nl/agenda", "html": true, "url_basis": "https://www.melkweg.nl", "locatie": "Melkweg", "plaats": "Amsterdam", "lat": 52.3646, "lon": 4.8812 } }
       ],
-      "meldingen": ["Gegevens uit de agendapagina (ingebedde JSON), geen officiële API. Controleer de gebruiksvoorwaarden van de site."]
+      "meldingen": ["Gegevens uit de agendapagina (ingebedde JSON), geen officiële API. Controleer de gebruiksvoorwaarden van de site.", "Sinds 29 november 2026 zet Melkweg een botcontrole (AWS WAF) voor automatische verzoeken; NewsZoom omzeilt die niet. Zolang die er staat, werkt deze koppeling niet."]
     },
     {
       "naam": "RAI Amsterdam",
@@ -127,7 +127,7 @@
       "taal": "nl",
       "feeds": [
         { "naam": "Films in Pathé Tuschinski", "aanbieder": "Pathé (website, schema.org)", "connector": "jsonld", "inhoudtype": "films", "interval": 1440,
-          "config": { "url": "https://www.pathe.nl/bioscoop/tuschinski", "locatie": "Pathé Tuschinski", "plaats": "Amsterdam", "max_volgen": 25 } }
+          "config": { "url": "https://www.pathe.nl/nl/bioscopen/koninklijk-theater-tuschinski", "locatie": "Pathé Tuschinski", "plaats": "Amsterdam", "max_volgen": 25 } }
       ],
       "meldingen": ["Filmgegevens uit schema.org; voorstellingstijden staan er niet in en worden niet getoond."]
     },

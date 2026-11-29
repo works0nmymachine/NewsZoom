@@ -62,3 +62,8 @@ Gecontroleerd op 28 november 2026. Deze bronnen staan wel in de voorbeeldset en 
 - **Testen**: elke koppeling wordt echt opgehaald (via de SSRF-veilige ophaler), met voorbeelden, kwaliteit (titel, datum, link) en versheid. Verouderde data (zoals de evenementen-opendata van Amsterdam, laatst 2022) krijgt het oordeel *verouderd*.
 - **Bestemmingen** (`nz_bron_bestemmingen`): per bron aan of uit, met aanbeveling en reden. Per item beslist `scripts/bronnen/routering.mjs` op inhoud. Verkeer wordt bij het lezen opnieuw gerouteerd, omdat de status met de tijd verandert.
 - **Sync** (`scripts/bronnen/sync.mjs`): per bron een interval, geschiedenis in `nz_bron_syncs`, backoff bij fouten, melding na drie fouten, momentopnames (wat niet meer in de feed staat is opgeheven), ontdubbeling over aanbieders (NDW-referentie of zelfde plek, dag en soort).
+
+## Blokkades (29 november 2026)
+
+- **Melkweg** zet een botcontrole (AWS WAF) voor automatische verzoeken. NewsZoom omzeilt die niet; de bron staat dan als storing met die reden. Zonder officiële feed of afspraak met Melkweg komt deze bron niet terug.
+- **Pathé** verhuisde Tuschinski naar `/nl/bioscopen/koninklijk-theater-tuschinski`; het oude adres geeft 403. Migratie `0016` zet een bestaande koppeling om.

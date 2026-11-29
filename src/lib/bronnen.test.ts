@@ -12,7 +12,7 @@ import { aanbevelingen, routeer, STANDAARD_GEBIED } from '../../scripts/bronnen/
 import { bronnenAanDeBeurt, syncBron, wachtMinuten } from '../../scripts/bronnen/sync.mjs';
 import { registerSuggesties, slaAiSuggestiesOp } from '../../scripts/bronnen/suggesties.mjs';
 import { parseDatex, verkeerStatus, wegenUit } from '../../scripts/connectors/datex2.mjs';
-import { parseIcs } from '../../scripts/connectors/index.mjs';
+import { geblokkeerd, parseIcs } from '../../scripts/connectors/index.mjs';
 import { meldBeheerders } from '../../scripts/nieuws/poort.mjs';
 import { bereik, binnenStraal, inBereik } from './agenda-filter';
 
@@ -142,6 +142,11 @@ describe('connectoren en ontdekking (puur)', () => {
     const nu = new Date('2026-11-28T00:00:00Z');
     expect(beoordeel([], nu).oordeel).toBe('leeg');
     expect(beoordeel([{ soort: 'artikel', titel: 'x', gepubliceerd: '2021-01-01T00:00:00Z', url: 'https://a' }], nu).oordeel).toBe('verouderd');
+  });
+  it('een botcontrole is een storing, geen lege lijst', () => {
+    expect(geblokkeerd({ status: 202, headers: { 'x-amzn-waf-action': 'challenge' }, body: '<html>' })).toBe(true);
+    expect(geblokkeerd({ status: 202, headers: {}, body: '' })).toBe(true);
+    expect(geblokkeerd({ status: 200, headers: {}, body: '<rss/>' })).toBe(false);
   });
   it('backoff verdubbelt tot hooguit een dag', () => {
     expect([0, 1, 2, 3].map((n) => wachtMinuten(5, n))).toEqual([5, 10, 20, 40]);
