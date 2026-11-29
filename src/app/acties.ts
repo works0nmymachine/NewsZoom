@@ -73,7 +73,7 @@ export async function gebiedKiezen(form: FormData) {
 export async function themaKiezen(form: FormData) {
   const thema = String(form.get('thema') ?? 'systeem');
   const jar = await cookies();
-  if (thema === 'licht' || thema === 'donker' || thema === 'zon') jar.set('nz_thema', thema, { path: '/', maxAge: 365 * 86400, sameSite: 'lax' });
+  if (thema === 'licht' || thema === 'donker' || thema === 'zon' || thema === 'systeem') jar.set('nz_thema', thema, { path: '/', maxAge: 365 * 86400, sameSite: 'lax' });
   else jar.delete('nz_thema');
   refresh();
 }
