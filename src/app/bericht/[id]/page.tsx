@@ -4,6 +4,7 @@ import { Icoon } from '@/components/iconen';
 import { Kop } from '@/components/kop';
 import { aiBeschikbaar } from '@/lib/achtergrond';
 import { pool } from '@/lib/db';
+import { bronnenoverzicht } from '@/lib/bronnenoverzicht.mjs';
 import { itemOpId } from '@/lib/feeds';
 import type { Item } from '@/lib/inhoud';
 import { paginaContext } from '@/lib/pagina';
@@ -67,6 +68,7 @@ export default async function Bericht({ params, searchParams }: { params: Promis
     }
   }
   const ids = groep.map((i) => feedId(i.id)).filter((x): x is string => !!x);
+  const feitenPerBron = meer ? bronnenoverzicht(groep, naamVan) : [];
 
   const ai = aiBeschikbaar();
   let samenvatting: { tekst: string; basis: string | null } | null = null;
@@ -110,7 +112,8 @@ export default async function Bericht({ params, searchParams }: { params: Promis
             <p className="zacht">{meer ? 'Berichten zijn door logica gebundeld. Een gezamenlijke AI-samenvatting wordt op de achtergrond gemaakt.' : 'AI-samenvatting wordt op de achtergrond gemaakt.'}</p>
           </> : meer ? <>
             <p className="zacht">Deze {groep.length} berichten zijn automatisch op basis van overeenkomsten in koppen en publicatietijden gegroepeerd, zonder AI.</p>
-            <p><strong>Nog geen gezamenlijke inhoudelijke samenvatting.</strong> Hieronder staan de oorspronkelijke berichten met bron en tijd.</p>
+            {feitenPerBron.length > 0 && <><p><strong>Bronnenoverzicht (zonder AI)</strong></p><ul>{feitenPerBron.map((regel, index) => <li key={index}><strong>{regel.bron}:</strong> {regel.tekst}</li>)}</ul></>}
+            <p className="zacht">Dit zijn letterlijke bronbeschrijvingen, geen onafhankelijke verificatie of gezamenlijke inhoudelijke samenvatting. De oorspronkelijke berichten staan hieronder.</p>
             {!ai && <p className="zacht">AI is niet ingesteld. Logische groepering werkt wel; inhoudelijk samenvatten nog niet.</p>}
             {taak?.status === 'mislukt' && <p className="zacht">AI-samenvatting niet gelukt: {taak.fout}</p>}
           </> : <>
