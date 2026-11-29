@@ -94,3 +94,11 @@ docker exec newszoom-app-1 node -e "const {Client}=require('pg');const c=new Cli
 - Openen van de berichtpagina start zelf geen nieuwe AI-samenvatting. Inhoudelijke samenvattingen ontstaan via de automatische rondes en de expliciete handmatige verversing.
 - **Vandaag** toont het tijdstip van de laatste afgeronde ronde met datum (Nederlandse tijd), de resterende AI-taken en of de ronde alleen zonder AI heeft gebundeld.
 - Let op: de onderliggende kopgebaseerde bundeling is conservatief en kan anders geformuleerde berichten missen. Er wordt niet beweerd dat bronnen het eens zijn of dat ze onafhankelijk zijn gecontroleerd.
+
+
+## Lokale tijd en zonafhankelijk thema
+
+- Op **Vandaag** toont `Laatste update` de kloktijd en datum in de taalnotatie en tijdzone van het **apparaat**. De server gebruikt als tijdelijke eerste weergave Nederlands en Amsterdamse tijd; daarna volgt de apparaatnotatie. Het tijdstip in de database blijft UTC (`timestamptz`).
+- De standaardweergave is **Automatisch op basis van zon**. Hiervoor gebruikt NewsZoom uitsluitend de coördinaten van het in de app gekozen **lokale nieuwsgebied** (bij ontbreken Amsterdam), niet de GPS-locatie. De zonsopkomst en zonsondergang worden lokaal met een astronomische benadering berekend, zonder API-kosten of locatiepermissie.
+- Bij het openen van de app berekent de server het thema al voor de eerste pagina. De browser controleert daarna elke minuut opnieuw en na terugkeer uit de achtergrond. Handmatig **Licht**, **Donker** en **Zoals systeem** blijven als expliciete keuzes beschikbaar.
+- Bij uitzonderlijke locaties zonder berekenbare opkomst/ondergang geldt de systeemvoorkeur. Wil je dat het thema van je **actuele GPS-positie** afhangt in plaats van je gekozen regio, dan vereist dat een afzonderlijke toestemmingsoptie; deze implementatie vraagt daar bewust niet om.
