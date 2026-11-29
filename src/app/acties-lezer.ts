@@ -457,3 +457,23 @@ export async function onderwerpInstructieOpslaan(form: FormData) {
   revalidatePath('/instellingen');
   redirect('/instellingen?instructie=1#ai-instructies');
 }
+
+/** Handmatig een nieuwe achtergrondronde aanvragen, los van het vaste 06/12/18-schema.
+ * De worker berekent bundels uit de actueel opgeslagen feeds; geen onbegrensde AI-aanroepen vanuit de browser.
+ */
+export async function samenvattingenVernieuwen() {
+  const g = await vereisGebruiker();
+  const r = await pool().query(
+    `INSERT INTO nz_samenvatting_rondes (soort, gebruiker)
+     SELECT 'handmatig', $1::uuid
+     WHERE NOT EXISTS (
+       SELECT 1 FROM nz_samenvatting_rondes
+       WHERE gebruiker = $1 AND soort = 'handmatig'
+       AND aangevraagd_at > now() - interval '5 minutes'
+     )
+     RETURNING id`,
+    [g.id],
+  );
+  revalidatePath('/');
+  redirect(r.rowCount ? '/?samenvatting=ingepland' : '/?samenvatting=recent');
+}
