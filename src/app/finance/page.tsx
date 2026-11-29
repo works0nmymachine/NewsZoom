@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { FinanceNieuws } from '@/components/finance-nieuws';
 import { watchlistActie } from '@/app/acties';
 import { Kop } from '@/components/kop';
 import { inhoudMetFeeds, versheid } from '@/lib/feeds';
@@ -44,6 +45,7 @@ export default async function FinancePagina() {
   return (
     <main className="pagina">
       <Kop titel="Finance" sub="Koersen met het nieuws eromheen" versheid={vers} />
+      <FinanceNieuws scope={{ soort: 'algemeen', id: 'algemeen', naam: 'Financieel nieuws' }} gebruiker={g.id} terug="/finance" />
 
       {mb.week ? (
         <section className="sectie blok">
