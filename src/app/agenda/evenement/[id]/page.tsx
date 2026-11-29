@@ -48,7 +48,8 @@ export default async function Evenement({ params }: { params: Promise<{ id: stri
 
   return (
     <main className="pagina">
-      <Kop titel={film ? 'Film' : 'Evenement'} terug={film ? '/agenda/films' : (cat in CATEGORIE_NAAM ? `/agenda/uit?cat=${encodeURIComponent(cat)}` : '/agenda/uit')} />
+      <Kop titel={film ? 'Film' : 'Evenement'} pad={[{ naam: 'Uitgaan', href: '/agenda/uit' },
+        film ? { naam: 'Films', href: '/agenda/films' } : cat in CATEGORIE_NAAM ? { naam: CATEGORIE_NAAM[cat], href: `/agenda/uit?cat=${encodeURIComponent(cat)}` } : { naam: 'Alles', href: '/agenda/uit?cat=alle' }]} />
       <article className="bericht evenement-detail" data-cat={film ? 'film' : cat}>
         <p className="evenement-datum">
           <DatumContext start={start} eind={film && db?.categorie === 'release' ? null : eind} />

@@ -17,3 +17,7 @@ export function past(tekst: string, i: Pick<Interesse, 'naam' | 'zoektermen' | '
   if (!zoek.some((t) => woord(t).test(tekst))) return false;
   return !i.uitsluitingen.some((t) => woord(t).test(tekst));
 }
+
+/** De tekst waarop een interesse zoekt: kop, samenvatting en ook de bron (een bericht van de Databricks-blog hoort bij Databricks). */
+export const interesseTekst = (i: { titel: string; samenvatting: string; nieuw?: string; uitgever?: string; bron: string }) =>
+  `${i.titel} ${i.samenvatting} ${i.nieuw ?? ''} ${i.uitgever ?? ''} ${i.bron.replace(/-/g, ' ')}`;

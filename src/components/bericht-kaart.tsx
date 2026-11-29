@@ -6,6 +6,7 @@ import type { Persoonlijk } from '@/lib/persoonlijk';
 import { SNELACTIES } from '@/lib/snelkoppelingen';
 import type { Herkomst } from '@/lib/herkenning';
 import type { Item, Samengevoegd } from '@/lib/inhoud';
+import { metPad, type Kruimel } from '@/lib/kruimels';
 import { beschrijfRegel, wanneer, wanneerKort } from '@/lib/weergave';
 import { Icoon } from './iconen';
 import { KaartMenu, RegelKnoppen, type Doel } from './kaart-menu';
@@ -17,6 +18,7 @@ type Props = {
   toonVerhaal?: boolean; compact?: boolean; tochGetoond?: boolean; toonCategorie?: boolean;
   p?: Persoonlijk; bevestiging?: Bevestiging; snel?: string[]; scherm?: string; afbeeldingen?: boolean;
   lijnen?: { id: string; titel: string }[]; // gevolgde verhaallijnen waar dit bericht aan gekoppeld is
+  pad?: Kruimel[]; // kruimelpad voor de berichtpagina (waar je vandaan kwam)
 };
 
 const effect = (e: number, soort: string) => (soort === 'niet_interessant' ? `×${e.toFixed(2)}` : `${e >= 0 ? '+' : ''}${e.toFixed(2)}`);
@@ -33,7 +35,7 @@ function waaromOnderwerp(h: Herkomst, inhoud: Samengevoegd, item: Item): string 
 
 /** Eén bericht. De titel opent het verhaal (of het artikel); de bronnaam opent altijd het artikel; de rest zit achter ⋯. */
 export function BerichtKaart({ item, inhoud, regels, ook = [], b, reden, nieuwSinds, toonVerhaal = true, compact = false, tochGetoond = false, toonCategorie = false,
-  p, bevestiging, snel = [], scherm = 'lijst', afbeeldingen = false, lijnen }: Props) {
+  p, bevestiging, snel = [], scherm = 'lijst', afbeeldingen = false, lijnen, pad }: Props) {
   const bron = inhoud.bronnen.get(item.bron);
   const bronNaam = bron?.naam ?? item.bron;
   const verhaal = item.verhaal ? inhoud.verhalen.get(item.verhaal) : undefined;
@@ -161,7 +163,7 @@ export function BerichtKaart({ item, inhoud, regels, ook = [], b, reden, nieuwSi
           ) : toonVerhaal && verhaal && <p className="kaart-verhaal"><Link href={`/verhaal/${verhaal.id}`}>{verhaal.titel}</Link></p>}
           <h3 className="kaart-titel">
             {/* Titel opent het bericht in de app (samenvatting en link); de bronnaam hieronder gaat direct naar de site. */}
-            <Link href={`/bericht/${encodeURIComponent(item.id)}`}>{item.titel}</Link>
+            <Link href={pad ? metPad(`/bericht/${encodeURIComponent(item.id)}`, pad) : `/bericht/${encodeURIComponent(item.id)}`}>{item.titel}</Link>
           </h3>
           <div className="kaart-meta">
             <a className="bronlink" href={origineel} rel="noopener noreferrer" target="_blank" aria-label={`Lees bij ${bronNaam} (opent nieuw venster)`}>

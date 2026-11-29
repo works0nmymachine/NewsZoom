@@ -1,23 +1,22 @@
 import Link from 'next/link';
-import { interesseOpslaan, interesseWijzig } from '@/app/acties';
+import { interesseOpslaan } from '@/app/acties';
 import { interesseVoorstel } from '@/app/acties-lezer';
 import { verhaallijnenVan } from '@/lib/profiel';
 import { BerichtKaart } from '@/components/bericht-kaart';
 import { Kop } from '@/components/kop';
-import { VerhaalKaart } from '@/components/verhaal-kaart';
 import { VerhaalVolgChip } from '@/components/verhaal-volg-chip';
+import { metPad } from '@/lib/kruimels';
 import { pool } from '@/lib/db';
 import { beoordeel, gevolgd } from '@/lib/filters';
 import type { Item } from '@/lib/inhoud';
-import { past, termen, type Interesse } from '@/lib/interesses';
+import { interesseTekst as tekst, past, termen } from '@/lib/interesses';
 import { interessesVan } from '@/lib/interesses-db';
 import { paginaContext } from '@/lib/pagina';
 import { kaarten, reden } from '@/lib/selectie';
 
 type Zoek = Promise<{ naam?: string; zoektermen?: string; uitsluitingen?: string; interesse?: string }>;
 
-// De bron telt mee: een bericht van de Databricks-blog hoort bij de interesse Databricks, ook als de kop het niet noemt.
-const tekst = (i: Item) => `${i.titel} ${i.samenvatting} ${i.nieuw ?? ''} ${i.uitgever ?? ''} ${i.bron.replace(/-/g, ' ')}`;
+const PAD = [{ naam: 'Mijn Nieuws', href: '/mijn-nieuws' }];
 const nieuwsteEerst = (a: Item, b: Item) => b.gepubliceerd.localeCompare(a.gepubliceerd);
 
 export default async function MijnNieuws({ searchParams }: { searchParams: Zoek }) {
@@ -44,6 +43,26 @@ export default async function MijnNieuws({ searchParams }: { searchParams: Zoek 
   const verborgen = inhoud.items.filter((i) => i.herkomst === 'feed' && i.gepubliceerd >= grens && !beoordeel(i, regels).zichtbaar)
     .sort(nieuwsteEerst);
   const losseBerichten = kaarten(inhoud.items.filter((i) => (!i.verhaal || !volgVerhaalIds.has(i.verhaal)) && gevolgd(i, regels)), regels, new Date(), opties).slice(0, 15);
+
+  // Alles wat je volgt als tegel: gevolgde verhalen, eigen interesses, gevolgde onderwerpen en verhaallijnen
+  // (zonder dubbel: een verhaallijn bij een gevolgd verhaal is hetzelfde verhaal).
+  const weekGrens = new Date(new Date().getTime() - 7 * 86_400_000).toISOString();
+  const dezeWeek = (f: (i: Item) => boolean) => inhoud.items.filter((i) => i.herkomst === 'feed' && i.gepubliceerd >= weekGrens && f(i)).length;
+  const tegels: { sleutel: string; soort: string; naam: string; meta: string; href: string }[] = [
+    ...verhalen.map((v) => {
+      const vorig = gelezen.get(v.id);
+      const sinds = vorig ? inhoud.items.filter((i) => i.verhaal === v.id && new Date(i.gepubliceerd) > vorig).length : 0;
+      return { sleutel: `v-${v.id}`, soort: 'Verhaal', naam: v.titel, meta: sinds ? `${sinds} nieuw` : `${perVerhaal.get(v.id) ?? 0} deze week`, href: metPad(`/verhaal/${encodeURIComponent(v.id)}`, PAD) };
+    }),
+    ...interesses.map((it) => ({ sleutel: `i-${it.id}`, soort: 'Interesse', naam: it.naam, meta: it.gedempt ? 'gedempt' : `${dezeWeek((i) => past(tekst(i), it))} deze week`, href: `/mijn-nieuws/interesse/${it.id}` })),
+    ...volgOnderwerpen.flatMap((r) => {
+      const o = inhoud.onderwerpen.get(r.doelId);
+      return o ? [{ sleutel: `o-${o.id}`, soort: 'Onderwerp', naam: o.naam, meta: `${dezeWeek((i) => i.onderwerpen.includes(o.id))} deze week`, href: `/mijn-nieuws/onderwerp/${encodeURIComponent(o.id)}` }] : [];
+    }),
+    ...lijnen.filter((l) => !l.verhaal_ref || !volgVerhaalIds.has(l.verhaal_ref)).map((l) => ({
+      sleutel: `l-${l.id}`, soort: l.soort === 'interesse' ? 'Brede interesse' : 'Volgen', naam: l.titel, meta: l.status === 'concept' ? 'concept' : 'dossier', href: `/dossier/${encodeURIComponent(`verhaallijn:${l.id}`)}`,
+    })),
+  ];
 
   const bewerk = z.interesse ? interesses.find((i) => i.id === Number(z.interesse)) : undefined;
   const concept = z.naam ? {
@@ -74,59 +93,44 @@ export default async function MijnNieuws({ searchParams }: { searchParams: Zoek 
         </section>
       )}
 
-      {lijnen.length > 0 && (
-        <section className="sectie">
-          <div className="sectie-kop"><h2>Volgen</h2><Link href="/volgen">Alles</Link></div>
-          <p className="snel-links">{lijnen.slice(0, 8).map((l) => <Link key={l.id} className="chip" href={`/dossier/${encodeURIComponent(`verhaallijn:${l.id}`)}`}>{l.titel}{l.status === 'concept' ? ' · concept' : ''}</Link>)}</p>
-        </section>
-      )}
-
       <section className="sectie" id="verhalen">
-        <div className="sectie-kop"><h2>Gevolgde verhalen</h2><Link href="/verhalen">Beheren</Link></div>
-        {verhalen.length === 0 && <p className="leeg">Je volgt nog geen verhaal. Kies er hieronder een.</p>}
-        {verhalen.map((v) => {
-          const vorig = gelezen.get(v.id);
-          const sinds = vorig ? inhoud.items.filter((i) => i.verhaal === v.id && new Date(i.gepubliceerd) > vorig).length : 0;
-          return (
-            <div key={v.id}>
-              <VerhaalKaart verhaal={v} inhoud={inhoud} sinds={sinds} />
-              <p className="snel-links"><VerhaalVolgChip id={v.id} naam={v.titel} volgt /></p>
-            </div>
-          );
-        })}
+        <div className="sectie-kop"><h2>Mijn interesses</h2><Link href="/verhalen">Verhalen beheren</Link></div>
+        {tegels.length === 0 && <p className="leeg">Je volgt nog niets. Kies hieronder een verhaal of voeg een eigen interesse toe.</p>}
+        <div className="tegels interesse-tegels">
+          {tegels.map((t) => (
+            <Link key={t.sleutel} className="tegel interesse-tegel" href={t.href}>
+              <span className="interesse-soort">{t.soort}</span>
+              <span className="interesse-naam">{t.naam}</span>
+              <span className="interesse-meta">{t.meta}</span>
+            </Link>
+          ))}
+          <Link className="tegel interesse-tegel interesse-nieuw" href="/mijn-nieuws#interesse"><span className="interesse-naam">+ Toevoegen</span><span className="interesse-meta">Eigen interesse</span></Link>
+        </div>
         {kiesbaar.length > 0 && (
-          <details className="blok" open={verhalen.length === 0}>
+          <details className="blok" open={tegels.length === 0}>
             <summary><strong>Verhalen kiezen</strong> <span className="zacht">({kiesbaar.length})</span></summary>
-            <p className="zacht">Een verhaal is een lopend onderwerp; het gele label boven een bericht. Volg je het, dan staat het hier met wat er nieuw is.</p>
+            <p className="zacht">Een verhaal is een lopend onderwerp; het gele label boven een bericht. Volg je het, dan komt het hierboven als tegel.</p>
             <ul className="bron-rijen">
               {kiesbaar.map((v) => (
                 <li key={v.id} className="bron-rij verhaal-keuze">
                   <span className="verhaal-keuze-tekst">
-                    <Link href={`/verhaal/${encodeURIComponent(v.id)}`}>{v.titel}</Link>
+                    <Link href={metPad(`/verhaal/${encodeURIComponent(v.id)}`, PAD)}>{v.titel}</Link>
                     <span className="bron-aantal">{perVerhaal.get(v.id) ?? 0} berichten deze week{verborgenVerhalen.has(v.id) ? ' · verborgen' : ''}</span>
                   </span>
                   <VerhaalVolgChip id={v.id} naam={v.titel} volgt={false} />
                 </li>
               ))}
             </ul>
-            <p className="zacht"><Link href="/verhalen">Verhalen beheren</Link>: titel, trefwoorden en gebied aanpassen, of een verhaal verwijderen.</p>
           </details>
         )}
       </section>
 
-      {(volgOnderwerpen.length > 0 || losseBerichten.length > 0) && (
+      {losseBerichten.length > 0 && (
         <section className="sectie">
-          <h2>Uit gevolgde onderwerpen en bronnen</h2>
-          {volgOnderwerpen.length > 0 && <p className="zacht">Je volgt: {volgOnderwerpen.map((r) => inhoud.onderwerpen.get(r.doelId)?.naam ?? r.doelId).join(', ')}.</p>}
-          {losseBerichten.map((k) => <BerichtKaart key={k.item.id} item={k.item} ook={k.ook} b={k.b} reden={reden(k, inhoud)} inhoud={inhoud} regels={regels} />)}
+          <h2>Laatste uit je onderwerpen en bronnen</h2>
+          {losseBerichten.map((k) => <BerichtKaart key={k.item.id} item={k.item} ook={k.ook} b={k.b} reden={reden(k, inhoud)} inhoud={inhoud} regels={regels} pad={PAD} />)}
         </section>
       )}
-
-      <section className="sectie">
-        <h2>Eigen interesses</h2>
-        {interesses.length === 0 && <p className="leeg">Nog geen eigen interesses. Voeg hieronder bijvoorbeeld een bedrijf, organisatie of onderwerp toe.</p>}
-        {interesses.map((it) => <InteresseBlok key={it.id} it={it} items={inhoud.items} inhoud={inhoud} regels={regels} />)}
-      </section>
 
       <section className="sectie blok" id="interesse">
         <h2>{bewerk ? `Interesse aanpassen: ${bewerk.naam}` : 'Interesse toevoegen of Ik mis iets'}</h2>
@@ -151,27 +155,6 @@ export default async function MijnNieuws({ searchParams }: { searchParams: Zoek 
         </>}
       </details>
     </main>
-  );
-}
-
-function InteresseBlok({ it, items, inhoud, regels }: { it: Interesse; items: Item[]; inhoud: Awaited<ReturnType<typeof paginaContext>>['inhoud']; regels: Awaited<ReturnType<typeof paginaContext>>['regels'] }) {
-  const treffers = it.gedempt ? [] : items.filter((i) => past(tekst(i), it) && beoordeel(i, regels).zichtbaar).sort(nieuwsteEerst).slice(0, 5);
-  return (
-    <div className="interesse">
-      <div className="sectie-kop">
-        <h3>{it.naam}{it.gedempt && <span className="label label-zacht">Gedempt</span>}</h3>
-        <form action={interesseWijzig} className="knoppenrij">
-          <input type="hidden" name="interesse" value={it.id} />
-          <input type="hidden" name="terug" value="/mijn-nieuws" />
-          <Link className="chip" href={`/mijn-nieuws?interesse=${it.id}#interesse`}>Te breed / aanpassen</Link>
-          <button className="chip" name="wat" value={it.gedempt ? 'activeer' : 'demp'}>{it.gedempt ? 'Activeren' : 'Dempen'}</button>
-          <button className="chip chip-zacht" name="wat" value="verwijder">Verwijderen</button>
-        </form>
-      </div>
-      <p className="zacht">Zoekt op: {(it.zoektermen.length ? it.zoektermen : [it.naam]).join(', ')}{it.uitsluitingen.length ? `; niet: ${it.uitsluitingen.join(', ')}` : ''}</p>
-      {!it.gedempt && treffers.length === 0 && <p className="leeg">Nog geen nieuws gevonden. De interesse blijft bewaard; nieuwe berichten uit de gevolgde bronnen verschijnen hier vanzelf.</p>}
-      {treffers.map((i) => <BerichtKaart key={i.id} item={i} inhoud={inhoud} regels={regels} />)}
-    </div>
   );
 }
 

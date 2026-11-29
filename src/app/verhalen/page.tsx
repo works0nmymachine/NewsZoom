@@ -30,7 +30,7 @@ export default async function Verhalen({ searchParams }: { searchParams: Promise
   const lijst = [...i.verhalen.values()].sort((a, b) => (aantal.get(b.id) ?? 0) - (aantal.get(a.id) ?? 0) || a.titel.localeCompare(b.titel));
   return (
     <main className="pagina">
-      <Kop titel="Verhalen" sub={`${lijst.length} verhalen als label boven berichten`} terug="/mijn-nieuws#verhalen" />
+      <Kop titel="Verhalen" sub={`${lijst.length} verhalen als label boven berichten`} pad={[{ naam: 'Mijn Nieuws', href: '/mijn-nieuws#verhalen' }]} />
       <p className="zacht">Een verhaal zet een label (zoals <strong>Oorlog in Oekraïne</strong>) boven berichten die de trefwoorden bevatten, en heeft een eigen pagina met achtergrond. Volgen doe je in <Link href="/mijn-nieuws#verhalen">Mijn Nieuws</Link>.</p>
       {z.verwijderd && <p className="gelukt" role="status">Verhaal verwijderd. Het label verschijnt niet meer; herstellen kan hieronder.</p>}
       <ul className="bron-rijen">

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { padUit } from '@/lib/kruimels';
 import { notFound } from 'next/navigation';
 import { AutoAchtergrondStatus } from '@/components/auto-achtergrond';
 import { BerichtKaart } from '@/components/bericht-kaart';
@@ -14,7 +15,7 @@ import { kaarten, perDag } from '@/lib/selectie';
 import { alineas, datumKort, wanneer } from '@/lib/weergave';
 
 type Params = Promise<{ id: string }>;
-type Zoek = Promise<{ laag?: string; bericht?: string; alle?: string }>;
+type Zoek = Promise<{ laag?: string; bericht?: string; alle?: string; k?: string | string[] }>;
 
 const LAGEN = [
   { id: 'sinds', naam: 'Sinds je laatste bezoek' },
@@ -72,7 +73,7 @@ export default async function VerhaalPagina({ params, searchParams }: { params: 
 
   return (
     <main className="pagina">
-      <Kop titel={verhaal.titel} sub={verhaal.onderwerpen.map((o) => inhoud.onderwerpen.get(o)?.naam ?? o).join(' · ')} terug="/" />
+      <Kop titel={verhaal.titel} sub={verhaal.onderwerpen.map((o) => inhoud.onderwerpen.get(o)?.naam ?? o).join(' · ')} pad={padUit(z.k).length ? padUit(z.k) : [{ naam: 'Vandaag', href: '/' }]} />
       <VolgKnoppen id={id} naam={verhaal.titel} huidig={regel?.actie ?? null} />
       <p className="zacht snel-links"><Link href={`/verhalen/${encodeURIComponent(id)}`}>Trefwoorden en onderwerpen van dit verhaal{gebruiker.rol === 'beheerder' ? ' bewerken' : ''}</Link></p>
 

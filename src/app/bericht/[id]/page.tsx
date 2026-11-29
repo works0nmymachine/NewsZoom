@@ -8,6 +8,7 @@ import { itemOpId } from '@/lib/feeds';
 import type { Item } from '@/lib/inhoud';
 import { paginaContext } from '@/lib/pagina';
 import { kaarten } from '@/lib/selectie';
+import { padUit } from '@/lib/kruimels';
 import { wanneer, wanneerKort } from '@/lib/weergave';
 import { laadConfig, zetInWachtrij } from '../../../../scripts/ai/wachtrij.mjs';
 
@@ -20,8 +21,9 @@ const feedId = (id: string) => /^feed-(\d+)$/.exec(id)?.[1];
  * samenvatting van wat de artikelen samen melden, met de artikelen onderaan als bronnen. Bij één bron: de
  * samenvatting van dat artikel en de link ernaar. Tikken op een titel opent dus nooit meteen de site.
  */
-export default async function Bericht({ params }: { params: Promise<{ id: string }> }) {
-  const { id: ruw } = await params;
+export default async function Bericht({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ k?: string | string[] }> }) {
+  const [{ id: ruw }, z] = await Promise.all([params, searchParams]);
+  const meegegeven = padUit(z.k);
   const id = decodeURIComponent(ruw).slice(0, 200);
   const { gebruiker, regels, inhoud } = await paginaContext();
   const r = await itemOpId(id);
@@ -70,7 +72,7 @@ export default async function Bericht({ params }: { params: Promise<{ id: string
   return (
     <main className="pagina">
       {bezig && <meta httpEquiv="refresh" content="6" />}
-      <Kop titel={meer ? 'Onderwerp' : 'Bericht'} terug="/" />
+      <Kop titel={meer ? 'Onderwerp' : 'Bericht'} pad={meegegeven.length ? meegegeven : [{ naam: 'Vandaag', href: '/' }]} />
       <article className="bericht">
         {(categorie || verhaal) && (
           <p className="kaart-verhaal kaart-categorie">

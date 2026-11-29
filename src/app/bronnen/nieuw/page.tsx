@@ -20,7 +20,7 @@ export default async function BronNieuw({ searchParams }: { searchParams: Promis
   const naam = SOORTEN.find(([k]) => k === soort)![1];
   return (
     <main className="pagina">
-      <Kop titel="Bron toevoegen" sub={`Voor ${naam}`} terug={`/bronnen#soort-${soort}`} />
+      <Kop titel="Bron toevoegen" sub={`Voor ${naam}`} pad={[{ naam: 'Bronnen', href: `/bronnen#soort-${soort}` }]} />
       <nav className="segmenten" aria-label="Onderdeel">
         {SOORTEN.map(([k, n]) => <Link key={k} href={`/bronnen/nieuw?soort=${k}`} aria-current={k === soort ? 'page' : undefined}>{n}</Link>)}
       </nav>

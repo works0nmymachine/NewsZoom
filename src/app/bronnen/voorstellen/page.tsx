@@ -48,7 +48,7 @@ export default async function Voorstellen({ searchParams }: { searchParams: Prom
   return (
     <main className="pagina">
       {bezig && <meta httpEquiv="refresh" content="10" />}
-      <Kop titel="Bronnen zoeken" sub={`Voor ${naam}: bronnen die je nog niet hebt`} terug={`/bronnen/nieuw?soort=${type}`} />
+      <Kop titel="Bronnen zoeken" sub={`Voor ${naam}: bronnen die je nog niet hebt`} pad={[{ naam: 'Bronnen', href: '/bronnen' }, { naam: 'Bron toevoegen', href: `/bronnen/nieuw?soort=${type}` }]} />
       <nav className="segmenten segmenten-klein" aria-label="Onderdeel">
         {TYPES.map(([k, n]) => <Link key={k} href={`/bronnen/voorstellen?type=${k}`} aria-current={k === type ? 'page' : undefined}>{n}</Link>)}
       </nav>

@@ -44,7 +44,7 @@ export default async function Ontdekking({ params, searchParams }: { params: Pro
   return (
     <main className="pagina">
       {bezig && <meta httpEquiv="refresh" content="8" />}
-      <Kop titel={naam} sub={o.organisatie.domein ?? undefined} terug="/bronnen/nieuw" />
+      <Kop titel={naam} sub={o.organisatie.domein ?? undefined} pad={[{ naam: 'Bronnen', href: '/bronnen' }, { naam: 'Bron toevoegen', href: '/bronnen/nieuw' }]} />
       <p>
         {werkend.length ? `${werkend.length} ${werkend.length === 1 ? 'gegevensstroom' : 'gegevensstromen'} gevonden. Vink aan wat je wilt gebruiken, kies waar het in de app komt en sla op.` : 'Nog geen bruikbare gegevensstroom gevonden.'}
         {via.length > 0 && <span className="zacht"> De gegevens komen van {via.join(', ')}.</span>}

@@ -60,7 +60,7 @@ export default async function Dossier({ params, searchParams }: { params: Promis
   return (
     <main className="pagina verhaalpagina">
       {(lopend || samenvattingBezig === 'wachtend' || samenvattingBezig === 'bezig') && <meta httpEquiv="refresh" content="15" />}
-      <Kop titel={dossier?.titel ?? lijn.titel} sub={dossier?.startdatum ? `Sinds ${datumKort(new Date(dossier.startdatum).toISOString())}` : 'Gevolgd verhaal'} terug={`/volgen/${lijn.id}`} />
+      <Kop titel={dossier?.titel ?? lijn.titel} sub={dossier?.startdatum ? `Sinds ${datumKort(new Date(dossier.startdatum).toISOString())}` : 'Gevolgd verhaal'} pad={[{ naam: 'Mijn Nieuws', href: '/mijn-nieuws' }, { naam: 'Volgen', href: '/volgen' }, { naam: lijn.titel, href: `/volgen/${lijn.id}` }]} />
 
       {/* A. Huidig artikel */}
       {huidig ? (

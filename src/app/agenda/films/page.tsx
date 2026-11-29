@@ -35,7 +35,7 @@ export default async function Films({ searchParams }: { searchParams: Zoek }) {
   const url = (extra: Record<string, string | undefined>) => `/agenda/films?${new URLSearchParams(Object.entries({ ...z, ...extra }).filter(([, v]) => v) as [string, string][])}`;
   return (
     <main className="pagina met-agendadock">
-      <Kop titel="Uitgaan · Films" sub={cat ? CATS[cat as keyof typeof CATS] : 'Bioscoop, festivals en speciale vertoningen'} terug="/agenda/uit" />
+      <Kop titel="Films" sub={cat ? CATS[cat as keyof typeof CATS] : 'Bioscoop, festivals en speciale vertoningen'} terug="/agenda/uit" />
       {geenBronnen ? <>
         <p className="voorbeeld">Nog geen filmbronnen gekoppeld; dit is de voorbeeldset van 27 november. <Link href="/bronnen/voorstellen?type=films">Bronnen zoeken</Link> of <Link href="/bronnen/nieuw">zelf toevoegen</Link>.</p>
         {voorbeeld.map((f) => (

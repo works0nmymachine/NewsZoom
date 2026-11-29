@@ -28,7 +28,7 @@ export default async function VerhaalBewerken({ params, searchParams }: { params
   const onderwerpen = [...i.onderwerpen.values()].sort((a, b) => a.naam.localeCompare(b.naam));
   return (
     <main className="pagina">
-      <Kop titel={huidig.titel} sub={aanpassing?.verwijderd ? 'Verwijderd' : aanpassing ? 'Bewerkt' : 'Origineel uit de voorbeeldset'} terug="/verhalen" />
+      <Kop titel={huidig.titel} sub={aanpassing?.verwijderd ? 'Verwijderd' : aanpassing ? 'Bewerkt' : 'Origineel uit de voorbeeldset'} pad={[{ naam: 'Mijn Nieuws', href: '/mijn-nieuws' }, { naam: 'Verhalen', href: '/verhalen' }]} />
       {z.opgeslagen && <p className="gelukt" role="status">Opgeslagen. Nieuwe en bestaande berichten krijgen het label volgens de nieuwe trefwoorden.</p>}
       {z.herstel && <p className="gelukt" role="status">Hersteld.</p>}
       {z.origineel && <p className="gelukt" role="status">Teruggezet naar het origineel.</p>}

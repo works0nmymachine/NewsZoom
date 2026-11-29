@@ -27,7 +27,7 @@ export default async function Afbakening({ params, searchParams }: { params: Pro
   const instructies = (await versiesVan(pool(), g.id, 'verhaallijn', String(lijn.id)).catch(() => [])) as { versie: number; tekst: string; aangemaakt_at: Date }[];
   return (
     <main className="pagina">
-      <Kop titel={lijn.titel} sub={lijn.soort === 'interesse' ? 'Brede interesse' : 'Lopend verhaal'} terug="/volgen" />
+      <Kop titel={lijn.titel} sub={lijn.soort === 'interesse' ? 'Brede interesse' : 'Lopend verhaal'} pad={[{ naam: 'Mijn Nieuws', href: '/mijn-nieuws' }, { naam: 'Volgen', href: '/volgen' }]} />
       <nav className="snel-links">
         <Link className="chip" href={`/dossier/${encodeURIComponent(`verhaallijn:${lijn.id}`)}`}>Dossier</Link>
         {lijn.verhaal_ref && <Link className="chip" href={`/verhaal/${lijn.verhaal_ref}`}>Verhaalpagina</Link>}

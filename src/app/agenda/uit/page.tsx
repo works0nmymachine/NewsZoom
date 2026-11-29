@@ -89,7 +89,7 @@ export default async function Uitgaan({ searchParams }: { searchParams: Zoek }) 
 
   return (
     <main className="pagina met-agendadock">
-      <Kop titel={titelCat ? `Uitgaan · ${titelCat}` : 'Uitgaan'} sub={podium ? `${z.periode ? PRESETS.find((p) => p.id === preset)?.naam : 'Hele komende agenda'} · ${geenBronnen ? voorbeeld.length : lijst.length} evenementen` : `${PRESETS.find((p) => p.id === preset)?.naam} · ${plaats.naam} +${straal} km`} terug={kiezen ? undefined : url({ cat: undefined, q: undefined, locatie: undefined })} />
+      <Kop titel={titelCat ?? 'Uitgaan'} sub={podium ? `${z.periode ? PRESETS.find((p) => p.id === preset)?.naam : 'Hele komende agenda'} · ${geenBronnen ? voorbeeld.length : lijst.length} evenementen` : `${PRESETS.find((p) => p.id === preset)?.naam} · ${plaats.naam} +${straal} km`} terug={kiezen ? undefined : url({ cat: undefined, q: undefined, locatie: undefined })} />
       {podium && (() => {
         const eerste = items.find((e) => zelfde(e.locatie));
         const maps = mapsLink({ locatie: podium, plaats: eerste?.plaats ?? 'Amsterdam', lat: eerste?.lat, lon: eerste?.lon });
