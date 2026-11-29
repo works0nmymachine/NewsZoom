@@ -515,11 +515,14 @@ form[data-gewijzigd="ja"] { outline: 2px dashed color-mix(in srgb, var(--accent)
 }
 
 /* Agenda controls remain above the global navigation. */
-.met-agendadock { padding-bottom: 10rem; }
+.met-agendadock { padding-bottom: 6.5rem; }
 .agenda-dock { position: fixed; left: 0; right: 0; bottom: calc(var(--tabbalk) + env(safe-area-inset-bottom)); z-index: 15; background: var(--grond); border-top: 1px solid var(--lijn); padding: .35rem .75rem; }
-.agenda-dock .segmenten { margin: 0 auto; max-width: 46rem; }
-.agenda-dock-knoppen { display: flex; justify-content: space-around; max-width: 46rem; margin: auto; }
-.agenda-dock-knoppen > div { display: flex; flex-direction: column; align-items: center; min-width: 0; font-size: .75rem; }
+.agenda-dock-rij { display: flex; align-items: center; gap: 0.35rem; max-width: 46rem; margin: 0 auto; }
+.agenda-dock .segmenten { margin: 0; flex: 1; min-width: 0; }
+.agenda-dock .segmenten a { padding: 0.4rem 0.6rem; }
+.agenda-dock-knoppen { display: flex; gap: 0.15rem; flex-shrink: 0; }
+.agenda-dock-knoppen > div { display: flex; align-items: center; }
+.agenda-dock-knoppen .icoonknop { background: var(--vlak-2); }
 @media (min-width: 900px) { .agenda-dock { position: sticky; bottom: 0; } .met-agendadock { padding-bottom: 2rem; } }
 
 /* Bronbeheer: compacte rijen met ⋯-menu */
@@ -589,7 +592,6 @@ a.weg { min-height: 36px; padding: 0 0.7rem; font-size: 0.85rem; border-radius: 
 .kandidaat .bestemmingen legend { font-weight: 600; font-size: 0.9rem; padding: 0; }
 .kandidaat .geavanceerd { margin-top: 0.2rem; }
 .kaart-categorie > span { color: var(--zacht); }
-.agenda-dock-knoppen { margin-bottom: 0.3rem; }
 .categorie-keuze .cat-rij { margin: 0.5rem 0; }
 a.cat-chip { text-decoration: none; }
 
