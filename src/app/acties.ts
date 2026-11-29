@@ -69,11 +69,11 @@ export async function gebiedKiezen(form: FormData) {
   refresh();
 }
 
-/** Thema: systeem, licht of donker. Bewaard als cookie, zodat de eerste weergave al klopt. */
+/** Thema: systeem, zon, licht of donker. Bewaard als cookie voor correcte eerste weergave. */
 export async function themaKiezen(form: FormData) {
   const thema = String(form.get('thema') ?? 'systeem');
   const jar = await cookies();
-  if (thema === 'licht' || thema === 'donker') jar.set('nz_thema', thema, { path: '/', maxAge: 365 * 86400, sameSite: 'lax' });
+  if (thema === 'licht' || thema === 'donker' || thema === 'zon') jar.set('nz_thema', thema, { path: '/', maxAge: 365 * 86400, sameSite: 'lax' });
   else jar.delete('nz_thema');
   refresh();
 }
