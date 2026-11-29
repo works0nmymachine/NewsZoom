@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { haalInstrument, korteNaam, yahooInfo } from '../../scripts/koersen-ophalen.mjs';
 import { pool } from '@/lib/db';
+import { scopeSleutel } from '@/lib/finance-nieuws.mjs';
 import { vereisGebruiker } from '@/lib/sessie';
 
 const SOORTEN = ['aandeel', 'etf', 'index', 'crypto'];
@@ -54,19 +55,9 @@ function leesFinanceScope(form: FormData) {
   const id = String(form.get('id') ?? '');
   const naam = String(form.get('naam') ?? '').trim().slice(0, 150);
   const ticker = String(form.get('ticker') ?? '').trim().slice(0, 20);
-  const { scopeSleutel } = requireFinanceSleutel();
   const sleutel = scopeSleutel(soort, id);
   if (!naam || (ticker && !/^[a-z0-9.^=-]{1,20}$/i.test(ticker))) throw new Error('Ongeldige finance-informatie');
   return { soort, id, naam, ticker, sleutel };
-}
-function requireFinanceSleutel() {
-  // ESM-module wordt door de server actions in de async functies geladen.
-  return { scopeSleutel: (soort: string, id: string) => {
-    if (!['algemeen', 'index', 'instrument', 'fonds'].includes(soort)) throw Error('Onbekende finance-scope');
-    const waarde = soort === 'algemeen' ? 'algemeen' : id.toLowerCase();
-    if (!/^[a-z0-9.^=-]{1,60}$/.test(waarde)) throw Error('Ongeldige finance-scope');
-    return `${soort}:${waarde}`;
-  } };
 }
 const financeTerug = (v: string) => v.startsWith('/finance') && !v.startsWith('//') && !/[\r\n]/.test(v) && v.length < 400 ? v : '/finance';
 
