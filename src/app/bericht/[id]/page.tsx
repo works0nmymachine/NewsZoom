@@ -68,7 +68,7 @@ export default async function Bericht({ params, searchParams }: { params: Promis
     }
   }
   const ids = groep.map((i) => feedId(i.id)).filter((x): x is string => !!x);
-  const feitenPerBron = meer ? bronnenoverzicht(groep, naamVan) : [];
+  const feitenPerBron: { bron: string; tekst: string }[] = meer ? bronnenoverzicht(groep, naamVan) : [];
 
   const ai = aiBeschikbaar();
   let samenvatting: { tekst: string; basis: string | null } | null = null;
