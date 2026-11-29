@@ -61,11 +61,14 @@ export async function maakBundels(db, { uren = 24, maximaal = 80 } = {}) {
 
 /** Cache-check voorkomt onnodige AI-taken. Alleen gewijzigde artikelsamenstelling wordt opnieuw verwerkt. */
 export async function voerSamenvattingsRondeUit(db, ronde) {
-  const cfg = await laadConfig(db, 'samenvatting');
-  if (!cfg.aan || cfg.modus === 'uit') throw new Error('AI-samenvattingen zijn uitgeschakeld.');
   const groepen = await maakBundels(db);
+  const cfg = await laadConfig(db, 'samenvatting');
+  // Bundelen is altijd gratis en deterministisch. Een ontbrekend AI-model mag de ronde
+  // niet laten mislukken; er komt dan alleen geen synthetische samenvatting.
+  const aiAan = cfg.aan && cfg.modus !== 'uit' && !!process.env[({ openai: 'OPENAI_API_KEY', anthropic: 'ANTHROPIC_API_KEY' })[cfg.provider]];
   let nieuw = 0;
   for (const ids of groepen) {
+    if (!aiAan) continue;
     const sleutel = ids.join(',');
     const { rows } = await db.query(`SELECT 1 FROM nz_bundel_samenvattingen WHERE sleutel = $1`, [sleutel]);
     if (rows.length) continue;
@@ -76,9 +79,9 @@ export async function voerSamenvattingsRondeUit(db, ronde) {
     });
     if (r.nieuw) nieuw++;
   }
-  await db.query(`UPDATE nz_samenvatting_rondes SET status = 'klaar', klaar_at = now(), groepen = $2, nieuw = $3 WHERE id = $1`,
-    [ronde.id, groepen.length, nieuw]);
-  return { groepen: groepen.length, nieuw };
+  await db.query(`UPDATE nz_samenvatting_rondes SET status = 'klaar', klaar_at = now(), groepen = $2, nieuw = $3, fout = $4 WHERE id = $1`,
+    [ronde.id, groepen.length, nieuw, aiAan ? null : 'AI niet beschikbaar: bronnen alleen logisch gebundeld, niet gezamenlijk samengevat']);
+  return { groepen: groepen.length, nieuw, ai: aiAan };
 }
 
 export async function verwerkRonde(db, { vooraf = null } = {}) {
