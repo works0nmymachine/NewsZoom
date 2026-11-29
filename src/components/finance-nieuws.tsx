@@ -3,6 +3,7 @@ import { financeInteresseAanpassen, financeNieuwsVernieuwen } from '@/app/acties
 import { LokaleTijd } from '@/components/lokale-tijd';
 import { pool } from '@/lib/db';
 import { scopeSleutel } from '@/lib/finance-nieuws.mjs';
+import { financeArtikelen } from '../../scripts/ai/finance-nieuws.mjs';
 import { bundel } from '@/lib/rangorde';
 
 type Scope = { soort: 'algemeen' | 'index' | 'instrument' | 'fonds'; id: string; naam: string; ticker?: string };
@@ -22,7 +23,8 @@ export async function FinanceNieuws({ scope, gebruiker, terug }: { scope: Scope;
   const artikelen: Artikel[] = ids.length ? (await pool().query(`SELECT f.id, f.titel, f.gepubliceerd, f.url,
       coalesce(f.samenvatting, '') AS samenvatting, u.naam AS uitgever, u.id AS uitgever_id
       FROM nz_feeditems f JOIN nz_uitgevers u ON u.id = f.uitgever_id AND u.status = 'goedgekeurd'
-      WHERE f.id = ANY($1::bigint[]) ORDER BY f.gepubliceerd DESC`, [ids]).catch(() => ({ rows: [] }))).rows : [];
+      WHERE f.id = ANY($1::bigint[]) ORDER BY f.gepubliceerd DESC`, [ids]).catch(() => ({ rows: [] }))).rows
+    : (await financeArtikelen(pool(), scope).catch(() => [])) as Artikel[];
   // Eén nieuwsfeit met bronvermeldingen, niet dezelfde gebeurtenis als losse kaarten.
   const bundels = bundel(artikelen.map((a) => ({
     ...a, id: String(a.id), bron: String(a.uitgever_id), uitgever: a.uitgever,
@@ -34,7 +36,7 @@ export async function FinanceNieuws({ scope, gebruiker, terug }: { scope: Scope;
     <section className="sectie" id="finance-nieuws">
       <h2>{scope.soort === 'algemeen' ? 'Financieel nieuws — nieuwste ontwikkelingen' : `Nieuws over ${scope.naam}`}</h2>
       <p className="zacht">
-        {rij ? <>Laatst gecontroleerd: <LokaleTijd iso={new Date(rij.bijgewerkt_at).toISOString()} fallback={new Date(rij.bijgewerkt_at).toISOString().slice(0, 16).replace('T', ' ')}/></> : 'Nog niet gecontroleerd.'}
+        {rij ? <>Laatst gecontroleerd: <LokaleTijd iso={new Date(rij.bijgewerkt_at).toISOString()} fallback={new Date(rij.bijgewerkt_at).toISOString().slice(0, 16).replace('T', ' ')}/></> : 'Voorlopig overzicht uit de opgeslagen nieuwsfeeds (nog geen AI-analyse).'}
         {gevolgd && <> · Automatische ronde 06:00, 12:00 en 18:00</>}
       </p>
       {rij?.samenvatting ? <>
