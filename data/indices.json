@@ -1,0 +1,1594 @@
+{
+ "toelichting": "Samenstelling van de indices in het marktbeeld, met Yahoo-tickers. Gemaakt met scripts/indices-samenstelling.mjs; kan afwijken van de actuele samenstelling.",
+ "peildatum": "2026-11-29",
+ "indices": {
+  "aex": {
+   "bron": "Wikipedia: AEX index",
+   "grootste": false,
+   "fondsen": [
+    {
+     "naam": "ABN AMRO",
+     "ticker": "ABN.AS"
+    },
+    {
+     "naam": "Adyen",
+     "ticker": "ADYEN.AS"
+    },
+    {
+     "naam": "Aegon",
+     "ticker": "AGN.AS"
+    },
+    {
+     "naam": "Ahold Delhaize",
+     "ticker": "AD.AS"
+    },
+    {
+     "naam": "AkzoNobel",
+     "ticker": "AKZA.AS"
+    },
+    {
+     "naam": "ArcelorMittal",
+     "ticker": "MT.AS"
+    },
+    {
+     "naam": "ASM International",
+     "ticker": "ASM.AS"
+    },
+    {
+     "naam": "ASML Holding",
+     "ticker": "ASML.AS"
+    },
+    {
+     "naam": "ASR Nederland",
+     "ticker": "ASRNL.AS"
+    },
+    {
+     "naam": "BE Semiconductors",
+     "ticker": "BESI.AS"
+    },
+    {
+     "naam": "DSM Firmenich AG",
+     "ticker": "DSFIR.AS"
+    },
+    {
+     "naam": "Exor",
+     "ticker": "EXO.AS"
+    },
+    {
+     "naam": "Heineken",
+     "ticker": "HEIA.AS"
+    },
+    {
+     "naam": "IMCD",
+     "ticker": "IMCD.AS"
+    },
+    {
+     "naam": "ING Group",
+     "ticker": "INGA.AS"
+    },
+    {
+     "naam": "KPN",
+     "ticker": "KPN.AS"
+    },
+    {
+     "naam": "NN Group",
+     "ticker": "NN.AS"
+    },
+    {
+     "naam": "Philips",
+     "ticker": "PHIA.AS"
+    },
+    {
+     "naam": "Prosus",
+     "ticker": "PRX.AS"
+    },
+    {
+     "naam": "Randstad",
+     "ticker": "RAND.AS"
+    },
+    {
+     "naam": "RELX",
+     "ticker": "REN.AS"
+    },
+    {
+     "naam": "Shell plc",
+     "ticker": "SHELL.AS"
+    },
+    {
+     "naam": "Universal Music Group",
+     "ticker": "UMG.AS"
+    },
+    {
+     "naam": "Unilever",
+     "ticker": "UNA.AS"
+    },
+    {
+     "naam": "Wolters Kluwer",
+     "ticker": "WKL.AS"
+    }
+   ]
+  },
+  "dax": {
+   "bron": "Wikipedia: DAX",
+   "grootste": false,
+   "fondsen": [
+    {
+     "naam": "Adidas",
+     "ticker": "ADS.DE"
+    },
+    {
+     "naam": "Airbus",
+     "ticker": "AIR.PA"
+    },
+    {
+     "naam": "Allianz",
+     "ticker": "ALV.DE"
+    },
+    {
+     "naam": "BASF",
+     "ticker": "BAS.DE"
+    },
+    {
+     "naam": "Bayer",
+     "ticker": "BAYN.DE"
+    },
+    {
+     "naam": "Beiersdorf",
+     "ticker": "BEI.DE"
+    },
+    {
+     "naam": "BMW",
+     "ticker": "BMW.DE"
+    },
+    {
+     "naam": "Brenntag",
+     "ticker": "BNR.DE"
+    },
+    {
+     "naam": "Commerzbank",
+     "ticker": "CBK.DE"
+    },
+    {
+     "naam": "Continental",
+     "ticker": "CON.DE"
+    },
+    {
+     "naam": "Daimler Truck",
+     "ticker": "DTG.DE"
+    },
+    {
+     "naam": "Deutsche Bank",
+     "ticker": "DBK.DE"
+    },
+    {
+     "naam": "Deutsche Börse",
+     "ticker": "DB1.DE"
+    },
+    {
+     "naam": "Deutsche Post",
+     "ticker": "DHL.DE"
+    },
+    {
+     "naam": "Deutsche Telekom",
+     "ticker": "DTE.DE"
+    },
+    {
+     "naam": "E.ON",
+     "ticker": "EOAN.DE"
+    },
+    {
+     "naam": "Fresenius",
+     "ticker": "FRE.DE"
+    },
+    {
+     "naam": "Fresenius Medical Care",
+     "ticker": "FME.DE"
+    },
+    {
+     "naam": "GEA Group",
+     "ticker": "G1A.DE"
+    },
+    {
+     "naam": "Hannover Re",
+     "ticker": "HNR1.DE"
+    },
+    {
+     "naam": "Heidelberg Materials",
+     "ticker": "HEI.DE"
+    },
+    {
+     "naam": "Henkel",
+     "ticker": "HEN3.DE"
+    },
+    {
+     "naam": "Infineon Technologies",
+     "ticker": "IFX.DE"
+    },
+    {
+     "naam": "Mercedes-Benz Group",
+     "ticker": "MBG.DE"
+    },
+    {
+     "naam": "Merck",
+     "ticker": "MRK.DE"
+    },
+    {
+     "naam": "MTU Aero Engines",
+     "ticker": "MTX.DE"
+    },
+    {
+     "naam": "Munich Re",
+     "ticker": "MUV2.DE"
+    },
+    {
+     "naam": "Porsche SE",
+     "ticker": "PAH3.DE"
+    },
+    {
+     "naam": "Qiagen",
+     "ticker": "QIA.DE"
+    },
+    {
+     "naam": "Rheinmetall",
+     "ticker": "RHM.DE"
+    },
+    {
+     "naam": "RWE",
+     "ticker": "RWE.DE"
+    },
+    {
+     "naam": "SAP",
+     "ticker": "SAP.DE"
+    },
+    {
+     "naam": "Scout24",
+     "ticker": "G24.DE"
+    },
+    {
+     "naam": "Siemens",
+     "ticker": "SIE.DE"
+    },
+    {
+     "naam": "Siemens Energy",
+     "ticker": "ENR.DE"
+    },
+    {
+     "naam": "Siemens Healthineers",
+     "ticker": "SHL.DE"
+    },
+    {
+     "naam": "Symrise",
+     "ticker": "SY1.DE"
+    },
+    {
+     "naam": "Volkswagen Group",
+     "ticker": "VOW3.DE"
+    },
+    {
+     "naam": "Vonovia",
+     "ticker": "VNA.DE"
+    },
+    {
+     "naam": "Zalando",
+     "ticker": "ZAL.DE"
+    }
+   ]
+  },
+  "cac": {
+   "bron": "Wikipedia: CAC 40",
+   "grootste": false,
+   "fondsen": [
+    {
+     "naam": "Accor",
+     "ticker": "AC.PA"
+    },
+    {
+     "naam": "Air Liquide",
+     "ticker": "AI.PA"
+    },
+    {
+     "naam": "Airbus",
+     "ticker": "AIR.PA"
+    },
+    {
+     "naam": "ArcelorMittal",
+     "ticker": "MT.AS"
+    },
+    {
+     "naam": "Axa",
+     "ticker": "CS.PA"
+    },
+    {
+     "naam": "BNP Paribas",
+     "ticker": "BNP.PA"
+    },
+    {
+     "naam": "Bouygues",
+     "ticker": "EN.PA"
+    },
+    {
+     "naam": "Bureau Veritas",
+     "ticker": "BVI.PA"
+    },
+    {
+     "naam": "Capgemini",
+     "ticker": "CAP.PA"
+    },
+    {
+     "naam": "Carrefour",
+     "ticker": "CA.PA"
+    },
+    {
+     "naam": "Crédit Agricole",
+     "ticker": "ACA.PA"
+    },
+    {
+     "naam": "Danone",
+     "ticker": "BN.PA"
+    },
+    {
+     "naam": "Dassault Systèmes",
+     "ticker": "DSY.PA"
+    },
+    {
+     "naam": "Eiffage",
+     "ticker": "FGR.PA"
+    },
+    {
+     "naam": "Engie",
+     "ticker": "ENGI.PA"
+    },
+    {
+     "naam": "EssilorLuxottica",
+     "ticker": "EL.PA"
+    },
+    {
+     "naam": "Eurofins Scientific",
+     "ticker": "ERF.PA"
+    },
+    {
+     "naam": "Euronext",
+     "ticker": "ENX.PA"
+    },
+    {
+     "naam": "Hermès",
+     "ticker": "RMS.PA"
+    },
+    {
+     "naam": "Kering",
+     "ticker": "KER.PA"
+    },
+    {
+     "naam": "L'Oréal",
+     "ticker": "OR.PA"
+    },
+    {
+     "naam": "Legrand",
+     "ticker": "LR.PA"
+    },
+    {
+     "naam": "LVMH",
+     "ticker": "MC.PA"
+    },
+    {
+     "naam": "Michelin",
+     "ticker": "ML.PA"
+    },
+    {
+     "naam": "Orange",
+     "ticker": "ORA.PA"
+    },
+    {
+     "naam": "Pernod Ricard",
+     "ticker": "RI.PA"
+    },
+    {
+     "naam": "Publicis",
+     "ticker": "PUB.PA"
+    },
+    {
+     "naam": "Renault",
+     "ticker": "RNO.PA"
+    },
+    {
+     "naam": "Safran",
+     "ticker": "SAF.PA"
+    },
+    {
+     "naam": "Saint-Gobain",
+     "ticker": "SGO.PA"
+    },
+    {
+     "naam": "Sanofi",
+     "ticker": "SAN.PA"
+    },
+    {
+     "naam": "Schneider Electric",
+     "ticker": "SU.PA"
+    },
+    {
+     "naam": "Société Générale",
+     "ticker": "GLE.PA"
+    },
+    {
+     "naam": "Stellantis",
+     "ticker": "STLAP.PA"
+    },
+    {
+     "naam": "STMicroelectronics",
+     "ticker": "STMPA.PA"
+    },
+    {
+     "naam": "Thales",
+     "ticker": "HO.PA"
+    },
+    {
+     "naam": "TotalEnergies",
+     "ticker": "TTE.PA"
+    },
+    {
+     "naam": "Unibail-Rodamco-Westfield",
+     "ticker": "URW.PA"
+    },
+    {
+     "naam": "Veolia",
+     "ticker": "VIE.PA"
+    },
+    {
+     "naam": "Vinci",
+     "ticker": "DG.PA"
+    }
+   ]
+  },
+  "sx5e": {
+   "bron": "Wikipedia: EURO STOXX 50",
+   "grootste": false,
+   "fondsen": [
+    {
+     "naam": "Adidas",
+     "ticker": "ADS.DE"
+    },
+    {
+     "naam": "Adyen",
+     "ticker": "ADYEN.AS"
+    },
+    {
+     "naam": "Ahold Delhaize",
+     "ticker": "AD.AS"
+    },
+    {
+     "naam": "Air Liquide",
+     "ticker": "AI.PA"
+    },
+    {
+     "naam": "Airbus",
+     "ticker": "AIR.PA"
+    },
+    {
+     "naam": "Allianz",
+     "ticker": "ALV.DE"
+    },
+    {
+     "naam": "Anheuser-Busch InBev",
+     "ticker": "ABI.BR"
+    },
+    {
+     "naam": "Argenx",
+     "ticker": "ARGX.BR"
+    },
+    {
+     "naam": "ASML Holding",
+     "ticker": "ASML.AS"
+    },
+    {
+     "naam": "Axa",
+     "ticker": "CS.PA"
+    },
+    {
+     "naam": "BASF",
+     "ticker": "BAS.DE"
+    },
+    {
+     "naam": "Bayer",
+     "ticker": "BAYN.DE"
+    },
+    {
+     "naam": "BBVA",
+     "ticker": "BBVA.MC"
+    },
+    {
+     "naam": "Banco Santander",
+     "ticker": "SAN.MC"
+    },
+    {
+     "naam": "BMW",
+     "ticker": "BMW.DE"
+    },
+    {
+     "naam": "BNP Paribas",
+     "ticker": "BNP.PA"
+    },
+    {
+     "naam": "Danone",
+     "ticker": "BN.PA"
+    },
+    {
+     "naam": "Deutsche Bank",
+     "ticker": "DBK.DE"
+    },
+    {
+     "naam": "Deutsche Börse",
+     "ticker": "DB1.DE"
+    },
+    {
+     "naam": "Deutsche Post",
+     "ticker": "DHL.DE"
+    },
+    {
+     "naam": "Deutsche Telekom",
+     "ticker": "DTE.DE"
+    },
+    {
+     "naam": "Enel",
+     "ticker": "ENEL.MI"
+    },
+    {
+     "naam": "Engie",
+     "ticker": "ENGI.PA"
+    },
+    {
+     "naam": "Eni",
+     "ticker": "ENI.MI"
+    },
+    {
+     "naam": "EssilorLuxottica",
+     "ticker": "EL.PA"
+    },
+    {
+     "naam": "Ferrari",
+     "ticker": "RACE.MI"
+    },
+    {
+     "naam": "Hermès",
+     "ticker": "RMS.PA"
+    },
+    {
+     "naam": "Iberdrola",
+     "ticker": "IBE.MC"
+    },
+    {
+     "naam": "Inditex",
+     "ticker": "ITX.MC"
+    },
+    {
+     "naam": "Infineon Technologies",
+     "ticker": "IFX.DE"
+    },
+    {
+     "naam": "ING Group",
+     "ticker": "INGA.AS"
+    },
+    {
+     "naam": "Intesa Sanpaolo",
+     "ticker": "ISP.MI"
+    },
+    {
+     "naam": "L'Oréal",
+     "ticker": "OR.PA"
+    },
+    {
+     "naam": "LVMH Moët Hennessy Louis Vuitton",
+     "ticker": "MC.PA"
+    },
+    {
+     "naam": "Mercedes-Benz Group",
+     "ticker": "MBG.DE"
+    },
+    {
+     "naam": "Munich Re",
+     "ticker": "MUV2.DE"
+    },
+    {
+     "naam": "Nokia",
+     "ticker": "NOKIA.HE"
+    },
+    {
+     "naam": "Nordea",
+     "ticker": "NDA-FI.HE"
+    },
+    {
+     "naam": "Prosus",
+     "ticker": "PRX.AS"
+    },
+    {
+     "naam": "Rheinmetall",
+     "ticker": "RHM.DE"
+    },
+    {
+     "naam": "Safran",
+     "ticker": "SAF.PA"
+    },
+    {
+     "naam": "Saint-Gobain",
+     "ticker": "SGO.PA"
+    },
+    {
+     "naam": "Sanofi",
+     "ticker": "SAN.PA"
+    },
+    {
+     "naam": "SAP",
+     "ticker": "SAP.DE"
+    },
+    {
+     "naam": "Schneider Electric",
+     "ticker": "SU.PA"
+    },
+    {
+     "naam": "Siemens",
+     "ticker": "SIE.DE"
+    },
+    {
+     "naam": "Siemens Energy",
+     "ticker": "ENR.DE"
+    },
+    {
+     "naam": "TotalEnergies",
+     "ticker": "TTE.PA"
+    },
+    {
+     "naam": "Vinci SA",
+     "ticker": "DG.PA"
+    },
+    {
+     "naam": "UniCredit",
+     "ticker": "UCG.MI"
+    }
+   ]
+  },
+  "ftse": {
+   "bron": "Wikipedia: FTSE 100 Index",
+   "grootste": false,
+   "fondsen": [
+    {
+     "naam": "3i",
+     "ticker": "III.L"
+    },
+    {
+     "naam": "Aberdeen Group",
+     "ticker": "ABDN.L"
+    },
+    {
+     "naam": "Admiral Group",
+     "ticker": "ADM.L"
+    },
+    {
+     "naam": "Airtel Africa",
+     "ticker": "AAF.L"
+    },
+    {
+     "naam": "Alliance Witan",
+     "ticker": "ALW.L"
+    },
+    {
+     "naam": "Anglo American plc",
+     "ticker": "AAL.L"
+    },
+    {
+     "naam": "Antofagasta plc",
+     "ticker": "ANTO.L"
+    },
+    {
+     "naam": "Associated British Foods",
+     "ticker": "ABF.L"
+    },
+    {
+     "naam": "AstraZeneca",
+     "ticker": "AZN.L"
+    },
+    {
+     "naam": "Autotrader Group",
+     "ticker": "AUTO.L"
+    },
+    {
+     "naam": "Aviva",
+     "ticker": "AV.L"
+    },
+    {
+     "naam": "Babcock International",
+     "ticker": "BAB.L"
+    },
+    {
+     "naam": "BAE Systems",
+     "ticker": "BA.L"
+    },
+    {
+     "naam": "Balfour Beatty",
+     "ticker": "BBY.L"
+    },
+    {
+     "naam": "Barclays",
+     "ticker": "BARC.L"
+    },
+    {
+     "naam": "Barratt Redrow",
+     "ticker": "BTRW.L"
+    },
+    {
+     "naam": "BP",
+     "ticker": "BP.L"
+    },
+    {
+     "naam": "British American Tobacco",
+     "ticker": "BATS.L"
+    },
+    {
+     "naam": "British Land",
+     "ticker": "BLND.L"
+    },
+    {
+     "naam": "BT Group",
+     "ticker": "BT-A.L"
+    },
+    {
+     "naam": "Bunzl",
+     "ticker": "BNZL.L"
+    },
+    {
+     "naam": "Burberry Group",
+     "ticker": "BRBY.L"
+    },
+    {
+     "naam": "Centrica",
+     "ticker": "CNA.L"
+    },
+    {
+     "naam": "Coca-Cola Europacific Partners",
+     "ticker": "CCEP.L"
+    },
+    {
+     "naam": "Coca-Cola HBC",
+     "ticker": "CCH.L"
+    },
+    {
+     "naam": "Compass Group",
+     "ticker": "CPG.L"
+    },
+    {
+     "naam": "Computacenter",
+     "ticker": "CCC.L"
+    },
+    {
+     "naam": "Convatec",
+     "ticker": "CTEC.L"
+    },
+    {
+     "naam": "Croda International",
+     "ticker": "CRDA.L"
+    },
+    {
+     "naam": "DCC Energy",
+     "ticker": "DCC.L"
+    },
+    {
+     "naam": "Diageo",
+     "ticker": "DGE.L"
+    },
+    {
+     "naam": "Diploma",
+     "ticker": "DPLM.L"
+    },
+    {
+     "naam": "EasyJet",
+     "ticker": "EZJ.L"
+    },
+    {
+     "naam": "Endeavour Mining",
+     "ticker": "EDV.L"
+    },
+    {
+     "naam": "Experian",
+     "ticker": "EXPN.L"
+    },
+    {
+     "naam": "F & C Investment Trust",
+     "ticker": "FCIT.L"
+    },
+    {
+     "naam": "Fresnillo plc",
+     "ticker": "FRES.L"
+    },
+    {
+     "naam": "Games Workshop",
+     "ticker": "GAW.L"
+    },
+    {
+     "naam": "Glencore",
+     "ticker": "GLEN.L"
+    },
+    {
+     "naam": "GSK plc",
+     "ticker": "GSK.L"
+    },
+    {
+     "naam": "Haleon",
+     "ticker": "HLN.L"
+    },
+    {
+     "naam": "Halma plc",
+     "ticker": "HLMA.L"
+    },
+    {
+     "naam": "Hiscox",
+     "ticker": "HSX.L"
+    },
+    {
+     "naam": "Howdens Joinery",
+     "ticker": "HWDN.L"
+    },
+    {
+     "naam": "HSBC",
+     "ticker": "HSBA.L"
+    },
+    {
+     "naam": "ICG",
+     "ticker": "ICG.L"
+    },
+    {
+     "naam": "IG Group",
+     "ticker": "IGG.L"
+    },
+    {
+     "naam": "IHG Hotels & Resorts",
+     "ticker": "IHG.L"
+    },
+    {
+     "naam": "IMI",
+     "ticker": "IMI.L"
+    },
+    {
+     "naam": "Imperial Brands",
+     "ticker": "IMB.L"
+    },
+    {
+     "naam": "Informa",
+     "ticker": "INF.L"
+    },
+    {
+     "naam": "International Airlines Group",
+     "ticker": "IAG.L"
+    },
+    {
+     "naam": "Intertek",
+     "ticker": "ITRK.L"
+    },
+    {
+     "naam": "Investec",
+     "ticker": "INVP.L"
+    },
+    {
+     "naam": "Ithaca Energy",
+     "ticker": "ITH.L"
+    },
+    {
+     "naam": "JD Sports",
+     "ticker": "JD.L"
+    },
+    {
+     "naam": "Lion Finance Group",
+     "ticker": "BGEO.L"
+    },
+    {
+     "naam": "Kingfisher plc",
+     "ticker": "KGF.L"
+    },
+    {
+     "naam": "Land Securities",
+     "ticker": "LAND.L"
+    },
+    {
+     "naam": "Legal & General",
+     "ticker": "LGEN.L"
+    },
+    {
+     "naam": "Lloyds Banking Group",
+     "ticker": "LLOY.L"
+    },
+    {
+     "naam": "LondonMetric Property",
+     "ticker": "LMP.L"
+    },
+    {
+     "naam": "London Stock Exchange Group",
+     "ticker": "LSEG.L"
+    },
+    {
+     "naam": "M&G",
+     "ticker": "MNG.L"
+    },
+    {
+     "naam": "Marks & Spencer",
+     "ticker": "MKS.L"
+    },
+    {
+     "naam": "Melrose Industries",
+     "ticker": "MRO.L"
+    },
+    {
+     "naam": "Metlen Energy & Metals",
+     "ticker": "MTLN.L"
+    },
+    {
+     "naam": "National Grid plc",
+     "ticker": "NG.L"
+    },
+    {
+     "naam": "NatWest Group",
+     "ticker": "NWG.L"
+    },
+    {
+     "naam": "Next plc",
+     "ticker": "NXT.L"
+    },
+    {
+     "naam": "Pearson plc",
+     "ticker": "PSON.L"
+    },
+    {
+     "naam": "Pershing Square Holdings",
+     "ticker": "PSH.L"
+    },
+    {
+     "naam": "Polar Capital Technology Trust",
+     "ticker": "PCT.L"
+    },
+    {
+     "naam": "Prudential plc",
+     "ticker": "PRU.L"
+    },
+    {
+     "naam": "Reckitt",
+     "ticker": "RKT.L"
+    },
+    {
+     "naam": "RELX",
+     "ticker": "REL.L"
+    },
+    {
+     "naam": "Rentokil Initial",
+     "ticker": "RTO.L"
+    },
+    {
+     "naam": "Rio Tinto",
+     "ticker": "RIO.L"
+    },
+    {
+     "naam": "Rolls-Royce Holdings",
+     "ticker": "RR.L"
+    },
+    {
+     "naam": "Sage Group",
+     "ticker": "SGE.L"
+    },
+    {
+     "naam": "Sainsbury's",
+     "ticker": "SBRY.L"
+    },
+    {
+     "naam": "Scottish Mortgage Investment Trust",
+     "ticker": "SMT.L"
+    },
+    {
+     "naam": "Segro",
+     "ticker": "SGRO.L"
+    },
+    {
+     "naam": "Severn Trent",
+     "ticker": "SVT.L"
+    },
+    {
+     "naam": "Shell plc",
+     "ticker": "SHEL.L"
+    },
+    {
+     "naam": "Smiths Group",
+     "ticker": "SMIN.L"
+    },
+    {
+     "naam": "Smith & Nephew",
+     "ticker": "SN.L"
+    },
+    {
+     "naam": "Spirax Group",
+     "ticker": "SPX.L"
+    },
+    {
+     "naam": "SSE plc",
+     "ticker": "SSE.L"
+    },
+    {
+     "naam": "Standard Chartered",
+     "ticker": "STAN.L"
+    },
+    {
+     "naam": "Standard Life",
+     "ticker": "SDLF.L"
+    },
+    {
+     "naam": "St. James's Place",
+     "ticker": "STJ.L"
+    },
+    {
+     "naam": "Tesco",
+     "ticker": "TSCO.L"
+    },
+    {
+     "naam": "Tritax Big Box REIT",
+     "ticker": "BBOX.L"
+    },
+    {
+     "naam": "Unilever",
+     "ticker": "ULVR.L"
+    },
+    {
+     "naam": "United Utilities",
+     "ticker": "UU.L"
+    },
+    {
+     "naam": "Vodafone Group",
+     "ticker": "VOD.L"
+    },
+    {
+     "naam": "Weir",
+     "ticker": "WEIR.L"
+    },
+    {
+     "naam": "Whitbread",
+     "ticker": "WTB.L"
+    },
+    {
+     "naam": "WPP",
+     "ticker": "WPP.L"
+    }
+   ]
+  },
+  "spx": {
+   "bron": "Wikipedia: List of S&P 500 companies",
+   "grootste": true,
+   "fondsen": [
+    {
+     "naam": "Apple Inc.",
+     "ticker": "AAPL"
+    },
+    {
+     "naam": "Microsoft",
+     "ticker": "MSFT"
+    },
+    {
+     "naam": "Nvidia",
+     "ticker": "NVDA"
+    },
+    {
+     "naam": "Alphabet Inc.",
+     "ticker": "GOOGL"
+    },
+    {
+     "naam": "Alphabet Inc.",
+     "ticker": "GOOG"
+    },
+    {
+     "naam": "Amazon",
+     "ticker": "AMZN"
+    },
+    {
+     "naam": "Meta Platforms",
+     "ticker": "META"
+    },
+    {
+     "naam": "Tesla, Inc.",
+     "ticker": "TSLA"
+    },
+    {
+     "naam": "Broadcom",
+     "ticker": "AVGO"
+    },
+    {
+     "naam": "Lilly (Eli)",
+     "ticker": "LLY"
+    },
+    {
+     "naam": "Berkshire Hathaway",
+     "ticker": "BRK-B"
+    },
+    {
+     "naam": "Walmart",
+     "ticker": "WMT"
+    },
+    {
+     "naam": "JPMorgan Chase",
+     "ticker": "JPM"
+    },
+    {
+     "naam": "Visa Inc.",
+     "ticker": "V"
+    },
+    {
+     "naam": "Micron Technology",
+     "ticker": "MU"
+    },
+    {
+     "naam": "Advanced Micro Devices",
+     "ticker": "AMD"
+    },
+    {
+     "naam": "Johnson & Johnson",
+     "ticker": "JNJ"
+    },
+    {
+     "naam": "ExxonMobil",
+     "ticker": "XOM"
+    },
+    {
+     "naam": "Mastercard",
+     "ticker": "MA"
+    },
+    {
+     "naam": "AbbVie",
+     "ticker": "ABBV"
+    },
+    {
+     "naam": "Costco",
+     "ticker": "COST"
+    },
+    {
+     "naam": "Coca-Cola Company (The)",
+     "ticker": "KO"
+    },
+    {
+     "naam": "Chevron Corporation",
+     "ticker": "CVX"
+    },
+    {
+     "naam": "Procter & Gamble",
+     "ticker": "PG"
+    },
+    {
+     "naam": "Palantir Technologies",
+     "ticker": "PLTR"
+    },
+    {
+     "naam": "Cisco",
+     "ticker": "CSCO"
+    },
+    {
+     "naam": "Home Depot (The)",
+     "ticker": "HD"
+    },
+    {
+     "naam": "Merck & Co.",
+     "ticker": "MRK"
+    },
+    {
+     "naam": "Bank of America",
+     "ticker": "BAC"
+    },
+    {
+     "naam": "GE Aerospace",
+     "ticker": "GE"
+    },
+    {
+     "naam": "Oracle Corporation",
+     "ticker": "ORCL"
+    },
+    {
+     "naam": "UnitedHealth Group",
+     "ticker": "UNH"
+    },
+    {
+     "naam": "Palo Alto Networks",
+     "ticker": "PANW"
+    },
+    {
+     "naam": "Intel",
+     "ticker": "INTC"
+    },
+    {
+     "naam": "Philip Morris International",
+     "ticker": "PM"
+    },
+    {
+     "naam": "RTX Corporation",
+     "ticker": "RTX"
+    },
+    {
+     "naam": "Morgan Stanley",
+     "ticker": "MS"
+    },
+    {
+     "naam": "Thermo Fisher Scientific",
+     "ticker": "TMO"
+    },
+    {
+     "naam": "Amgen",
+     "ticker": "AMGN"
+    },
+    {
+     "naam": "Caterpillar Inc.",
+     "ticker": "CAT"
+    },
+    {
+     "naam": "Applied Materials",
+     "ticker": "AMAT"
+    },
+    {
+     "naam": "Texas Instruments",
+     "ticker": "TXN"
+    },
+    {
+     "naam": "Netflix",
+     "ticker": "NFLX"
+    },
+    {
+     "naam": "Wells Fargo",
+     "ticker": "WFC"
+    },
+    {
+     "naam": "Linde plc",
+     "ticker": "LIN"
+    },
+    {
+     "naam": "Lam Research",
+     "ticker": "LRCX"
+    },
+    {
+     "naam": "Goldman Sachs",
+     "ticker": "GS"
+    },
+    {
+     "naam": "IBM",
+     "ticker": "IBM"
+    },
+    {
+     "naam": "Gilead Sciences",
+     "ticker": "GILD"
+    },
+    {
+     "naam": "CrowdStrike",
+     "ticker": "CRWD"
+    }
+   ]
+  },
+  "comp": {
+   "bron": "Nasdaq: Nasdaq-100 (de grootste fondsen van de Composite)",
+   "grootste": true,
+   "fondsen": [
+    {
+     "ticker": "AAPL",
+     "naam": "Apple Inc."
+    },
+    {
+     "ticker": "MSFT",
+     "naam": "Microsoft Corporation"
+    },
+    {
+     "ticker": "NVDA",
+     "naam": "NVIDIA Corporation"
+    },
+    {
+     "ticker": "GOOGL",
+     "naam": "Alphabet Inc."
+    },
+    {
+     "ticker": "GOOG",
+     "naam": "Alphabet Inc. Class C Capital Stock"
+    },
+    {
+     "ticker": "AMZN",
+     "naam": "Amazon.com, Inc."
+    },
+    {
+     "ticker": "SPCX",
+     "naam": "Space Exploration Technologies Corp."
+    },
+    {
+     "ticker": "META",
+     "naam": "Meta Platforms, Inc."
+    },
+    {
+     "ticker": "TSLA",
+     "naam": "Tesla, Inc."
+    },
+    {
+     "ticker": "AVGO",
+     "naam": "Broadcom Inc."
+    },
+    {
+     "ticker": "WMT",
+     "naam": "Walmart Inc."
+    },
+    {
+     "ticker": "MU",
+     "naam": "Micron Technology, Inc."
+    },
+    {
+     "ticker": "AMD",
+     "naam": "Advanced Micro Devices, Inc."
+    },
+    {
+     "ticker": "ASML",
+     "naam": "ASML Holding N.V. New York Registry Shares"
+    },
+    {
+     "ticker": "COST",
+     "naam": "Costco Wholesale Corporation"
+    },
+    {
+     "ticker": "PLTR",
+     "naam": "Palantir Technologies Inc."
+    },
+    {
+     "ticker": "CSCO",
+     "naam": "Cisco Systems, Inc."
+    },
+    {
+     "ticker": "INTC",
+     "naam": "Intel Corporation"
+    },
+    {
+     "ticker": "PANW",
+     "naam": "Palo Alto Networks, Inc."
+    },
+    {
+     "ticker": "TXN",
+     "naam": "Texas Instruments Incorporated"
+    },
+    {
+     "ticker": "AMGN",
+     "naam": "Amgen Inc."
+    },
+    {
+     "ticker": "AMAT",
+     "naam": "Applied Materials, Inc."
+    },
+    {
+     "ticker": "NFLX",
+     "naam": "Netflix, Inc."
+    },
+    {
+     "ticker": "LIN",
+     "naam": "Linde plc"
+    },
+    {
+     "ticker": "LRCX",
+     "naam": "Lam Research Corporation"
+    },
+    {
+     "ticker": "CRWD",
+     "naam": "CrowdStrike Holdings, Inc."
+    },
+    {
+     "ticker": "GILD",
+     "naam": "Gilead Sciences, Inc."
+    },
+    {
+     "ticker": "PEP",
+     "naam": "PepsiCo, Inc."
+    },
+    {
+     "ticker": "QCOM",
+     "naam": "QUALCOMM Incorporated"
+    },
+    {
+     "ticker": "KLAC",
+     "naam": "KLA Corporation"
+    },
+    {
+     "ticker": "ARM",
+     "naam": "Arm Holdings plc"
+    },
+    {
+     "ticker": "SHOP",
+     "naam": "Shopify Inc. Class A Subordinate Voting Shares"
+    },
+    {
+     "ticker": "TMUS",
+     "naam": "T-Mobile US, Inc."
+    },
+    {
+     "ticker": "ADI",
+     "naam": "Analog Devices, Inc."
+    },
+    {
+     "ticker": "ISRG",
+     "naam": "Intuitive Surgical, Inc."
+    },
+    {
+     "ticker": "VRTX",
+     "naam": "Vertex Pharmaceuticals Incorporated"
+    },
+    {
+     "ticker": "APP",
+     "naam": "Applovin Corporation"
+    },
+    {
+     "ticker": "ADP",
+     "naam": "Automatic Data Processing, Inc."
+    },
+    {
+     "ticker": "PDD",
+     "naam": "PDD Holdings Inc."
+    },
+    {
+     "ticker": "SBUX",
+     "naam": "Starbucks Corporation"
+    },
+    {
+     "ticker": "MRVL",
+     "naam": "Marvell Technology, Inc."
+    },
+    {
+     "ticker": "STX",
+     "naam": "Seagate Technology Holdings PLC"
+    },
+    {
+     "ticker": "BKNG",
+     "naam": "Booking Holdings Inc."
+    },
+    {
+     "ticker": "WDC",
+     "naam": "Western Digital Corporation"
+    },
+    {
+     "ticker": "SNDK",
+     "naam": "Sandisk Corporation"
+    },
+    {
+     "ticker": "MAR",
+     "naam": "Marriott International"
+    },
+    {
+     "ticker": "ABNB",
+     "naam": "Airbnb, Inc."
+    },
+    {
+     "ticker": "REGN",
+     "naam": "Regeneron Pharmaceuticals, Inc."
+    },
+    {
+     "ticker": "FTNT",
+     "naam": "Fortinet, Inc."
+    },
+    {
+     "ticker": "CSX",
+     "naam": "CSX Corporation"
+    }
+   ]
+  },
+  "sox": {
+   "bron": "Nasdaq-screener: de 30 grootste halfgeleiderbedrijven aan de Amerikaanse beurzen (benadering; de officiële samenstelling is niet openbaar)",
+   "grootste": true,
+   "fondsen": [
+    {
+     "ticker": "NVDA",
+     "naam": "NVIDIA"
+    },
+    {
+     "ticker": "TSM",
+     "naam": "Taiwan Semiconductor Manufacturing Company Ltd."
+    },
+    {
+     "ticker": "AVGO",
+     "naam": "Broadcom"
+    },
+    {
+     "ticker": "SKHY",
+     "naam": "SK hynix"
+    },
+    {
+     "ticker": "MU",
+     "naam": "Micron Technology"
+    },
+    {
+     "ticker": "AMD",
+     "naam": "Advanced Micro Devices"
+    },
+    {
+     "ticker": "INTC",
+     "naam": "Intel"
+    },
+    {
+     "ticker": "AMAT",
+     "naam": "Applied Materials"
+    },
+    {
+     "ticker": "TXN",
+     "naam": "Texas Instruments"
+    },
+    {
+     "ticker": "ARM",
+     "naam": "Arm Holdings plc"
+    },
+    {
+     "ticker": "ADI",
+     "naam": "Analog Devices"
+    },
+    {
+     "ticker": "MRVL",
+     "naam": "Marvell Technology"
+    },
+    {
+     "ticker": "ASX",
+     "naam": "ASE Technology Holding Co. Ltd."
+    },
+    {
+     "ticker": "NXPI",
+     "naam": "NXP Semiconductors"
+    },
+    {
+     "ticker": "MPWR",
+     "naam": "Monolithic Power Systems"
+    },
+    {
+     "ticker": "STM",
+     "naam": "STMicroelectronics"
+    },
+    {
+     "ticker": "ALAB",
+     "naam": "Astera Labs"
+    },
+    {
+     "ticker": "UMC",
+     "naam": "United Microelectronics"
+    },
+    {
+     "ticker": "MCHP",
+     "naam": "Microchip Technology"
+    },
+    {
+     "ticker": "MCHPP",
+     "naam": "Microchip Technology"
+    },
+    {
+     "ticker": "ON",
+     "naam": "ON Semiconductor"
+    },
+    {
+     "ticker": "Q",
+     "naam": "Qnity Electronics"
+    },
+    {
+     "ticker": "CBRS",
+     "naam": "Cerebras Systems"
+    },
+    {
+     "ticker": "GFS",
+     "naam": "GlobalFoundries"
+    },
+    {
+     "ticker": "CRDO",
+     "naam": "Credo Technology Group Holding Ltd"
+    },
+    {
+     "ticker": "SWKS",
+     "naam": "Skyworks Solutions"
+    },
+    {
+     "ticker": "FSLR",
+     "naam": "First Solar"
+    },
+    {
+     "ticker": "MTSI",
+     "naam": "MACOM Technology Solutions Holdings"
+    },
+    {
+     "ticker": "LSCC",
+     "naam": "Lattice Semiconductor"
+    },
+    {
+     "ticker": "TSEM",
+     "naam": "Tower Semiconductor Ltd."
+    }
+   ]
+  }
+ }
+}

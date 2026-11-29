@@ -667,3 +667,10 @@ html { scroll-padding-top: 6.5rem; }
 .interesse-naam { font-weight: 700; font-size: 0.95rem; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .interesse-meta { font-size: 0.78rem; color: var(--zacht); margin-top: auto; }
 .interesse-nieuw { border-style: dashed; border-left-style: dashed; border-left-color: var(--lijn); justify-content: center; }
+.fondsen .bron-rij { gap: 0.6rem; }
+.fonds-naam { flex: 1; min-width: 0; display: flex; flex-direction: column; text-decoration: none; color: var(--tekst); font-weight: 600; font-size: 0.92rem; }
+.fonds-naam span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fonds-naam .zacht { font-weight: 400; font-size: 0.75rem; }
+.fonds-koers { font-variant-numeric: tabular-nums; font-size: 0.88rem; white-space: nowrap; }
+.fonds-procent { font-variant-numeric: tabular-nums; font-size: 0.88rem; font-weight: 700; min-width: 4.2rem; text-align: right; white-space: nowrap; padding-right: 0.35rem; }
+.beurs-nieuws li { margin: 0.45rem 0; }

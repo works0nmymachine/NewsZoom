@@ -53,7 +53,7 @@ export default async function FinancePagina() {
             <tbody>
               {mb.week.cijfers.map((c, n) => [
                 n === 0 || mb.week!.cijfers[n - 1].regio !== c.regio ? <tr key={`r-${c.regio}`} className="tabel-groep"><th colSpan={2}>{c.regio}</th></tr> : null,
-                <tr key={c.reeks}><td>{c.naam}{c.sector && <> <span className="label label-zacht">Sector</span></>}{(c.noot || c.datum < mb.week!.laatste) && <div className="zacht">{[c.noot, c.datum < mb.week!.laatste ? `koers t/m ${datumKort(c.datum)}` : null].filter(Boolean).join(' · ')}</div>}</td>
+                <tr key={c.reeks}><td><Link href={`/finance/index/${c.reeks}`}>{c.naam}</Link>{c.sector && <> <span className="label label-zacht">Sector</span></>}{(c.noot || c.datum < mb.week!.laatste) && <div className="zacht">{[c.noot, c.datum < mb.week!.laatste ? `koers t/m ${datumKort(c.datum)}` : null].filter(Boolean).join(' · ')}</div>}</td>
                   <td className={`getal ${c.rendement < 0 ? 'daal' : 'stijg'}`}>{procent(c.rendement)}</td></tr>,
               ])}
             </tbody>

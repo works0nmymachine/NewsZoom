@@ -1,13 +1,14 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { KoersGrafiek, type Markering } from '@/components/koers-grafiek';
+import { KoersKop } from '@/components/koers-kop';
 import { Kop } from '@/components/kop';
 import { watchlistActie } from '@/app/acties';
 import { BENCHMARK_REEKS, eigenInstrumenten, finance, koersen, REEKS_VAN, watchlistVan } from '@/lib/finance';
 import { inhoudMetFeeds } from '@/lib/feeds';
 import { patroon } from '@/lib/herkenning';
 import type { Instrument } from '@/lib/finance-agenda-types';
-import { meet, procent, VENSTER_NAAM, zoneTijd, type Koers, type Meting, type Venster } from '@/lib/koersmeting';
+import { meet, procent, VENSTER_NAAM, zoneTijd, type Meting, type Venster } from '@/lib/koersmeting';
 import { vereisGebruiker } from '@/lib/sessie';
 import { datumKort, wanneer } from '@/lib/weergave';
 
@@ -152,25 +153,5 @@ function MetingRegel({ m }: { m: Meting }) {
       <strong className={m.procent < 0 ? 'daal' : 'stijg'}>{procent(m.procent)} {VENSTER_NAAM[m.venster]}</strong>
       <span className="zacht"> · van {m.referentie.slot.toLocaleString('nl-NL')} ({datumKort(m.referentie.datum)}) naar {m.eind.slot.toLocaleString('nl-NL')} ({datumKort(m.eind.datum)}){m.benadering ? '; benadering op basis van dagkoersen' : ''}</span>
     </p>
-  );
-}
-
-/** Laatste slotkoers bovenaan, met de verandering ten opzichte van de slotkoers daarvoor. Geen live koers. */
-function KoersKop({ koersen, valuta, crypto }: { koersen: Koers[]; valuta?: string; crypto: boolean }) {
-  const laatste = koersen.at(-1)!;
-  const vorige = koersen.at(-2);
-  const fmt = (v: number, teken = false) => {
-    const o: Intl.NumberFormatOptions = { maximumFractionDigits: v > 1000 ? 0 : 2, minimumFractionDigits: v > 1000 ? 0 : 2, signDisplay: teken ? 'exceptZero' : 'auto' };
-    try { return v.toLocaleString('nl-NL', valuta ? { ...o, style: 'currency', currency: valuta } : o); } catch { return v.toLocaleString('nl-NL', o); }
-  };
-  const d = vorige ? laatste.slot - vorige.slot : null;
-  return (
-    <div className="koers-kop">
-      <p className="koers-prijs">{fmt(laatste.slot)}</p>
-      {d !== null && vorige && (
-        <p className={d < 0 ? 'daal' : 'stijg'}><strong>{fmt(d, true)} ({procent((d / vorige.slot) * 100)})</strong></p>
-      )}
-      <p className="zacht">{crypto ? 'Slot (00:00 UTC)' : 'Slotkoers'} {datumKort(laatste.datum)}{vorige ? `, t.o.v. ${datumKort(vorige.datum)}` : ''}. Geen live koers.</p>
-    </div>
   );
 }
