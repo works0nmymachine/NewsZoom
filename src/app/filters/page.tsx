@@ -102,7 +102,7 @@ export default async function Filters({ searchParams }: { searchParams: Promise<
           <ul>
             <li><strong>Meer</strong> zet berichten hoger en in Mijn Nieuws. <strong>Minder</strong> zet ze lager. <strong>Verbergen</strong> haalt ze uit je gefilterde weergave.</li>
             <li>Een keuze voor een verhaal gaat voor op een onderwerp. Bij botsende onderwerpen wint Verbergen. Een verborgen bron blijft verborgen.</li>
-            <li>Verborgen berichten blijven vindbaar met zoeken en in Ontdekken → Filters → Breed overzicht.</li>
+            <li>Verborgen berichten blijven vindbaar met Zoeken (vergrootglas) en staan in Mijn Nieuws onder Verborgen door je filters.</li>
             <li>Lezen verandert je keuzes niet. Tik nog eens op een gekozen knop om de keuze te wissen.</li>
           </ul>
         </div>

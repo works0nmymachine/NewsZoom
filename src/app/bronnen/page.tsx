@@ -1,4 +1,7 @@
 import Link from 'next/link';
+import { BronnenGebied } from '@/components/bronnen-gebied';
+import { GEBIEDEN, gebiedVan } from '@/lib/gebieden';
+import { instellingenVan } from '@/lib/instellingen';
 import { bronActie } from '@/app/acties-bronnen';
 import { vertrouwenZetten } from '@/app/acties-beheer';
 import { Icoon } from '@/components/iconen';
@@ -18,9 +21,10 @@ const VERTROUWEN = { '-2': 'Veel lager', '-1': 'Lager', '0': 'Standaard', '1': '
  * Alle bronnen als compacte rijen: naam, status, laatste synchronisatie, aantal. Zeldzame acties (meer/minder,
  * vertrouwen, pauzeren, bestemmingen) zitten in het ⋯-menu; tikken op de naam opent de instellingen.
  */
-export default async function Bronnen({ searchParams }: { searchParams: Promise<{ opgeslagen?: string; quarantaine?: string; verwijderd?: string }> }) {
+export default async function Bronnen({ searchParams }: { searchParams: Promise<{ opgeslagen?: string; quarantaine?: string; verwijderd?: string; gebied?: string; bron_status?: string }> }) {
   const z = await searchParams;
   const { gebruiker, regels } = await paginaContext();
+  const lokaal = gebiedVan(z.gebied ?? (await instellingenVan(gebruiker.id)).gebied?.id);
   const [bronnen, rondes, vers, koersen] = await Promise.all([bronnenOverzicht(), ingestRondes(80), versheid(), koersBronnen()]);
   const nu = new Date();
   const nieuw24 = rondes.filter((r) => nu.getTime() - new Date(r.gestart).getTime() < 86_400_000).reduce((s, r) => s + r.nieuw, 0);
@@ -77,6 +81,11 @@ export default async function Bronnen({ searchParams }: { searchParams: Promise<
           </table>
         )}
       </details>
+
+      <nav className="segmenten segmenten-klein" aria-label="Kies gebied" id="lokaal">
+        {GEBIEDEN.map((g) => <Link key={g.id} href={`/bronnen?gebied=${g.id}#lokaal`} aria-current={g.id === lokaal.id ? 'page' : undefined}>{g.naam}</Link>)}
+      </nav>
+      <BronnenGebied gebiedId={lokaal.ouder ?? lokaal.id} gebiedNaam={lokaal.naam} terug={`/bronnen?gebied=${lokaal.id}#lokaal`} status={z.bron_status} />
     </main>
   );
 }

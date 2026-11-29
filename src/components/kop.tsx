@@ -25,7 +25,7 @@ export async function Kop({ titel, sub, versheid, terug }: { titel: string; sub?
         )}
       </div>
       <div className="kop-acties">
-        <Link className="icoonknop" href="/ontdekken?zoek=1" aria-label="Zoeken"><Icoon naam="zoek" /></Link>
+        <Link className="icoonknop" href="/zoeken?zoek=1" aria-label="Zoeken"><Icoon naam="zoek" /></Link>
         <Link className="icoonknop bel" href="/meldingen" aria-label={n ? `Meldingen, ${n} ongelezen` : 'Meldingen'}>
           <Icoon naam="bel" />{n > 0 && <span className="teller" aria-hidden="true">{n > 9 ? '9+' : n}</span>}
         </Link>

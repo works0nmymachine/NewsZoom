@@ -7,10 +7,10 @@ import { finance } from './finance';
 
 /** Waarvoor een bron gebruikt wordt. Bepaalt waar de berichten verschijnen. */
 export const DOELEN = {
-  nederland: { naam: 'Nederland', uitleg: 'Vandaag en Ontdekken → Nederland.', reikwijdte: 'nederland', gebied: null, onderwerpen: [] as string[] },
-  wereld: { naam: 'Wereld', uitleg: 'Vandaag en Ontdekken → Wereld. Ook gebruikt voor je eigen interesses.', reikwijdte: 'wereld', gebied: null, onderwerpen: [] as string[] },
-  lokaal: { naam: 'Lokaal: Amsterdam', uitleg: 'Vandaag en Ontdekken → Lokaal.', reikwijdte: 'lokaal', gebied: 'amsterdam', onderwerpen: [] as string[] },
-  finance: { naam: 'Finance', uitleg: 'Koersen voor Finance, plus economisch nieuws (Ontdekken, onderwerp Economie). Feedberichten worden nog niet automatisch aan koersen gekoppeld.', reikwijdte: 'wereld', gebied: null, onderwerpen: ['economie'] },
+  nederland: { naam: 'Nederland', uitleg: 'Vandaag → Nederland, en Zoeken.', reikwijdte: 'nederland', gebied: null, onderwerpen: [] as string[] },
+  wereld: { naam: 'Wereld', uitleg: 'Vandaag → Wereld, en Zoeken. Ook gebruikt voor je eigen interesses.', reikwijdte: 'wereld', gebied: null, onderwerpen: [] as string[] },
+  lokaal: { naam: 'Lokaal: Amsterdam', uitleg: 'Vandaag → Lokaal, en Zoeken.', reikwijdte: 'lokaal', gebied: 'amsterdam', onderwerpen: [] as string[] },
+  finance: { naam: 'Finance', uitleg: 'Koersen voor Finance, plus economisch nieuws (Zoeken, onderwerp Economie). Feedberichten worden nog niet automatisch aan koersen gekoppeld.', reikwijdte: 'wereld', gebied: null, onderwerpen: ['economie'] },
   agenda: { naam: 'Agenda', uitleg: 'Evenementen, verstoringen en films. De agenda is nog een handmatig verzamelde voorbeeldset; nieuwe bronnen worden als voorstel bewaard.', reikwijdte: null, gebied: null, onderwerpen: [] as string[] },
   achtergrond: { naam: 'Achtergrond', uitleg: 'Het taalmodel zoekt zelf op het web. Alleen links die het tijdens de opdracht echt vond worden getoond.', reikwijdte: null, gebied: null, onderwerpen: [] as string[] },
 } as const;

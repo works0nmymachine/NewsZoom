@@ -630,3 +630,6 @@ a.cat-chip { text-decoration: none; }
 :root[data-theme="dark"] .kaartweergave .leaflet-tile-pane { filter: brightness(0.75) invert(1) contrast(0.9) hue-rotate(200deg) saturate(0.5); }
 .weergave-keuze { margin: 0.3rem 0 0.5rem; }
 .podium-link { color: inherit; text-decoration: underline; text-decoration-color: var(--lijn); text-underline-offset: 2px; }
+.wijk-rij { margin: 0 0 0.5rem; }
+.vandaag-alles { text-align: center; margin: 1rem 0 0.5rem; }
+.vandaag-alles .knop { display: inline-flex; align-items: center; gap: 0.3rem; }

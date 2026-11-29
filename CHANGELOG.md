@@ -55,6 +55,8 @@ Niet uitgerold. Migraties `0009_bronnen_agenda_rls.sql` en `0010_sortering_belan
 
 - **Agenda per podium**: tik op een podium (op een kaart, de evenementpagina of in een kaartpopup) en je ziet de hele komende agenda daar, alle categorieën, met een Maps-link. Het keuzescherm van Uitgaan toont ook de podia met aantallen.
 
+- **Ontdekken weg, functies verdeeld**: onderin nog vier knoppen (Vandaag, Mijn Nieuws, Finance, Agenda). Zoeken in al het nieuws met filters zit achter het vergrootglas (`/zoeken`; oude Ontdekken-links sturen door). Op Vandaag: per sectie Alle berichten in het ⋯-menu, onderaan Alles van deze week, en in Lokaal de wijken (Noord, Nieuw-West, Weesp). Mijn Nieuws: Verborgen door je filters. Bronnen: lokale bronnen per gebied, met een lokale bron voorstellen.
+
 ### Overig
 - Sortering Belang naast Nieuwste en Meest relevant; sectie Technologie standaard (ingeklapt); leespositie op Vandaag terug na terugnavigeren.
 - Meldingen: breaking news (opt-in, hooguit 3 per dag), budget, bronstoringen.

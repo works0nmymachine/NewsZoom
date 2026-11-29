@@ -9,7 +9,6 @@ import { Icoon, type IcoonNaam } from './iconen';
 const TABS: { href: string; naam: string; icoon: IcoonNaam }[] = [
   { href: '/', naam: 'Vandaag', icoon: 'vandaag' },
   { href: '/mijn-nieuws', naam: 'Mijn Nieuws', icoon: 'ster' },
-  { href: '/ontdekken', naam: 'Ontdekken', icoon: 'kompas' },
   { href: '/finance', naam: 'Finance', icoon: 'grafiek' },
   { href: '/agenda', naam: 'Agenda', icoon: 'kalender' },
 ];

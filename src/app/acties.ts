@@ -117,7 +117,7 @@ export async function bronVoorstellen(form: FormData) {
   const terug = new URL(veiligTerug(form.get('terug')), 'http://intern');
   const naarTerug = (sleutel: string, waarde: string) => {
     terug.searchParams.set(sleutel, waarde);
-    redirect(`${terug.pathname}${terug.search}#bronnen`);
+    redirect(`${terug.pathname}${terug.search}#bronnen-gebied`);
   };
   if (!naam || !gebied) naarTerug('bron_status', 'leeg');
   if (url && !/^https?:\/\//i.test(url)) naarTerug('bron_status', 'url');
@@ -125,7 +125,8 @@ export async function bronVoorstellen(form: FormData) {
     `INSERT INTO nz_bronvoorstellen (gebruiker, gebied, naam, url, toelichting) VALUES ($1, $2, $3, $4, $5)`,
     [g.id, gebied, naam, url, toelichting],
   );
-  revalidatePath('/ontdekken');
+  revalidatePath('/zoeken');
+  revalidatePath('/bronnen');
   naarTerug('bron_status', 'toegevoegd');
 }
 

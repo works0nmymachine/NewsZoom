@@ -12,7 +12,7 @@ import { verkeerVoorVandaag } from '@/lib/agenda-db';
 import { plaatsVan } from '@/lib/agenda-filter';
 import { versheid } from '@/lib/feeds';
 import { gevolgd } from '@/lib/filters';
-import { noemtGebied } from '@/lib/gebieden';
+import { GEBIEDEN, noemtGebied } from '@/lib/gebieden';
 import type { Item } from '@/lib/inhoud';
 import { bezoek, instellingenVan } from '@/lib/instellingen';
 import { paginaContext } from '@/lib/pagina';
@@ -112,6 +112,14 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
           <KlapSectie key={s.id} id={s.id} ingeklapt={s.ingeklapt}
             kop={<><h2>{s.soort === 'lokaal' && gebied ? `Lokaal: ${gebied.naam}` : s.titel}</h2><span className="zacht sectie-aantal">{lijst.length}</span></>}
             acties={<SectiePaneel s={s} bekend={lijst.map((k) => k.item.titel)} />}>
+            {s.soort === 'lokaal' && gebied && (() => {
+              // Lokaal per wijk: de wijken van je stad, elk met al het lokale nieuws van de week.
+              const stad = gebied.ouder ?? gebied.id;
+              const wijken = GEBIEDEN.filter((x) => x.id === stad || x.ouder === stad);
+              return wijken.length > 1 ? (
+                <p className="filters-rij wijk-rij">{wijken.map((w) => <Link key={w.id} className="chip" href={`/zoeken?r=lokaal&gebied=${w.id}`}>{w.ouder ? w.naam.replace(/^Amsterdam[- ]/, '') : `Heel ${w.naam}`}</Link>)}</p>
+              ) : null;
+            })()}
             {s.soort === 'lokaal' && verkeer.map((v) => <VerkeerKaart key={`v${v.id}`} v={v} compact />)}
             {s.soort === 'lokaal' && verkeer.length > 0 && <p className="zacht"><Link href="/agenda">Alle verkeersinformatie</Link></p>}
             {s.soort === 'nederland' && verkeerLand.map((v) => <VerkeerKaart key={`v${v.id}`} v={v} compact />)}
@@ -125,6 +133,7 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
           </KlapSectie>
         );
       })}
+      <p className="vandaag-alles"><Link className="knop knop-zacht" href="/zoeken">Alles van deze week <Icoon naam="verder" grootte={16} /></Link></p>
       <p className="zacht vandaag-voet"><Link href="/instellingen/secties">Secties aanpassen</Link> · <Link href="/volgen">Volgen</Link></p>
     </main>
   );
@@ -162,7 +171,7 @@ function SectiePaneel({ s, bekend }: { s: Sectie; bekend: string[] }) {
           <p className="zacht">Gebruikt door Persoonlijke relevantie en Scan met AI, binnen de vaste regels.</p>
         </details>
       </BewaarFormulier>
-      <p className="paneel-links"><Link href="/instellingen/secties">Alle secties</Link><Link href={`/ontdekken${s.soort === 'nederland' || s.soort === 'wereld' || s.soort === 'lokaal' ? `?r=${s.soort}` : ''}`}>In Ontdekken</Link></p>
+      <p className="paneel-links"><Link href="/instellingen/secties">Alle secties</Link><Link href={`/zoeken${s.soort === 'nederland' || s.soort === 'wereld' || s.soort === 'lokaal' ? `?r=${s.soort}` : ''}`}>Alle berichten</Link></p>
     </Paneel>
   );
 }

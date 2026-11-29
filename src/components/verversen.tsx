@@ -4,7 +4,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { Icoon } from './iconen';
 
-const NIEUWS = ['/', '/ontdekken', '/mijn-nieuws'];
+const NIEUWS = ['/', '/zoeken', '/mijn-nieuws'];
 const ELKE = 2 * 60_000; // nieuwe berichten tellen
 const NA_AFWEZIG = 10 * 60_000; // automatisch verversen na zo lang weg
 const DREMPEL = 72; // px trekken voor verversen
@@ -20,7 +20,7 @@ export function Verversen() {
   const pad = usePathname();
   const nieuwsPagina = NIEUWS.includes(pad);
   const zoekParams = useSearchParams();
-  const r = pad === '/ontdekken' ? zoekParams.get('r') : null;
+  const r = pad === '/zoeken' ? zoekParams.get('r') : null;
   const [teller, zetTeller] = useState({ pad: '', n: 0 });
   const aantal = teller.pad === pad ? teller.n : 0;
   const [bezig, start] = useTransition();

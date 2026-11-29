@@ -32,6 +32,10 @@ export default async function MijnNieuws({ searchParams }: { searchParams: Zoek 
   const verhalen = [...inhoud.verhalen.values()].filter((v) => gevolgd({ verhaal: v.id, onderwerpen: v.onderwerpen, bron: '' }, regels));
   const volgOnderwerpen = regels.filter((r) => r.doelSoort === 'onderwerp' && r.actie === 'meer');
   const volgVerhaalIds = new Set(verhalen.map((v) => v.id));
+  // Wat je filters wegdrukken (laatste twee dagen): hier zichtbaar, zodat niets ongemerkt verdwijnt.
+  const grens = new Date(new Date().getTime() - 2 * 86_400_000).toISOString();
+  const verborgen = inhoud.items.filter((i) => i.herkomst === 'feed' && i.gepubliceerd >= grens && !beoordeel(i, regels).zichtbaar)
+    .sort(nieuwsteEerst);
   const losseBerichten = kaarten(inhoud.items.filter((i) => (!i.verhaal || !volgVerhaalIds.has(i.verhaal)) && gevolgd(i, regels)), regels, new Date(), opties).slice(0, 15);
 
   const bewerk = z.interesse ? interesses.find((i) => i.id === Number(z.interesse)) : undefined;
@@ -106,6 +110,16 @@ export default async function MijnNieuws({ searchParams }: { searchParams: Zoek 
         </form>
         {concept && <Voorproef concept={concept} items={inhoud.items} interesseId={z.interesse} />}
       </section>
+
+      <details className="blok sectie" id="verborgen">
+        <summary><strong>Verborgen door je filters</strong> <span className="zacht">({verborgen.length} in twee dagen)</span></summary>
+        {verborgen.length === 0 ? <p className="zacht">Je filters verbergen nu niets.</p> : <>
+          <ul className="compact-lijst">{verborgen.slice(0, 8).map((i) => (
+            <li key={i.id}><Link href={`/bericht/${i.id}`}>{i.titel}</Link> <span className="zacht">· {inhoud.bronnen.get(i.bron)?.naam ?? i.bron}</span></li>
+          ))}</ul>
+          <p className="snel-links"><Link className="chip" href="/zoeken?weergave=breed">Alles met verborgen berichten</Link><Link className="chip chip-zacht" href="/filters">Filters aanpassen</Link></p>
+        </>}
+      </details>
     </main>
   );
 }
