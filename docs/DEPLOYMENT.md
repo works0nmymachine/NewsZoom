@@ -72,3 +72,16 @@ docker exec newszoom-app-1 node -e "const {Client}=require('pg');const c=new Cli
 - Na de deploy, als beheerder: **Menu → Bronnen → Bron toevoegen** → "Rijkswaterstaat" → kies de koppelingen (bijvoorbeeld afsluitingen en planning) met bestemming Agenda → Bereikbaarheid (en eventueel Vandaag → Lokaal) → vink *uitgever direct goedkeuren* aan → Opslaan. Doe hetzelfde voor Melkweg (Uitgaan) en Pathé Tuschinski (Films). Zonder bronnen tonen de agenda-schermen de voorbeeldset met een melding.
 - **Menu → AI Control Center → Modellen → Beschikbare modellen ophalen** controleert welke modellen de providers aanbieden (vraagt de API-keys). Vul ontbrekende prijzen in met bron.
 - Optioneel: `NS_API_KEY` en `TMDB_API_KEY` ([SERVER_SETUP §5.1](SERVER_SETUP.md#51-geheimen)).
+
+
+## Geplande samenvattingen (vanaf migratie 0020)
+
+- De ingest-worker plant iedere dag om **06:00, 12:00 en 18:00 Europe/Amsterdam** een idempotente ronde, onafhankelijk van bezoeken aan de app. Tijdszone en zomertijd worden met `Intl.DateTimeFormat` bepaald.
+- Migratie `0020_samenvatting_rondes.sql` bewaart de geplande en handmatige rondes. De bestaande `nz_ai_taken`-wachtrij voert de samenvattingen uit en `nz_bundel_samenvattingen` bewaart de teksten.
+- De ronde kijkt naar de laatste 24 uur van artikelen van **goedgekeurde uitgevers**, bundelt sterk overeenkomstige artikelen van minimaal twee verschillende uitgevers, en zet maximaal 80 groepen in de AI-wachtrij. De samenvatting gebruikt hooguit zes artikelen per groep.
+- Al opgeslagen groepen worden hergebruikt. Een gewijzigde groep met extra artikel-id's krijgt een nieuwe cache-sleutel.
+- Op **Vandaag** kan de lezer ook expliciet **Samenvattingen vernieuwen** kiezen; maximaal één handmatige ronde per gebruiker per vijf minuten. Dit controleert de nieuwste artikelen die de normale ingest heeft opgeslagen; het forceert geen externe RSS-fetch.
+- De status op Vandaag vermeldt wanneer de ronde is gepland en hoeveel AI-taken nog niet klaar zijn. Het afronden van de planning betekent **niet** dat alle teksten klaar zijn.
+- De samenvattingsfunctie moet aanstaan, een ondersteunde provider en werkende API-key hebben en binnen het ingestelde AI-budget blijven. Bij uitgeschakelde AI of onvoldoende budget worden geen fictieve teksten getoond. De worker registreert fouten; een volgende ronde kan nieuwe bundels opnieuw aanbieden.
+- Bestaande losse berichten blijven zichtbaar; voor groepen zonder samenvatting kan de detailpagina haar bestaande gedrag gebruiken. **Er wordt geen algemene nieuwssamenvatting van alle berichten gefabriceerd.**
+- Test na handmatige deploy: controleer `nz_samenvatting_rondes`, `nz_ai_taken` (`taak = 'samenvatting'`) en `nz_bundel_samenvattingen`. Controleer een cachehit door een reeds samengevatte bundel opnieuw te openen.
