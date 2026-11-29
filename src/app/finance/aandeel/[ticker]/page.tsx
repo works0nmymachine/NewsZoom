@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { FinanceNieuws } from '@/components/finance-nieuws';
 import { notFound } from 'next/navigation';
 import { instrumentToevoegen } from '@/app/acties-finance';
 import { BerichtKaart } from '@/components/bericht-kaart';
@@ -48,6 +49,7 @@ export default async function AandeelPagina({ params, searchParams }: { params: 
   return (
     <main className="pagina">
       <Kop titel={naam} sub={[ticker, a?.beurs, a?.valuta].filter(Boolean).join(' · ')} pad={pad} />
+      <FinanceNieuws scope={{ soort: 'fonds', id: ticker, naam, ticker }} gebruiker={gebruiker.id} terug={hier} />
       {a && a.koersen.length > 0 ? <KoersKop koersen={a.koersen} valuta={a.valuta} /> : <p className="leeg">Nu geen koers beschikbaar (Yahoo Finance gaf niets terug).</p>}
       {inWatch ? <p className="snel-links"><span className="chip" aria-pressed="true">★ In je watchlist</span></p> : (
         <form action={instrumentToevoegen} className="snel-links">
