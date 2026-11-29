@@ -25,7 +25,7 @@ export default async function Instellingen({ searchParams }: { searchParams: Pro
   const snel = await snelkoppelingenVoor(g.id, 'vandaag');
   const gebruik = (await pool().query(`SELECT actie, aantal, vastgepind FROM nz_actiegebruik WHERE gebruiker = $1 AND scherm = 'vandaag'`, [g.id]).catch(() => ({ rows: [] }))).rows as { actie: string; aantal: number; vastgepind: boolean }[];
   const [instellingen, jar] = await Promise.all([instellingenVan(g.id), cookies()]);
-  const thema = jar.get('nz_thema')?.value ?? 'systeem';
+  const thema = jar.get('nz_thema')?.value ?? 'zon';
   const instructies = (await huidigeInstructies(pool(), g.id, 'onderwerp').catch(() => [])) as { doel: string; tekst: string; versie: number }[];
   const commit = process.env.APP_COMMIT?.slice(0, 7);
   return (
