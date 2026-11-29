@@ -41,6 +41,7 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
   const [meerId, meerN] = (z.meer ?? '').split(':');
   const getoond = new Set<string>();
   const relevant = instellingen.sortering === 'relevant';
+  const chronologisch = instellingen.sortering === 'nieuwste';
   const gebied = instellingen.gebied;
   // Grote verkeersverstoringen in de buurt: zichtbaar zolang ze spelen, niet alleen op de dag van de aankondiging.
   const p = plaatsVan(gebied?.id);
@@ -72,7 +73,7 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
   const zichtbaar = secties.filter((s) => !s.verborgen && (s.soort !== 'lokaal' || gebied));
   const blokken = zichtbaar.map((s) => {
     const n = meerId === s.id ? Math.min(60, Number(meerN) || s.aantal) : s.aantal;
-    const kandidaten = kaarten(recent(inhoud.items.filter((i) => filterVoor(s)(i) && !getoond.has(i.id)), nu, s.soort === 'volgen' ? 24 * 7 : UREN, n * 3), regels, nu, opties);
+    const kandidaten = kaarten(recent(inhoud.items.filter((i) => filterVoor(s)(i) && !getoond.has(i.id)), nu, s.soort === 'volgen' ? 24 * 7 : UREN, n * 3), regels, nu, { ...opties, chronologisch });
     let lijst: Kaart[];
     let ontdekking: Kaart | null = null;
     if (relevant) {
@@ -82,7 +83,11 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
     } else {
       lijst = sorteerKaarten(kandidaten, instellingen.sortering === 'belang' ? 'belang' : 'nieuwste').slice(0, n);
     }
-    for (const k of lijst) for (const i of [k.item, ...k.ook]) getoond.add(i.id);
+    // In Nieuwste mogen gevolgde berichten niet de algemene nieuwssecties leegtrekken.
+    // Een artikel kan dus onder Volgen én onder zijn geografische nieuwsrubriek staan.
+    if (!(chronologisch && s.soort === 'volgen')) {
+      for (const k of lijst) for (const i of [k.item, ...k.ook]) getoond.add(i.id);
+    }
     return { s, lijst, meer: kandidaten.length > lijst.length, n, ontdekking };
   });
   const nieuw = vorigBezoek ? inhoud.items.filter((i) => new Date(i.gepubliceerd) > vorigBezoek).length : 0;
