@@ -102,3 +102,15 @@ docker exec newszoom-app-1 node -e "const {Client}=require('pg');const c=new Cli
 - De standaardweergave is **Automatisch op basis van zon**. Hiervoor gebruikt NewsZoom uitsluitend de coördinaten van het in de app gekozen **lokale nieuwsgebied** (bij ontbreken Amsterdam), niet de GPS-locatie. De zonsopkomst en zonsondergang worden lokaal met een astronomische benadering berekend, zonder API-kosten of locatiepermissie.
 - Bij het openen van de app berekent de server het thema al voor de eerste pagina. De browser controleert daarna elke minuut opnieuw en na terugkeer uit de achtergrond. Handmatig **Licht**, **Donker** en **Zoals systeem** blijven als expliciete keuzes beschikbaar.
 - Bij uitzonderlijke locaties zonder berekenbare opkomst/ondergang geldt de systeemvoorkeur. Wil je dat het thema van je **actuele GPS-positie** afhangt in plaats van je gekozen regio, dan vereist dat een afzonderlijke toestemmingsoptie; deze implementatie vraagt daar bewust niet om.
+
+
+## Finance — nieuws, bronbundels en samenvattingen (migratie 0021)
+
+- `0021_finance_nieuws.sql` bewaart de **gedeelde samenvattingscache per Finance-scope** en de **expliciet gekozen Finance-interesses per account**.
+- Finance-hoofdpagina: algemeen financieel nieuws wordt bij de bestaande vaste rondes om **06:00, 12:00 en 18:00 Europe/Amsterdam** ververst, zonder dat iemand de app opent. De bestaande wekelijkse marktbeeld-/koersduiding blijft daarnaast bestaan.
+- Per index (`/finance/index/...`), fonds/aandeel (`/finance/aandeel/...`) en instrument (`/finance/...`) worden bronartikelen op basis van naam, ticker en feedbeschrijving met regels gezocht. De app start **niet vanzelf AI** bij openen.
+- **Nu analyseren** vernieuwt alleen de desbetreffende scope. **Bewaar als interesse** neemt de scope voortaan op in het 06/12/18-ritme. Een gewone koers-watchlist veroorzaakt geen dagelijkse AI-analyse. **Interesse uitzetten** verwijdert uitsluitend deze automatische nieuwsverwerking.
+- De selectie gebruikt alleen bestaande artikelen van **goedgekeurde uitgevers**. Dubbele nieuwsfeiten worden op koppen en tijd gegroepeerd met alle bronlinks. AI-samenvatting wordt per scope in de bestaande budgetbewuste `samenvatting`-wachtrij uitgevoerd en met de artikel-ID's in de DB opgeslagen. Een gewijzigde set maakt de samenvatting ongeldig; nieuwe tekst wordt op de achtergrond gemaakt. Bij geen AI toont de app de bronartikelen zonder een fictieve samenvatting.
+- De Finance-AI-instructie maakt expliciet **geen causaal verband tussen nieuws en koersbewegingen zonder bewijs**. Yahoo Finance blijft een afzonderlijke onofficiële koers/nieuwsbron; alleen artikelen in `nz_feeditems` van goedgekeurde uitgevers worden in de AI-prompt opgenomen.
+- De pagina's tonen de datum en tijd van de laatste gecontroleerde en samengevatte scope, lokaal weergegeven op het apparaat.
+- Test na handmatige deploy zowel `nz_finance_nieuws`, `nz_finance_interesses` als de `nz_ai_taken` met `sleutel LIKE 'finance:%'`. Bezoek van een niet-gevolgd aandeel mag geen automatische AI-taak aanmaken.
