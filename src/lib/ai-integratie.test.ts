@@ -55,7 +55,7 @@ async function draai(taak: string, sleutel: string, invoer: object, model: Retur
 }
 
 async function leeg() {
-  await db!.query(`TRUNCATE nz_ai_taken, nz_llm_gebruik, nz_artikel_analyse, nz_relevantie, nz_dossiers, nz_artikel_impact, nz_meldingen, nz_ai_taakconfig, nz_app_instellingen, nz_signalen, nz_ai_modellen, nz_ai_instructies, nz_verhaallijnen, nz_marktbeelden CASCADE`);
+  await db!.query(`TRUNCATE nz_ai_taken, nz_llm_gebruik, nz_artikel_analyse, nz_relevantie, nz_dossiers, nz_artikel_impact, nz_meldingen, nz_ai_taakconfig, nz_app_instellingen, nz_signalen, nz_ai_modellen, nz_ai_instructies, nz_verhaallijnen, nz_marktbeelden, nz_bundel_samenvattingen CASCADE`);
 }
 
 beforeAll(async () => {
@@ -451,5 +451,24 @@ describe.skipIf(!db)('marktbeeld (AI-toelichting)', () => {
     const rij = (await db!.query(`SELECT tekst, bijdragers FROM nz_marktbeelden WHERE sleutel = $1`, [sleutel])).rows[0];
     expect(rij.tekst).toBe('Chipaandelen drukten de markt.');
     expect(rij.bijdragers).toEqual([{ naam: 'Nvidia', toelichting: 'Daalde sterk.', bewijs: [expect.objectContaining({ artikel: a1 })] }]);
+  });
+});
+
+describe.skipIf(!db)('samenvatting van een onderwerp uit meerdere artikelen', () => {
+  it('één samenvatting voor de bundel, daarna uit de cache; niet-goedgekeurde bron telt niet mee', async () => {
+    const a = await artikel(goed, 'Spanjaarden stemmen in spannende verkiezing', 'Sánchez strijdt om de macht.', 2);
+    const b2 = await artikel(goed, 'Spanje naar de stembus: valt het doek voor Sánchez?', 'Peilingen wijzen op een nek-aan-nekrace.', 1);
+    const c = await artikel(wacht, 'Spaanse verkiezingen bij onbekende bron', '', 1);
+    const m = nepModel([{ tekst: '{"samenvatting":"Spanje stemt; Sánchez staat onder druk."}' }]);
+    const invoer = { artikelen: [`feed-${a}`, `feed-${b2}`, `feed-${c}`], zonderOphalen: true };
+    expect((await draai('samenvatting', `bundel:${a},${b2},${c}`, invoer, m)).status).toBe('klaar');
+    expect(m.log[0].prompt).toContain('Spanjaarden stemmen');
+    expect(m.log[0].prompt).toContain('Spanje naar de stembus');
+    expect(m.log[0].prompt).not.toContain('onbekende bron');
+    const rij = (await db!.query(`SELECT samenvatting, artikelen FROM nz_bundel_samenvattingen`)).rows[0];
+    expect(rij.samenvatting).toBe('Spanje stemt; Sánchez staat onder druk.');
+    expect(rij.artikelen.map(Number).sort()).toEqual([a, b2].sort());
+    expect(await draai('samenvatting', `bundel:${a},${b2},${c}`, invoer, m)).toMatchObject({ zonderModel: true });
+    expect(m.log).toHaveLength(1);
   });
 });

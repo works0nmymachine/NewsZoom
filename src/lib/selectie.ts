@@ -12,6 +12,7 @@ export type KaartOpties = {
   profiel?: Profiel;
   naam?: (scope: Scope, doel: string) => string;
   vertrouwen?: Map<string, number>;
+  perVerhaal?: boolean; // standaard: berichten van hetzelfde verhaal (binnen 24 uur) worden één kaart met meerdere bronnen
 };
 
 const redactie = (i: Item) => i.uitgever ?? i.bron;
@@ -20,7 +21,7 @@ const redactie = (i: Item) => i.uitgever ?? i.bron;
  * Kaarten in volgorde van score. Breed = ook verborgen berichten (gedimd).
  * Een zoekterm negeert verberg-regels niet hier; dat doet de zoekpagina zelf.
  */
-export function kaarten(items: Item[], regels: Regel[], nu: Date, { breed = false, profiel, naam, vertrouwen }: KaartOpties = {}): Kaart[] {
+export function kaarten(items: Item[], regels: Regel[], nu: Date, { breed = false, profiel, naam, vertrouwen, perVerhaal = true }: KaartOpties = {}): Kaart[] {
   const s = profiel ? selectiviteit(profiel.signalen) : 0;
   const beoordeeld = items
     .map((item) => ({ item, b: beoordeel(item, regels), p: persoonlijk(item, profiel, nu, naam) }))
@@ -29,12 +30,33 @@ export function kaarten(items: Item[], regels: Regel[], nu: Date, { breed = fals
   const sc = (x: (typeof beoordeeld)[number], extraBronnen = 0) => score(x.item, x.b.gewicht + x.p.extra, nu, extraBronnen) * x.p.factor;
   const opScore = [...beoordeeld].sort((a, z) => sc(z) - sc(a));
   const vertrouwd = (bron: string) => vertrouwen?.get(bron) ?? 0;
-  return bundel(opScore.map((x) => x.item)).map(({ hoofd, ook }) => {
+  const bundels = bundel(opScore.map((x) => x.item));
+  return (perVerhaal ? perVerhaalSamen(bundels) : bundels).map(({ hoofd, ook }) => {
     const x = perId.get(hoofd.id)!;
     const onafhankelijk = new Set(ook.filter((o) => !o.syndicatie).map(redactie).filter((r) => r !== redactie(hoofd)));
     const nieuwst = [hoofd, ...ook].map((i) => i.gepubliceerd).sort().at(-1)!;
     return { item: hoofd, ook, b: x.b, p: x.p, score: sc(x, onafhankelijk.size), nieuwst, bevestiging: bevestiging(hoofd, ook, vertrouwd) };
   }).sort((a, z) => z.score - a.score);
+}
+
+const DAG_MS = 24 * 3_600_000;
+
+/**
+ * Eén kaart per verhaal: bundels van hetzelfde verhaal die binnen 24 uur van elkaar verschenen, worden samengevoegd.
+ * Het hoofdbericht is dat van de bundel met de hoogste score (de invoer is al op score gesorteerd); de rest wordt
+ * "ook bij". Zo staat Spanje niet drie keer onder elkaar, maar één keer met drie bronnen.
+ */
+export function perVerhaalSamen<T extends { verhaal?: string; gepubliceerd: string; id: string }>(bundels: { hoofd: T; ook: T[] }[]): { hoofd: T; ook: T[] }[] {
+  const uit: { hoofd: T; ook: T[]; tijden: number[] }[] = [];
+  for (const b of bundels) {
+    const t = Math.max(...[b.hoofd, ...b.ook].map((i) => new Date(i.gepubliceerd).getTime()));
+    const doel = b.hoofd.verhaal ? uit.find((u) => u.hoofd.verhaal === b.hoofd.verhaal && u.tijden.some((x) => Math.abs(x - t) <= DAG_MS)) : undefined;
+    if (doel) {
+      for (const i of [b.hoofd, ...b.ook]) if (i.id !== doel.hoofd.id && !doel.ook.some((o) => o.id === i.id)) doel.ook.push(i);
+      doel.tijden.push(t);
+    } else uit.push({ hoofd: b.hoofd, ook: [...b.ook], tijden: [t] });
+  }
+  return uit.map(({ hoofd, ook }) => ({ hoofd, ook }));
 }
 
 /** Algemeen belang zonder persoonlijke weging: belang van het bericht plus onafhankelijke bronnen. */

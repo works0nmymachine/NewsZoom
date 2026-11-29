@@ -43,6 +43,8 @@ Niet uitgerold. Migraties `0009_bronnen_agenda_rls.sql` en `0010_sortering_belan
 
 - **Europese indices**: het marktbeeld toont nu ook AEX, DAX, CAC 40, Euro Stoxx 50 en FTSE 100, en de echte S&P 500 (via Yahoo Finance, onofficieel). Instrumenten zoeken vindt ook Europese noteringen in eigen valuta (ASML.AS in euro) en indices (^AEX); crypto-tokens die aandelen nabootsen zijn weggefilterd.
 
+- **Eén onderwerp, meerdere bronnen**: berichten van hetzelfde verhaal binnen 24 uur worden op Vandaag, Ontdekken en Mijn Nieuws één kaart (ook bij Nieuwste). Openen toont een samenvatting van wat de artikelen samen melden (AI, hooguit zes artikelen) met de artikelen onderaan als bronnen, en een link naar de rest van het verhaal.
+
 ### Overig
 - Sortering Belang naast Nieuwste en Meest relevant; sectie Technologie standaard (ingeklapt); leespositie op Vandaag terug na terugnavigeren.
 - Meldingen: breaking news (opt-in, hooguit 3 per dag), budget, bronstoringen.

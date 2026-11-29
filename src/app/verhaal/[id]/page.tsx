@@ -60,7 +60,7 @@ export default async function VerhaalPagina({ params, searchParams }: { params: 
   const basis = `/verhaal/${id}${z.bericht ? `?bericht=${encodeURIComponent(z.bericht)}&` : '?'}`;
   const dossierDatum = berichten.find((b) => b.herkomst === 'voorbeeldset')?.gepubliceerd;
   const nu = new Date();
-  const verhaalKaarten = kaarten(berichten, regels, nu, { breed: true }).sort((a, b) => b.nieuwst.localeCompare(a.nieuwst));
+  const verhaalKaarten = kaarten(berichten, regels, nu, { breed: true, perVerhaal: false }).sort((a, b) => b.nieuwst.localeCompare(a.nieuwst));
   const getoond = z.alle ? verhaalKaarten : verhaalKaarten.slice(0, 15);
   const nieuwereFeed = berichten.filter((b) => b.herkomst === 'feed' && (!dossierDatum || b.gepubliceerd > dossierDatum));
   const actueel = geopend ?? berichten[0];

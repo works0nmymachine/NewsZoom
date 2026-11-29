@@ -5,46 +5,72 @@ import { Kop } from '@/components/kop';
 import { aiBeschikbaar } from '@/lib/achtergrond';
 import { pool } from '@/lib/db';
 import { itemOpId } from '@/lib/feeds';
-import { vereisGebruiker } from '@/lib/sessie';
-import { wanneer } from '@/lib/weergave';
+import type { Item } from '@/lib/inhoud';
+import { paginaContext } from '@/lib/pagina';
+import { kaarten } from '@/lib/selectie';
+import { wanneer, wanneerKort } from '@/lib/weergave';
 import { laadConfig, zetInWachtrij } from '../../../../scripts/ai/wachtrij.mjs';
 
 export const metadata = { title: 'Bericht · NewsZoom' };
 
+const feedId = (id: string) => /^feed-(\d+)$/.exec(id)?.[1];
+
 /**
- * Eén bericht in de app: titel, bron, datum en een korte samenvatting (uit het artikel zelf als dat lukt,
- * anders uit de feed), met daaronder de link naar het artikel. Tikken op een titel opent dus niet meteen de site.
+ * Eén onderwerp in de app. Melden meerdere bronnen hetzelfde nieuws, dan is dit één onderwerp: een korte
+ * samenvatting van wat de artikelen samen melden, met de artikelen onderaan als bronnen. Bij één bron: de
+ * samenvatting van dat artikel en de link ernaar. Tikken op een titel opent dus nooit meteen de site.
  */
 export default async function Bericht({ params }: { params: Promise<{ id: string }> }) {
   const { id: ruw } = await params;
   const id = decodeURIComponent(ruw).slice(0, 200);
-  const g = await vereisGebruiker();
+  const { gebruiker, regels, inhoud } = await paginaContext();
   const r = await itemOpId(id);
   if (!r) notFound();
-  const { item, inhoud } = r;
-  const bron = inhoud.bronnen.get(item.bron)?.naam ?? item.uitgever ?? item.bron;
+  const { item } = r;
+  const naamVan = (i: Item) => inhoud.bronnen.get(i.bron)?.naam ?? i.uitgever ?? i.bron;
   const verhaal = item.verhaal ? inhoud.verhalen.get(item.verhaal) : undefined;
   const categorie = item.onderwerpen[0] ? inhoud.onderwerpen.get(item.onderwerpen[0])?.naam : undefined;
-  const feedId = /^feed-(\d+)$/.exec(id)?.[1];
 
-  // Samenvatting: bestaand uit de cache, of nu aanvragen (één keer per bericht, met de AI-functie Samenvatting).
-  let analyse: { samenvatting: string | null; basis: string | null } | null = null;
+  // Hetzelfde onderwerp: dezelfde kaart als op Vandaag (gebundeld en per verhaal samengevoegd), rond dit moment.
+  const t = new Date(item.gepubliceerd).getTime();
+  const rond = inhoud.items.filter((i) => Math.abs(new Date(i.gepubliceerd).getTime() - t) <= 2 * 86_400_000);
+  const kaart = kaarten(rond, regels, new Date(), { breed: true }).find((k) => k.item.id === id || k.ook.some((o) => o.id === id));
+  // Hooguit 6 artikelen: het hoofdbericht en de artikelen die er in tijd het dichtst bij liggen. Een breed verhaal
+  // (zoals Oorlog in Oekraïne) heeft op een dag veel losse gebeurtenissen; die staan op de verhaalpagina.
+  const hoofd = kaart?.item ?? item;
+  const th = new Date(hoofd.gepubliceerd).getTime();
+  const alleOok = kaart?.ook ?? [];
+  const dichtbij = [...alleOok].sort((a, b) => Math.abs(new Date(a.gepubliceerd).getTime() - th) - Math.abs(new Date(b.gepubliceerd).getTime() - th)).slice(0, 5);
+  const groep = [hoofd, ...dichtbij].sort((a, b) => b.gepubliceerd.localeCompare(a.gepubliceerd));
+  const weggelaten = alleOok.length - dichtbij.length;
+  const meer = groep.length > 1;
+  const ids = groep.map((i) => feedId(i.id)).filter((x): x is string => !!x);
+
+  const ai = aiBeschikbaar();
+  const cfg = ai ? await laadConfig(pool(), 'samenvatting').catch(() => null) : null;
+  const magAanvragen = ai && cfg?.aan && cfg.modus !== 'uit';
+  let samenvatting: { tekst: string; basis: string | null } | null = null;
   let taak: { status: string; fout: string | null } | null = null;
-  if (feedId) {
-    analyse = (await pool().query(`SELECT samenvatting, bron->'samenvatting'->>'basis' AS basis FROM nz_artikel_analyse WHERE artikel = $1`, [feedId]).catch(() => ({ rows: [] }))).rows[0] ?? null;
-    if (!analyse?.samenvatting && aiBeschikbaar()) {
-      const cfg = await laadConfig(pool(), 'samenvatting').catch(() => null);
-      if (cfg?.aan && cfg.modus !== 'uit') await zetInWachtrij(pool(), { taak: 'samenvatting', sleutel: id, invoer: { artikel: id }, gebruiker: g.id, prioriteit: 1 }).catch(() => null);
-    }
+  if (meer && ids.length >= 2) {
+    const sleutel = ids.map(Number).sort((a, b) => a - b).join(',');
+    const rij = (await pool().query(`SELECT samenvatting, basis FROM nz_bundel_samenvattingen WHERE sleutel = $1`, [sleutel]).catch(() => ({ rows: [] }))).rows[0];
+    if (rij) samenvatting = { tekst: rij.samenvatting, basis: rij.basis };
+    else if (magAanvragen) await zetInWachtrij(pool(), { taak: 'samenvatting', sleutel: `bundel:${sleutel}`, invoer: { artikelen: ids.map((x) => `feed-${x}`) }, gebruiker: gebruiker.id, prioriteit: 1 }).catch(() => null);
+    taak = (await pool().query(`SELECT status, fout FROM nz_ai_taken WHERE taak = 'samenvatting' AND sleutel = $1`, [`bundel:${sleutel}`]).catch(() => ({ rows: [] }))).rows[0] ?? null;
+  } else if (feedId(id)) {
+    const rij = (await pool().query(`SELECT samenvatting, bron->'samenvatting'->>'basis' AS basis FROM nz_artikel_analyse WHERE artikel = $1`, [feedId(id)]).catch(() => ({ rows: [] }))).rows[0];
+    if (rij?.samenvatting) samenvatting = { tekst: rij.samenvatting, basis: rij.basis };
+    else if (magAanvragen) await zetInWachtrij(pool(), { taak: 'samenvatting', sleutel: id, invoer: { artikel: id }, gebruiker: gebruiker.id, prioriteit: 1 }).catch(() => null);
     taak = (await pool().query(`SELECT status, fout FROM nz_ai_taken WHERE taak = 'samenvatting' AND sleutel = $1`, [id]).catch(() => ({ rows: [] }))).rows[0] ?? null;
   }
-  const bezig = !analyse?.samenvatting && (taak?.status === 'wachtend' || taak?.status === 'bezig');
-  const origineel = item.herkomst === 'feed' ? `/a/${encodeURIComponent(item.id)}` : item.url;
+  const bezig = !samenvatting && (taak?.status === 'wachtend' || taak?.status === 'bezig');
+  const origineel = (i: Item) => (i.herkomst === 'feed' ? `/a/${encodeURIComponent(i.id)}` : i.url);
+  const basisTekst = (b: string | null) => (b === 'artikel' ? 'op basis van de artikelen zelf' : b === 'gemengd' ? 'op basis van de artikelen en, waar die niet te lezen waren, de aankondigingen' : 'op basis van de koppen en aankondigingen (de artikelen zelf waren niet te lezen)');
 
   return (
     <main className="pagina">
       {bezig && <meta httpEquiv="refresh" content="6" />}
-      <Kop titel="Bericht" terug="/" />
+      <Kop titel={meer ? 'Onderwerp' : 'Bericht'} terug="/" />
       <article className="bericht">
         {(categorie || verhaal) && (
           <p className="kaart-verhaal kaart-categorie">
@@ -52,30 +78,50 @@ export default async function Bericht({ params }: { params: Promise<{ id: string
             {verhaal && <>{categorie ? ' · ' : ''}<Link href={`/verhaal/${verhaal.id}?bericht=${encodeURIComponent(item.id)}`}>{verhaal.titel}</Link></>}
           </p>
         )}
-        <h2 className="bericht-titel">{item.titel}</h2>
-        <p className="kaart-meta"><span>{bron}</span><span>{wanneer(item.gepubliceerd)}</span>{item.taal === 'en' && <span className="label label-zacht">EN</span>}</p>
+        <h2 className="bericht-titel">{hoofd.titel}</h2>
+        <p className="kaart-meta">
+          {meer ? <span>{new Set(groep.map(naamVan)).size} bronnen</span> : <span>{naamVan(item)}</span>}
+          <span>{wanneer(groep[0].gepubliceerd)}</span>
+        </p>
 
         <section className="bericht-samenvatting" aria-live="polite">
-          {analyse?.samenvatting ? <>
-            <p>{analyse.samenvatting}</p>
-            <p className="zacht">Korte samenvatting door AI, {analyse.basis === 'artikel' ? 'op basis van het artikel' : 'op basis van de kop en de aankondiging (het artikel zelf was niet te lezen)'}. Niet gecontroleerd door een redactie.</p>
+          {samenvatting ? <>
+            <p>{samenvatting.tekst}</p>
+            <p className="zacht">Korte samenvatting door AI{meer ? ` uit ${groep.length} artikelen` : ''}, {basisTekst(samenvatting.basis)}. Niet gecontroleerd door een redactie.</p>
           </> : bezig ? <>
-            {item.samenvatting && <p>{item.samenvatting}</p>}
-            <p className="zacht">Samenvatting wordt gemaakt…</p>
+            {(item.aiSamenvatting || item.samenvatting) && <p>{item.aiSamenvatting ?? item.samenvatting}</p>}
+            <p className="zacht">Samenvatting{meer ? ` uit ${groep.length} artikelen` : ''} wordt gemaakt…</p>
           </> : <>
-            {item.aiSamenvatting || item.samenvatting ? <p>{item.aiSamenvatting ?? item.samenvatting}</p> : <p className="zacht">Geen samenvatting beschikbaar.</p>}
+            {(kaart?.item ?? item).aiSamenvatting || (kaart?.item ?? item).samenvatting ? <p>{(kaart?.item ?? item).aiSamenvatting ?? (kaart?.item ?? item).samenvatting}</p> : <p className="zacht">Geen samenvatting beschikbaar.</p>}
             {taak?.status === 'mislukt' && <p className="zacht">Samenvatten lukte niet: {taak.fout}</p>}
-            {!aiBeschikbaar() && feedId && <p className="zacht">Tekst uit de feed van {bron}. Een AI-samenvatting kan pas als er een taalmodel is ingesteld.</p>}
+            {!ai && <p className="zacht">Tekst uit de feed. Een AI-samenvatting{meer ? ' van alle bronnen samen' : ''} kan pas als er een taalmodel is ingesteld.</p>}
           </>}
         </section>
 
-        <p className="bericht-acties">
-          <a className="knop knop-hoofd" href={origineel} target="_blank" rel="noopener noreferrer">Lees het artikel bij {bron} <Icoon naam="extern" grootte={16} /></a>
-        </p>
+        {!meer && (
+          <p className="bericht-acties">
+            <a className="knop knop-hoofd" href={origineel(item)} target="_blank" rel="noopener noreferrer">Lees het artikel bij {naamVan(item)} <Icoon naam="extern" grootte={16} /></a>
+          </p>
+        )}
         <p className="snel-links">
           {verhaal && <Link className="chip" href={`/verhaal/${verhaal.id}?bericht=${encodeURIComponent(item.id)}`}>Verhaal: {verhaal.titel}</Link>}
           {!verhaal && <Link className="chip" href={`/achtergrond/${encodeURIComponent(item.id)}`}>Achtergrond</Link>}
         </p>
+
+        {meer && (
+          <section className="sectie bronnen-lijst" aria-label="Bronnen">
+            <h3>Bronnen ({groep.length})</h3>
+            <ul className="compact-lijst">
+              {groep.map((i) => (
+                <li key={i.id}>
+                  <a href={origineel(i)} target="_blank" rel="noopener noreferrer">{i.titel} <Icoon naam="extern" grootte={13} /></a>
+                  <div className="zacht">{naamVan(i)} · {wanneerKort(i.gepubliceerd)}{i.syndicatie ? ' · overgenomen bericht' : ''}</div>
+                </li>
+              ))}
+            </ul>
+            {weggelaten > 0 && verhaal && <p className="zacht"><Link href={`/verhaal/${verhaal.id}`}>Nog {weggelaten} {weggelaten === 1 ? 'bericht' : 'berichten'} over {verhaal.titel}</Link></p>}
+          </section>
+        )}
       </article>
     </main>
   );
