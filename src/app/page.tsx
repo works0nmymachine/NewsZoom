@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { scanStarten, sectieInstellen, sorteringWisselen } from '@/app/acties-lezer';
+import { scanStarten, sectieInstellen, sorteringWisselen, samenvattingenVernieuwen } from '@/app/acties-lezer';
 import { BerichtKaart } from '@/components/bericht-kaart';
 import { BewaarFormulier } from '@/components/bewaar-formulier';
 import { Icoon } from '@/components/iconen';
@@ -11,6 +11,7 @@ import { ScrollHerstel } from '@/components/scroll-herstel';
 import { verkeerVoorVandaag } from '@/lib/agenda-db';
 import { plaatsVan } from '@/lib/agenda-filter';
 import { versheid } from '@/lib/feeds';
+import { pool } from '@/lib/db';
 import { gevolgd } from '@/lib/filters';
 import { GEBIEDEN, noemtGebied } from '@/lib/gebieden';
 import type { Item } from '@/lib/inhoud';
@@ -24,7 +25,7 @@ import { datumLang, tijd } from '@/lib/weergave';
 const UREN = 36; // Vandaag toont het nieuws van de afgelopen anderhalve dag; is dat te weinig, dan het nieuwste
 const normaal = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-type Zoek = Promise<{ meer?: string }>;
+type Zoek = Promise<{ meer?: string; samenvatting?: string }>;
 
 /**
  * Vandaag: breaking bovenaan (compact), daarna Volgen en de secties van de lezer, in eigen volgorde en aantallen.
@@ -34,8 +35,11 @@ type Zoek = Promise<{ meer?: string }>;
 export default async function Vandaag({ searchParams }: { searchParams: Zoek }) {
   const z = await searchParams;
   const { gebruiker, regels, inhoud, profiel, opties } = await paginaContext();
-  const [vers, instellingen, vorigBezoek, secties, snel] = await Promise.all([
+  const [vers, instellingen, vorigBezoek, secties, snel, samenvattingRonde] = await Promise.all([
     versheid(), instellingenVan(gebruiker.id), bezoek(gebruiker.id), sectiesVan(gebruiker.id), snelkoppelingenVoor(gebruiker.id, 'vandaag'),
+    pool().query(`SELECT soort, status, gestart_at, klaar_at, nieuw, fout FROM nz_samenvatting_rondes
+      WHERE soort = 'gepland' OR gebruiker = $1 ORDER BY aangevraagd_at DESC LIMIT 1`, [gebruiker.id])
+      .then((r) => r.rows[0] ?? null).catch(() => null),
   ]);
   const nu = new Date();
   const [meerId, meerN] = (z.meer ?? '').split(':');
@@ -102,6 +106,19 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
           <strong>Stel je nieuws in.</strong> Kies onderwerpen en je gebied; duurt een minuut. <Link href="/start">Instellen</Link>
         </div>
       )}
+      <div className="vandaag-samenvatting">
+        <span className="zacht">
+          Samenvattingen 06:00 · 12:00 · 18:00
+          {samenvattingRonde?.status === 'klaar' && samenvattingRonde.klaar_at ? ` · Laatste ronde ${tijd(new Date(samenvattingRonde.klaar_at))}` : ''}
+          {samenvattingRonde?.status === 'wachtend' || samenvattingRonde?.status === 'bezig' ? ' · Wordt verwerkt' : ''}
+          {samenvattingRonde?.status === 'mislukt' ? ' · Laatste ronde mislukt' : ''}
+        </span>
+        <form action={samenvattingenVernieuwen}>
+          <button type="submit" className="knop knop-klein knop-zacht">Samenvattingen vernieuwen</button>
+        </form>
+      </div>
+      {z.samenvatting === 'ingepland' && <p className="zacht" role="status">Handmatige samenvattingsronde aangevraagd. De worker verwerkt nieuwe artikelgroepen op de achtergrond.</p>}
+      {z.samenvatting === 'recent' && <p className="zacht" role="status">Er is onlangs al een handmatige ronde aangevraagd. Probeer over enkele minuten opnieuw.</p>}
       <div className="vandaag-balk">
         {vorigBezoek && nieuw > 0 ? <span className="zacht"><span className="label label-nieuw">Nieuw</span> {nieuw} sinds {tijd(vorigBezoek)}</span> : <span />}
         <form action={sorteringWisselen} className="segment" role="group" aria-label="Volgorde">
