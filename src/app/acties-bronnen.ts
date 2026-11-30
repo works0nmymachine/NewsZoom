@@ -14,6 +14,7 @@ import { zetInWachtrij } from '../../scripts/ai/wachtrij.mjs';
 import { veiligOphalen } from '../../scripts/veilig-ophalen.mjs';
 import { ontdekkingVan } from '@/lib/bronbeheer';
 import { pool } from '@/lib/db';
+import { ontdekBridges } from '../../scripts/bronnen/bridges.mjs';
 import { leesOpml } from '@/lib/opml.mjs';
 import { vereisBeheerder, vereisGebruiker } from '@/lib/sessie';
 
@@ -212,7 +213,7 @@ export async function suggestieToevoegen(form: FormData) {
   const o = await pool().query(`INSERT INTO nz_bronontdekkingen (gebruiker, invoer) VALUES ($1, $2) RETURNING id`, [g.id, invoer]);
   const oid = Number(o.rows[0].id);
   try {
-    const r = await ontdek(invoer, await bronCtx());
+    const r = s.herkomst==='bridge' ? {organisatie:{naam:s.naam},kandidaten:[{id:'k1',...(await testKandidaat({naam:s.naam,connector:'rss',inhoudtype:'nieuws',config:{url:s.url,uitgever_per_artikel:true}},await bronCtx()))}],meldingen:['Uitgevers worden per oorspronkelijk artikel beoordeeld.']} : await ontdek(invoer, await bronCtx());
     await pool().query(`UPDATE nz_bronontdekkingen SET status = 'klaar', organisatie = $2, kandidaten = $3, meldingen = $4, bijgewerkt_at = now() WHERE id = $1`,
       [oid, r.organisatie, JSON.stringify(r.kandidaten), JSON.stringify(r.meldingen)]);
   } catch (e) {
@@ -247,4 +248,13 @@ export async function opmlImporteren(form: FormData) {
   }
   revalidatePath('/bronnen/voorstellen');
   redirect('/bronnen/voorstellen?type=nieuws&opml='+n);
+}
+
+export async function bridgeZoeken(form:FormData){
+ await vereisBeheerder();
+ let resultaat;
+ try{resultaat=await ontdekBridges(pool(),String(form.get('zoek')??''));}
+ catch{redirect('/bronnen/voorstellen?type=nieuws&bridge=fout');}
+ revalidatePath('/bronnen/voorstellen');
+ redirect('/bronnen/voorstellen?type=nieuws&bridge='+resultaat.nieuw+(resultaat.fouten.length?'&bridgefout=1':''));
 }

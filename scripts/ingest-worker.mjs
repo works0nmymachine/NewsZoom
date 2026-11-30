@@ -96,7 +96,17 @@ async function haalBron(b, config) {
     // Routering per bericht: alleen naar de bestemmingen die bij de inhoud passen (en die aan staan).
     const aan = new Set((await db.query(`SELECT bestemming FROM nz_bron_bestemmingen WHERE bron = $1 AND aan`, [b.id])).rows.map((x) => x.bestemming));
     const items = parseFeed(tekst).filter((i) => !negeren(i, config?.negeer)).map((i) => ({ ...i, soort: 'artikel', bestemmingen: routeer({ ...i, soort: 'artikel' }, aan, { taal: b.taal }) }));
-    const nieuw = await slaItemsOp(db, b.id, items, { uitgever_id: b.uitgever_id, taal: b.taal });
+    if(b.config?.uitgever_per_artikel){
+      // De tussenliggende feedservice is geen uitgever. Elk origineel houdt zijn eigen bronpoort.
+      const perDomein=new Map();
+      for(const i of items){
+        const d=domeinVan(i.url);
+        if(!d||d===domeinVan(b.feed_url)){i.uitgever_id=null;continue;}
+        if(!perDomein.has(d))perDomein.set(d,await uitgeverVoor(db,{url:i.url,naam:d,via:'bridge'}));
+        i.uitgever_id=perDomein.get(d)?.id??null;
+      }
+    }
+    const nieuw = await slaItemsOp(db, b.id, b.config?.uitgever_per_artikel?items.filter(i=>i.uitgever_id):items, { uitgever_id: b.config?.uitgever_per_artikel?null:b.uitgever_id, taal: b.taal });
     await db.query(
       `UPDATE nz_feedbronnen SET laatste_controle = now(), laatste_succes = now(), laatste_fout = NULL, etag = $2, last_modified = $3,
          laatste_aantal = $4, fouten_op_rij=0, rss_fouten = 0 WHERE id = $1`,
