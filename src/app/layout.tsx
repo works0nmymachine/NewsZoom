@@ -5,6 +5,7 @@ import { Nav } from '@/components/nav';
 import { ZonThema } from '@/components/zon-thema';
 import { plaatsVan } from '@/lib/agenda-filter';
 import { zonIsDonker } from '@/lib/zon.mjs';
+import { OfflineSynchronisatie } from '@/components/offline-instelling';
 import { Verversen } from '@/components/verversen';
 import { instellingenVan } from '@/lib/instellingen';
 import { huidigeGebruiker } from '@/lib/sessie';
@@ -41,6 +42,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="nl" data-theme={gekozenThema} data-letter={letter !== 'normaal' ? letter : undefined}>
       <body className={gebruiker ? 'met-tabbalk' : undefined}>
         <ZonThema lat={plaats.lat} lon={plaats.lon} actief={thema === 'zon'} />
+        <OfflineSynchronisatie gebruiker={gebruiker?.id ?? null} />
         <Meldingen>
           {children}
           {gebruiker && <Nav />}

@@ -10,6 +10,7 @@ import { pool } from '@/lib/db';
 import { SNELACTIES } from '@/lib/snelkoppelingen';
 import { snelkoppelingenVoor } from '@/lib/secties';
 import { Icoon } from '@/components/iconen';
+import { OfflineInstelling } from '@/components/offline-instelling';
 import { Kop } from '@/components/kop';
 import { OpslaanKnop } from '@/components/opslaan-knop';
 import { GEBIEDEN } from '@/lib/gebieden';
@@ -130,6 +131,7 @@ export default async function Instellingen({ searchParams }: { searchParams: Pro
         </ul>
       </section>
 
+      <OfflineInstelling gebruiker={g.id} />
       <section className="sectie">
         <h2>Account</h2>
         <div className="blok">

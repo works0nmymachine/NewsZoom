@@ -8,6 +8,7 @@ export type Inhoudtype = 'nieuws' | 'evenementen' | 'films' | 'verkeer';
 export const INHOUDTYPE_NAAM: Record<Inhoudtype, string> = { nieuws: 'Nieuws', evenementen: 'Evenementen', films: 'Films', verkeer: 'Verkeer en bereikbaarheid' };
 
 export type BronRij = {
+  gebeurtenissen_7d?: number;
   id: string; naam: string; homepage: string; feed_url: string; connector: string; inhoudtype: Inhoudtype; actief: boolean; gepauzeerd: boolean; herkomst: string;
   laatste_controle: Date | null; laatste_succes: Date | null; laatste_poging: Date | null; laatste_fout: string | null; laatste_aantal: number | null; fouten_op_rij: number;
   interval_minuten: number | null; volgende_sync_at: Date | null; uitgever_id: number | null; uitgever_status: string | null; uitgever_naam: string | null; vertrouwen: number | null;
@@ -20,6 +21,7 @@ export async function bronnenOverzicht(): Promise<BronRij[]> {
     const { rows } = await pool().query(
       `SELECT b.id, b.naam, b.homepage, b.feed_url, b.connector, b.inhoudtype, b.actief, b.gepauzeerd, b.herkomst, b.laatste_controle, b.laatste_succes, b.laatste_poging,
          b.laatste_fout, b.laatste_aantal, b.fouten_op_rij, b.interval_minuten, b.volgende_sync_at, b.uitgever_id, u.status AS uitgever_status, u.naam AS uitgever_naam, u.vertrouwen,
+         (SELECT count(DISTINCT m.gebeurtenis)::int FROM nz_feeditems f JOIN nz_gebeurtenis_artikelen m ON m.artikel=f.id WHERE f.bron=b.id AND f.gepubliceerd>now()-interval '7 days') AS gebeurtenissen_7d,
          coalesce((SELECT array_agg(bestemming ORDER BY bestemming) FROM nz_bron_bestemmingen d WHERE d.bron = b.id AND d.aan), '{}') AS bestemmingen,
          CASE b.inhoudtype
            WHEN 'nieuws' THEN (SELECT count(*)::int FROM nz_feeditems f WHERE f.bron = b.id AND f.gepubliceerd > now() - interval '7 days')

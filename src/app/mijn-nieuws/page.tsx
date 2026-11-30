@@ -72,6 +72,7 @@ export default async function MijnNieuws({ searchParams }: { searchParams: Zoek 
   return (
     <main className="pagina">
       <Kop titel="Mijn Nieuws" sub="Verhalen, onderwerpen en interesses die je volgt" />
+      <p><Link className="chip" href="/mijn-nieuws/bewaard">Bewaarde gebeurtenissen</Link></p>
 
       {voorstellen.length > 0 && (
         <section className="sectie">

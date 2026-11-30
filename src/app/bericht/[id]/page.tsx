@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { gebeurtenisGelezen } from '@/app/acties-lezer';
+import { gebeurtenisGelezen, gebeurtenisBewaren } from '@/app/acties-lezer';
 import { notFound } from 'next/navigation';
 import { Icoon } from '@/components/iconen';
 import { Kop } from '@/components/kop';
@@ -68,7 +68,7 @@ export default async function Bericht({ params, searchParams }: { params: Promis
       }
     }
   }
-  const gebeurtenis = gekozenNr ? (await pool().query(`SELECT g.id,g.versie,g.inhoud_hash,v.nieuw,l.versie AS gelezen_versie FROM nz_gebeurtenis_artikelen m JOIN nz_gebeurtenissen g ON g.id=m.gebeurtenis LEFT JOIN nz_gebeurtenis_versies v ON v.gebeurtenis=g.id AND v.versie=g.versie LEFT JOIN nz_gebeurtenis_leesstatus l ON l.gebeurtenis=g.id AND l.gebruiker=$2 WHERE m.artikel=$1`, [gekozenNr,gebruiker.id]).catch(() => ({rows:[]}))).rows[0] : null;
+  const gebeurtenis = gekozenNr ? (await pool().query(`SELECT g.id,g.versie,g.inhoud_hash,v.nieuw,l.versie AS gelezen_versie,EXISTS(SELECT 1 FROM nz_gebeurtenis_bewaard b WHERE b.gebeurtenis=g.id AND b.gebruiker=$2) AS bewaard FROM nz_gebeurtenis_artikelen m JOIN nz_gebeurtenissen g ON g.id=m.gebeurtenis LEFT JOIN nz_gebeurtenis_versies v ON v.gebeurtenis=g.id AND v.versie=g.versie LEFT JOIN nz_gebeurtenis_leesstatus l ON l.gebeurtenis=g.id AND l.gebruiker=$2 WHERE m.artikel=$1`, [gekozenNr,gebruiker.id]).catch(() => ({rows:[]}))).rows[0] : null;
   const wijzigingen = Array.isArray(gebeurtenis?.nieuw) ? gebeurtenis.nieuw as {tekst: string; artikel: string}[] : [];
   const zichtbareWijzigingen = wijzigingen.filter((w) => rond.some((i) => feedId(i.id) === w.artikel));
   const ids = groep.map((i) => feedId(i.id)).filter((x): x is string => !!x);
@@ -108,6 +108,7 @@ export default async function Bericht({ params, searchParams }: { params: Promis
           <span>{wanneer(groep[0].gepubliceerd)}</span>
         </p>
 
+        {gebeurtenis && <form action={gebeurtenisBewaren}><input type="hidden" name="gebeurtenis" value={gebeurtenis.id}/><button className="chip" name="wat" value={gebeurtenis.bewaard?"verwijder":"bewaar"}>{gebeurtenis.bewaard?"Bewaard ✓":"Bewaar gebeurtenis"}</button></form>}
         <section className="bericht-samenvatting" aria-live="polite">
           {samenvatting ? <>
             <p>{samenvatting.tekst}</p>

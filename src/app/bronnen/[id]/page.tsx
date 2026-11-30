@@ -33,6 +33,7 @@ export default async function Bron({ params, searchParams }: { params: Promise<{
         <div><dt>Laatste poging</dt><dd>{b.laatste_poging ?? b.laatste_controle ? wanneer(new Date((b.laatste_poging ?? b.laatste_controle)!).toISOString()) : '–'}</dd></div>
         <div><dt>Items laatste keer</dt><dd>{b.laatste_aantal ?? '–'}</dd></div>
         <div><dt>{b.inhoudtype === 'nieuws' ? 'Berichten (7 dagen)' : 'Actueel/komend'}</dt><dd>{b.items_7d}</dd></div>
+        {b.inhoudtype === "nieuws" && <div><dt>Unieke gebeurtenissen (7 dagen)</dt><dd>{b.gebeurtenissen_7d ?? 0}</dd></div>}
         <div><dt>Interval</dt><dd>{interval} min</dd></div>
       </dl>
       <p className="zacht breekbaar">Adres: <a href={d.config.url ?? b.feed_url} target="_blank" rel="noopener noreferrer nofollow">{String(d.config.url ?? b.feed_url).slice(0, 80)}</a>

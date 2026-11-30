@@ -243,3 +243,7 @@ Opdracht: de resterende functionaliteit (bronontdekking en bestemmingen, agenda-
 - **Precisie** van routering, koppeling met feedback en verkeersselectie voor Vandaag is gecontroleerd op voorbeelden, niet gemeten op een gelabelde set.
 - **Android/Capacitor**: geen Android SDK; APK niet gebouwd. Swipe, terugknop en toetsenbord in de WebView niet getest.
 - **Migraties op een kopie van productie** en de **CI-workflow** zelf: niet gedraaid (geen toegang; handmatige workflow).
+
+## 2026-11-30: News Engine-uitbreiding na vergelijking met open-source nieuwsapps
+
+Code en migraties 0022–0026 opgeslagen op een aparte reviewbranch. Zie [NEWS_ENGINE](NEWS_ENGINE.md) voor de wijzigingen, configuratie en beperkingen. Geen serverwijziging of deploy. Volledige CI, migratietest en Androidtest nog niet uitgevoerd.

@@ -136,7 +136,7 @@ async function rondeFeeds() {
     `UPDATE nz_ingest_rondes SET klaar_at = now(), bronnen = $2, gelukt = $3, mislukt = $4, nieuw = $5, fouten = $6 WHERE id = $1`,
     [ronde.rows[0].id, rows.length, telling.gelukt, telling.mislukt, telling.nieuw, JSON.stringify(telling.fouten)],
   );
-  await db.query(`DELETE FROM nz_feeditems WHERE gepubliceerd < now() - make_interval(days => $1)`, [BEWAAR_DAGEN]);
+  await db.query(`DELETE FROM nz_feeditems f WHERE gepubliceerd < now() - make_interval(days => $1) AND NOT EXISTS (SELECT 1 FROM nz_gebeurtenis_artikelen m JOIN nz_gebeurtenis_bewaard b ON b.gebeurtenis=m.gebeurtenis WHERE m.artikel=f.id) AND NOT EXISTS(SELECT 1 FROM nz_artikel_koppelingen k JOIN nz_verhaallijnen l ON l.id=k.verhaallijn WHERE k.artikel=f.id AND k.status='actief' AND l.status='opgeslagen')`, [BEWAAR_DAGEN]);
   await db.query(`DELETE FROM nz_ingest_rondes WHERE gestart_at < now() - interval '14 days'`);
 }
 

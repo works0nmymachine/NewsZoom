@@ -493,3 +493,10 @@ export async function gebeurtenisGelezen(form: FormData) {
   }
   revalidatePath('/', 'layout');
 }
+
+export async function gebeurtenisBewaren(form:FormData){
+ const g=await vereisGebruiker();const id=String(form.get('gebeurtenis')??'');if(!/^\d{1,18}$/.test(id))throw new Error('Ongeldige gebeurtenis');
+ if(form.get('wat')==='verwijder')await pool().query('DELETE FROM nz_gebeurtenis_bewaard WHERE gebruiker=$1 AND gebeurtenis=$2',[g.id,id]);
+ else await pool().query('INSERT INTO nz_gebeurtenis_bewaard(gebruiker,gebeurtenis) SELECT $1,id FROM nz_gebeurtenissen WHERE id=$2 ON CONFLICT DO NOTHING',[g.id,id]);
+ revalidatePath('/','layout');
+}
