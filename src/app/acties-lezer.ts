@@ -252,7 +252,14 @@ export async function samenvattingAanvragen(form: FormData) {
   const g = await vereisGebruiker();
   const ref = String(form.get('artikel')).slice(0, 50);
   if (!/^feed-\d+$/.test(ref) || !(await itemOpId(ref))) throw new Error('Onbekend artikel');
-  await zetInWachtrij(pool(), { taak: 'samenvatting', sleutel: ref, invoer: { artikel: ref }, gebruiker: g.id, prioriteit: 1 });
+  const db=pool();
+  const event=(await db.query(`SELECT g.id,g.inhoud_hash FROM nz_gebeurtenis_artikelen m JOIN nz_gebeurtenissen g ON g.id=m.gebeurtenis WHERE m.artikel=$1 AND g.inhoud_hash IS NOT NULL`,[ref.slice(5)])).rows[0];
+  const leden=event?(await db.query(`SELECT f.id FROM nz_gebeurtenis_artikelen m JOIN nz_feeditems f ON f.id=m.artikel JOIN nz_uitgevers u ON u.id=f.uitgever_id AND u.status='goedgekeurd' WHERE m.gebeurtenis=$1 ORDER BY f.gepubliceerd DESC,f.id DESC LIMIT 6`,[event.id])).rows:[];
+  if(event&&leden.length>=2){
+    const sleutel=`g:${event.id}:${event.inhoud_hash}`;
+    const cache=await db.query('SELECT 1 FROM nz_bundel_samenvattingen WHERE sleutel=$1',[sleutel]);
+    if(!cache.rowCount)await zetInWachtrij(db,{taak:'samenvatting',sleutel:'bundel:'+sleutel,invoer:{artikelen:leden.map(a=>'feed-'+a.id),gebeurtenisSleutel:sleutel},gebruiker:g.id,prioriteit:1,opnieuw:true});
+  }else await zetInWachtrij(db, { taak: 'samenvatting', sleutel: ref, invoer: { artikel: ref }, gebruiker: g.id, prioriteit: 1 });
   await telGebruik(form, 'samenvatten');
   const terug = veiligPad(form.get('terug'), '/');
   revalidatePath(terug.split('?')[0]);

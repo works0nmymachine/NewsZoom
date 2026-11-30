@@ -2,8 +2,8 @@ import {createHash} from 'node:crypto';
 import {besteGebeurtenis,bronregels,vergelijkBronregels,bouwIdf,kandidaatIndex} from '../../src/lib/news-engine.mjs';
 import {embeddingConfig,vulEmbeddings} from './embeddings.mjs';
 export async function werkGebeurtenissenBij(db){
- const config=embeddingConfig();
- if(config)try{await vulEmbeddings(db,config);}catch(e){console.warn('Lokale embeddings niet beschikbaar; woordvergelijking blijft actief:',String(e?.message??e).slice(0,200));}
+ let config=embeddingConfig();
+ if(config)try{await vulEmbeddings(db,config);}catch(e){config=null;console.warn('Lokale embeddings niet beschikbaar; woordvergelijking blijft actief:',String(e?.message??e).slice(0,200));}
  const model=config?.model??'';
  const c=await db.connect();
  try{

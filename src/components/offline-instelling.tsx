@@ -7,7 +7,7 @@ export function OfflineSynchronisatie({gebruiker}:{gebruiker:string|null}){
   let controller:AbortController|undefined;
   const sync=async()=>{
    try{
-    if(!gebruiker||localStorage.getItem(OPT)!==gebruiker){if(localStorage.getItem(OPT))wis();return;}
+    if(!gebruiker||localStorage.getItem(OPT)!==gebruiker){if(localStorage.getItem(OPT)||localStorage.getItem(DATA))wis();return;}
     if(!('serviceWorker' in navigator))return;
     await navigator.serviceWorker.register('/offline-sw.js');
     controller?.abort();controller=new AbortController();
@@ -15,7 +15,7 @@ export function OfflineSynchronisatie({gebruiker}:{gebruiker:string|null}){
     const acties=queue.filter(a=>a.gebruiker===gebruiker).slice(0,100);
     if(acties.length){
      const upload=await fetch('/api/offline/acties',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({gebruiker,acties}),signal:controller.signal});
-     if(upload.status===401||upload.status===403){wis();return;}
+     if(upload.status===401||upload.status===409){wis();return;}
      if(!upload.ok)return;
      const d=await upload.json();const klaar=new Set<string>(d.afgehandeld.map((a:{id:string})=>a.id));
      if(localStorage.getItem(OPT)===gebruiker)localStorage.setItem('nz-offline-queue',JSON.stringify((JSON.parse(localStorage.getItem('nz-offline-queue')||'[]') as {id:string}[]).filter(a=>!klaar.has(a.id))));

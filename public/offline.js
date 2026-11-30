@@ -38,7 +38,8 @@ async function online(){
   await window.nzOffline.sync(g);
   if(localStorage.getItem(OPT)!==g){render();return;}
   const r=await fetch('/api/offline/digest',{cache:'no-store'});
-  if(r.ok){const d=await r.json();if(d.gebruiker===g&&localStorage.getItem(OPT)===g)localStorage.setItem(DATA,JSON.stringify(d));}
+  if(r.status===401){localStorage.removeItem(OPT);localStorage.removeItem(DATA);localStorage.removeItem(QUEUE);}
+  if(r.ok){const d=await r.json();if(d.gebruiker!==g){localStorage.removeItem(OPT);localStorage.removeItem(DATA);localStorage.removeItem(QUEUE);}else if(localStorage.getItem(OPT)===g)localStorage.setItem(DATA,JSON.stringify(d));}
  }catch{}render();
 }
 window.addEventListener('online',online);render();if(navigator.onLine)void online();

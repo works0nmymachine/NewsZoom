@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { gebeurtenisGelezen, gebeurtenisBewaren } from '@/app/acties-lezer';
+import { gebeurtenisGelezen, gebeurtenisBewaren, samenvattingAanvragen } from '@/app/acties-lezer';
 import { notFound } from 'next/navigation';
 import { Icoon } from '@/components/iconen';
 import { Kop } from '@/components/kop';
@@ -31,7 +31,7 @@ export default async function Bericht({ params, searchParams }: { params: Promis
   const r = await itemOpId(id);
   if (!r) notFound();
   const { item, inhoud } = r;
-  const naamVan = (i: Item) => inhoud.bronnen.get(i.bron)?.naam ?? i.uitgever ?? i.bron;
+  const naamVan = (i: Item) => i.uitgever ?? inhoud.bronnen.get(i.bron)?.naam ?? i.bron;
   const verhaal = item.verhaal ? inhoud.verhalen.get(item.verhaal) : undefined;
   const categorie = item.onderwerpen[0] ? inhoud.onderwerpen.get(item.onderwerpen[0])?.naam : undefined;
 
@@ -75,7 +75,7 @@ export default async function Bericht({ params, searchParams }: { params: Promis
   const feitenPerBron: { bron: string; tekst: string }[] = meer ? extractieveSamenvatting(groep, naamVan) : [];
   const historie = gebeurtenis ? (await pool().query(`SELECT versie,aangemaakt_at,nieuw FROM nz_gebeurtenis_versies WHERE gebeurtenis=$1 AND versie<$2 ORDER BY versie DESC LIMIT 10`,[gebeurtenis.id,gebeurtenis.versie])).rows as {versie:number;aangemaakt_at:Date;nieuw:{artikel:string;tekst:string;soort?:string}[]}[] : [];
   const sindsGelezen=gebeurtenis?.gelezen_versie!=null ? historie.filter(v=>v.versie>gebeurtenis.gelezen_versie).flatMap(v=>v.nieuw??[]).filter(w=>rond.some(i=>feedId(i.id)===w.artikel)) : [];
-  const wijzigingenSinds=[...new Map([...zichtbareWijzigingen,...sindsGelezen].map(w=>[w.tekst,w])).values()].slice(0,12);
+  const wijzigingenSinds=gebeurtenis?.gelezen_versie===gebeurtenis?.versie ? [] : [...new Map([...zichtbareWijzigingen,...sindsGelezen].map(w=>[w.tekst,w])).values()].slice(0,12);
 
   const ai = aiBeschikbaar();
   let samenvatting: { tekst: string; basis: string | null } | null = null;
@@ -129,6 +129,7 @@ export default async function Bericht({ params, searchParams }: { params: Promis
           </>}
         </section>
 
+        {ai&&!samenvatting&&!bezig&&gekozenNr&&<form action={samenvattingAanvragen} className="snel-links"><input type="hidden" name="artikel" value={id}/><input type="hidden" name="terug" value={'/bericht/'+encodeURIComponent(id)}/><button className="chip">Verdiepen met AI</button></form>}
         {!meer && (
           <p className="bericht-acties">
             <a className="knop knop-hoofd" href={origineel(item)} target="_blank" rel="noopener noreferrer">Lees het artikel bij {naamVan(item)} <Icoon naam="extern" grootte={16} /></a>

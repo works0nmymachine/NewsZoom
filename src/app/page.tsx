@@ -101,7 +101,7 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
     return { s, lijst, meer: kandidaten.length > lijst.length, n, ontdekking };
   });
   const nieuw = vorigBezoek ? new Set(inhoud.items.filter(i => new Date(i.gepubliceerd)>vorigBezoek && (!i.gebeurtenis || (gelezen.get(i.gebeurtenis)??-1)<(i.gebeurtenisVersie??0))).map(i=>i.gebeurtenis ? `g-${i.gebeurtenis}`:i.id)).size : 0;
-  const gemist = vorigBezoek ? top(kaarten(inhoud.items.filter(i=>i.gebeurtenis && i.belang>=2.5 && new Date(i.gepubliceerd)<=vorigBezoek && new Date(i.gepubliceerd)>new Date(nu.getTime()-7*86400000) && !getoond.has(i.id) && (gelezen.get(i.gebeurtenis)??-1)<(i.gebeurtenisVersie??0)),regels,nu,opties),5) : [];
+  const gemist = vorigBezoek ? top(kaarten(inhoud.items.filter(i=>i.gebeurtenis && (i.belang>=2.5||i.breaking) && new Date(i.gepubliceerd)<=vorigBezoek && new Date(i.gepubliceerd)>new Date(nu.getTime()-7*86400000) && !getoond.has(i.id) && (gelezen.get(i.gebeurtenis)??-1)<(i.gebeurtenisVersie??0)),regels,nu,opties),5) : [];
 
   return (
     <main className="pagina vandaag">

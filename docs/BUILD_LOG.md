@@ -247,3 +247,7 @@ Opdracht: de resterende functionaliteit (bronontdekking en bestemmingen, agenda-
 ## 2026-11-30: News Engine-uitbreiding na vergelijking met open-source nieuwsapps
 
 Code en migraties 0022–0026 opgeslagen op een aparte reviewbranch. Zie [NEWS_ENGINE](NEWS_ENGINE.md) voor de wijzigingen, configuratie en beperkingen. Geen serverwijziging of deploy. Volledige CI, migratietest en Androidtest nog niet uitgevoerd.
+
+## 2026-11-30: vervolg News Engine
+
+Aanvullende commits: retentie en woordindex; Finance-inhoudshash en sectoren; offline wachtrij; bridge-ontdekking; lokale kernzinnen en bronbijdragen; integratiescript voor CI. Directe controles van 20 pure functies/gevallen geslaagd, syntaxcontrole van de bekeken JavaScript-modules geslaagd. Migraties 0022–0029 en volledige build nog niet uitgevoerd. Bestaande migratie 0021 is aangepast voor gewone PostgreSQL; 0027 vervangt ook de policy op reeds gemigreerde installaties. Reviewbranch, geen productie-uitrol. Zie NEWS_ENGINE.md.

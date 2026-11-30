@@ -10,6 +10,7 @@ export async function POST(request:Request){
  const tekst=await request.text();
  if(tekst.length>50000)return Response.json({error:'Te groot'},{status:413,headers});
  let data;try{data=valideerOfflineActies(JSON.parse(tekst));}catch{data=null;}
- if(!data||data.gebruiker!==g.id)return Response.json({error:'Ongeldige acties of account'},{status:403,headers});
+ if(!data)return Response.json({error:'Ongeldige acties'},{status:400,headers});
+ if(data.gebruiker!==g.id)return Response.json({error:'Ander account'},{status:409,headers});
  return Response.json({afgehandeld:await synchroniseerActies(pool(),g.id,data.acties)},{headers});
 }
