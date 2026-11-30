@@ -1,11 +1,12 @@
 import Link from 'next/link';
-import { scanStarten, sectieInstellen, sorteringWisselen, samenvattingenVernieuwen } from '@/app/acties-lezer';
+import { scanStarten, sectieInstellen, samenvattingenVernieuwen } from '@/app/acties-lezer';
 import { BerichtKaart } from '@/components/bericht-kaart';
 import { BewaarFormulier } from '@/components/bewaar-formulier';
 import { Icoon } from '@/components/iconen';
 import { KlapSectie } from '@/components/klap-sectie';
 import { Kop } from '@/components/kop';
 import { LokaleTijd } from '@/components/lokale-tijd';
+import { VandaagSortering } from '@/components/vandaag-sortering';
 import { VerkeerKaart } from '@/components/agenda-kaarten';
 import { Paneel } from '@/components/paneel';
 import { ScrollHerstel } from '@/components/scroll-herstel';
@@ -127,11 +128,7 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
       {z.samenvatting === 'recent' && <p className="zacht" role="status">Er is onlangs al een handmatige ronde aangevraagd. Probeer over enkele minuten opnieuw.</p>}
       <div className="vandaag-balk">
         {vorigBezoek && nieuw > 0 ? <span className="zacht"><span className="label label-nieuw">Nieuw</span> {nieuw} sinds {tijd(vorigBezoek)}</span> : <span />}
-        <form action={sorteringWisselen} className="segment" role="group" aria-label="Volgorde">
-          <button className="segment-knop" name="sortering" value="nieuwste" aria-pressed={instellingen.sortering === 'nieuwste'}>Nieuwste</button>
-          <button className="segment-knop" name="sortering" value="relevant" aria-pressed={relevant}>Relevant</button>
-          <button className="segment-knop" name="sortering" value="belang" aria-pressed={instellingen.sortering === 'belang'}>Belang</button>
-        </form>
+        <VandaagSortering waarde={instellingen.sortering} />
       </div>
 
       {blokken.map(({ s, lijst, meer, n, ontdekking }) => {
