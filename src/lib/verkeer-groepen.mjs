@@ -29,7 +29,7 @@ function gelijk(a,b){
  // Nooit groeperen op alleen wegnummer, plaats of kalenderdag.
  if(at.length>=25&&at===bt&&(nabij(a,b)||(aw.length&&bw.length&&aw.some(w=>bw.includes(w))&&!!ar&&ar===br)))return true;
  // Kleine redactionele verschillen alleen op dezelfde weg, dichtbij, met dezelfde expliciete richting en cijfers.
- return !!(aw.length&&bw.length&&aw.some(w=>bw.includes(w))&&nabij(a,b)&&ar&&ar===br&&at.length>=50&&bt.length>=50&&cijfers(a.beschrijving)===cijfers(b.beschrijving)&&tekstOverlap(at,bt)>=0.82);
+ return !!(aw.length&&bw.length&&aw.some(w=>bw.includes(w))&&nabij(a,b)&&ar&&ar===br&&at.length>=50&&bt.length>=50&&cijfers(a.beschrijving)===cijfers(b.beschrijving)&&tekstOverlap(at,bt)>=0.80);
 }
 /** @template {any} T @param {T[]} meldingen @returns {Array<T & {meldingen:number;leden:number[];bronIds:string[];wegen:string[]}>} */
 export function groepeerVerkeer(meldingen){

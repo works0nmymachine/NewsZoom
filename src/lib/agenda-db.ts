@@ -59,7 +59,7 @@ export async function verkeerItems(nu = new Date(), { metOpgeheven = false,modus
          AND ($11::date IS NULL OR v.start_at IS NULL OR v.start_at < (($11::date+1)::timestamp AT TIME ZONE 'Europe/Amsterdam'))
          AND ($5::float8 IS NULL OR (v.lat BETWEEN $5::float8-$7::float8 AND $5::float8+$7::float8 AND v.lon BETWEEN $6::float8-$8::float8 AND $6::float8+$8::float8) OR lower(v.plaats)=lower($9) OR v.wegen && $10::text[] OR ($3='ov' AND (v.lat IS NULL OR v.lon IS NULL)))
          AND ($13::text IS NULL OR ($13='gevolgd' AND v.wegen && $10::text[]) OR $13=ANY(v.wegen))
-         AND ($12::bigint IS NULL OR v.id=$12 OR v.ontdubbel_sleutel=(SELECT ontdubbel_sleutel FROM nz_verkeer WHERE id=$12) OR (length(v.beschrijving)>=25 AND v.beschrijving=(SELECT beschrijving FROM nz_verkeer WHERE id=$12)))
+         AND ($12::bigint IS NULL OR v.id=$12 OR v.ontdubbel_sleutel=(SELECT ontdubbel_sleutel FROM nz_verkeer WHERE id=$12) OR (length(v.beschrijving)>=25 AND v.beschrijving=(SELECT beschrijving FROM nz_verkeer WHERE id=$12)) OR EXISTS (SELECT 1 FROM nz_verkeer p WHERE p.id=$12 AND p.wegen && v.wegen AND abs(p.lat-v.lat)<=0.005 AND abs(p.lon-v.lon)<=0.008 AND v.start_at BETWEEN p.start_at-interval '15 minutes' AND p.start_at+interval '15 minutes'))
        ORDER BY (v.id=$12) DESC NULLS LAST, (v.start_at IS NULL OR v.start_at<=$1) DESC, v.start_at NULLS FIRST LIMIT 5000`,
       [nu,metOpgeheven,modus??null,OV_SOORTEN,gebied?.lat??null,gebied?.lon??null,latMarge,lonMarge,gebied?.naam??null,wegen,tot??null,id??null,weg??null],
     );
