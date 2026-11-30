@@ -8,7 +8,7 @@ export function OfflineSynchronisatie({gebruiker}:{gebruiker:string|null}){
   const sync=async()=>{
    try{
     if(!gebruiker||localStorage.getItem(OPT)!==gebruiker){if(localStorage.getItem(OPT)||localStorage.getItem(DATA))wis();return;}
-    if(!('serviceWorker' in navigator))return;
+    if(!('serviceWorker' in navigator)||!navigator.onLine||document.visibilityState==='hidden')return;
     await navigator.serviceWorker.register('/offline-sw.js');
     controller?.abort();controller=new AbortController();
     const queue=JSON.parse(localStorage.getItem('nz-offline-queue')||'[]') as {gebruiker:string;id:string}[];
@@ -20,6 +20,8 @@ export function OfflineSynchronisatie({gebruiker}:{gebruiker:string|null}){
      const d=await upload.json();const klaar=new Set<string>(d.afgehandeld.map((a:{id:string})=>a.id));
      if(localStorage.getItem(OPT)===gebruiker)localStorage.setItem('nz-offline-queue',JSON.stringify((JSON.parse(localStorage.getItem('nz-offline-queue')||'[]') as {id:string}[]).filter(a=>!klaar.has(a.id))));
     }
+    const vorige=JSON.parse(localStorage.getItem(DATA)||'null');
+    if(!acties.length&&vorige?.gebruiker===gebruiker&&Date.now()-Date.parse(vorige.bijgewerkt)<20*60000)return;
     const r=await fetch('/api/offline/digest',{cache:'no-store',signal:controller.signal});
     if(r.status===401){wis();return;}
     if(!r.ok)return;
@@ -28,9 +30,9 @@ export function OfflineSynchronisatie({gebruiker}:{gebruiker:string|null}){
    }catch{}
   };
   const logout=(e:Event)=>{if(e.target instanceof HTMLFormElement&&new URL(e.target.action,location.href).pathname==='/uitloggen'){controller?.abort();wis();}};
-  void sync();window.addEventListener('online',sync);window.addEventListener('nz-offline-change',sync);document.addEventListener('submit',logout,true);
+  const eerste=setTimeout(sync,5000);window.addEventListener('online',sync);window.addEventListener('nz-offline-change',sync);document.addEventListener('submit',logout,true);
   const t=window.setInterval(sync,20*60000);
-  return()=>{controller?.abort();clearInterval(t);window.removeEventListener('online',sync);window.removeEventListener('nz-offline-change',sync);document.removeEventListener('submit',logout,true);};
+  return()=>{controller?.abort();clearTimeout(eerste);clearInterval(t);window.removeEventListener('online',sync);window.removeEventListener('nz-offline-change',sync);document.removeEventListener('submit',logout,true);};
  },[gebruiker]);
  return null;
 }

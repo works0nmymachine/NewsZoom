@@ -165,7 +165,7 @@ export function BerichtKaart({ item, inhoud, regels, ook = [], b, reden, nieuwSi
           ) : toonVerhaal && verhaal && <p className="kaart-verhaal"><Link href={`/verhaal/${verhaal.id}`}>{verhaal.titel}</Link></p>}
           <h3 className="kaart-titel">
             {/* Titel opent het bericht in de app (samenvatting en link); de bronnaam hieronder gaat direct naar de site. */}
-            <Link href={pad ? metPad(berichtUrl, pad) : berichtUrl}>{item.titel}</Link>
+            <Link prefetch={false} href={pad ? metPad(berichtUrl, pad) : berichtUrl}>{item.titel}</Link>
           </h3>
           <div className="kaart-meta">
             <a className="bronlink" href={origineel} rel="noopener noreferrer" target="_blank" aria-label={`Lees bij ${bronNaam} (opent nieuw venster)`}>

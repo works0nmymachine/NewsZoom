@@ -36,10 +36,10 @@ export function Verversen() {
       router.refresh();
       await min;
       zetTeller({ pad, n: 0 });
-      await telRef.current(); // nieuw beginpunt direct na het verversen, zodat er niets tussendoor valt
+      if(nieuwsPagina)await telRef.current(); // nieuw beginpunt direct na het verversen, zodat er niets tussendoor valt
       if (naarBoven) window.scrollTo({ top: 0, behavior: 'smooth' });
     });
-  }, [router, pad]);
+  }, [router, pad,nieuwsPagina]);
 
   const tel = useCallback(async () => {
     if (document.visibilityState !== 'visible') return;
@@ -60,7 +60,7 @@ export function Verversen() {
   useEffect(() => {
     basis.current = null;
     if (!nieuwsPagina) return;
-    const eerste = setTimeout(tel, 0);
+    const eerste = setTimeout(tel, 2000);
     const t = setInterval(tel, ELKE);
     return () => { clearTimeout(eerste); clearInterval(t); };
   }, [pad, nieuwsPagina, tel]);

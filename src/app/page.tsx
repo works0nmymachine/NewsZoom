@@ -18,6 +18,7 @@ import { gevolgd } from '@/lib/filters';
 import { GEBIEDEN, noemtGebied } from '@/lib/gebieden';
 import type { Item } from '@/lib/inhoud';
 import { bezoek, instellingenVan } from '@/lib/instellingen';
+import { vereisGebruiker } from '@/lib/sessie';
 import { paginaContext } from '@/lib/pagina';
 import { metOntdekking } from '@/lib/persoonlijk';
 import { sectiesVan, snelkoppelingenVoor, type Sectie } from '@/lib/secties';
@@ -36,7 +37,8 @@ type Zoek = Promise<{ meer?: string; samenvatting?: string }>;
  */
 export default async function Vandaag({ searchParams }: { searchParams: Zoek }) {
   const z = await searchParams;
-  const { gebruiker, regels, inhoud, profiel, opties } = await paginaContext();
+  const gebruiker=await vereisGebruiker();
+  const context=paginaContext();
   const [vers, instellingen, vorigBezoek, secties, snel, samenvattingRonde] = await Promise.all([
     versheid(), instellingenVan(gebruiker.id), bezoek(gebruiker.id), sectiesVan(gebruiker.id), snelkoppelingenVoor(gebruiker.id, 'vandaag'),
     pool().query(`SELECT r.soort, r.status, r.aangevraagd_at, r.gestart_at, r.klaar_at, r.nieuw, r.fout,
@@ -46,6 +48,7 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
       ORDER BY r.aangevraagd_at DESC LIMIT 1`, [gebruiker.id])
       .then((r) => r.rows[0] ?? null).catch(() => null),
   ]);
+  const {regels,inhoud,profiel,opties}=await context;
   const gelezen = new Map<string, number>((await pool().query('SELECT gebeurtenis,versie FROM nz_gebeurtenis_leesstatus WHERE gebruiker=$1',[gebruiker.id]).catch(() => ({rows:[]}))).rows.map(r => [String(r.gebeurtenis),Number(r.versie)]));
   const nu = new Date();
   const [meerId, meerN] = (z.meer ?? '').split(':');
@@ -57,8 +60,8 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
   const p = plaatsVan(gebied?.id);
   const plek = { naam: p.naam, lat: p.lat, lon: p.lon, straal_km: instellingen.straal_km };
   const [verkeer, verkeerNl] = await Promise.all([
-    gebied ? verkeerVoorVandaag(plek) : Promise.resolve([]),
-    verkeerVoorVandaag(plek, new Date(), 'vandaag-nederland'),
+    gebied ? verkeerVoorVandaag(plek,nu) : Promise.resolve([]),
+    verkeerVoorVandaag(plek, nu, 'vandaag-nederland'),
   ]);
   // Wat al bij Lokaal staat, niet nog eens bij Nederland.
   const verkeerLand = verkeerNl.filter((v) => !verkeer.some((l) => l.id === v.id));

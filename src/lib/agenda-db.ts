@@ -56,11 +56,11 @@ export async function verkeerItems(nu = new Date(), { metOpgeheven = false,modus
        JOIN nz_bron_bestemmingen d ON d.bron = v.bron AND d.bestemming = 'agenda-verkeer' AND d.aan
        WHERE ($3::text IS NULL OR (v.soort=ANY($4::text[]))=($3='ov'))
          AND ($12::bigint IS NOT NULL OR (($2::boolean OR v.opgeheven_at IS NULL) AND (v.eind_at IS NULL OR v.eind_at > $1::timestamptz - interval '12 hours')))
-         AND ($11::date IS NULL OR v.start_at IS NULL OR v.start_at < ($11::date+1)::timestamp AT TIME ZONE 'Europe/Amsterdam')
-         AND ($5::float8 IS NULL OR (v.lat BETWEEN $5-$7 AND $5+$7 AND v.lon BETWEEN $6-$8 AND $6+$8) OR lower(v.plaats)=lower($9) OR v.wegen && $10::text[] OR ($3='ov' AND (v.lat IS NULL OR v.lon IS NULL)))
+         AND ($11::date IS NULL OR v.start_at IS NULL OR v.start_at < (($11::date+1)::timestamp AT TIME ZONE 'Europe/Amsterdam'))
+         AND ($5::float8 IS NULL OR (v.lat BETWEEN $5::float8-$7::float8 AND $5::float8+$7::float8 AND v.lon BETWEEN $6::float8-$8::float8 AND $6::float8+$8::float8) OR lower(v.plaats)=lower($9) OR v.wegen && $10::text[] OR ($3='ov' AND (v.lat IS NULL OR v.lon IS NULL)))
          AND ($13::text IS NULL OR ($13='gevolgd' AND v.wegen && $10::text[]) OR $13=ANY(v.wegen))
-         AND ($12::bigint IS NULL OR v.id=$12 OR v.ontdubbel_sleutel=(SELECT ontdubbel_sleutel FROM nz_verkeer WHERE id=$12) OR v.beschrijving=(SELECT beschrijving FROM nz_verkeer WHERE id=$12))
-       ORDER BY v.start_at NULLS FIRST LIMIT 5000`,
+         AND ($12::bigint IS NULL OR v.id=$12 OR v.ontdubbel_sleutel=(SELECT ontdubbel_sleutel FROM nz_verkeer WHERE id=$12) OR (length(v.beschrijving)>=25 AND v.beschrijving=(SELECT beschrijving FROM nz_verkeer WHERE id=$12)))
+       ORDER BY (v.id=$12) DESC NULLS LAST,v.start_at NULLS FIRST LIMIT 5000`,
       [nu,metOpgeheven,modus??null,OV_SOORTEN,gebied?.lat??null,gebied?.lon??null,latMarge,lonMarge,gebied?.naam??null,wegen,tot??null,id??null,weg??null],
     );
     const items:VerkeerItem[]=rows.map((r) => {
@@ -112,7 +112,7 @@ export async function verkeerVoorVandaag(gebied: { naam: string; lat: number; lo
 /** Bronnen voor een agenda-onderdeel met hun gezondheid: voor de status onderaan en voor lege schermen. */
 export async function agendaBronnen(inhoudtype: 'evenementen' | 'films' | 'verkeer') {
   const { bronnenOverzicht } = await import('./bronbeheer');
-  const alle = (await bronnenOverzicht()).filter((b) => b.inhoudtype === inhoudtype);
+  const alle = await bronnenOverzicht(inhoudtype);
   return alle.map((b: BronRij) => ({ ...b, gz: gezondheid(b) }));
 }
 

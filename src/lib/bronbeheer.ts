@@ -16,12 +16,12 @@ export type BronRij = {
 };
 
 /** Alle bronnen met gezondheid, bestemmingen en hoeveel items ze de afgelopen week leverden. */
-export async function bronnenOverzicht(): Promise<BronRij[]> {
+export async function bronnenOverzicht(inhoudtype?:Inhoudtype): Promise<BronRij[]> {
   try {
     const { rows } = await pool().query(
       `SELECT b.id, b.naam, b.homepage, b.feed_url, b.connector, b.inhoudtype, b.actief, b.gepauzeerd, b.herkomst, b.laatste_controle, b.laatste_succes, b.laatste_poging,
          b.laatste_fout, b.laatste_aantal, b.fouten_op_rij, b.interval_minuten, b.volgende_sync_at, b.uitgever_id, u.status AS uitgever_status, u.naam AS uitgever_naam, u.vertrouwen,
-         (SELECT count(DISTINCT m.gebeurtenis)::int FROM nz_feeditems f JOIN nz_gebeurtenis_artikelen m ON m.artikel=f.id WHERE f.bron=b.id AND f.gepubliceerd>now()-interval '7 days') AS gebeurtenissen_7d,
+         CASE WHEN b.inhoudtype='nieuws' THEN (SELECT count(DISTINCT m.gebeurtenis)::int FROM nz_feeditems f JOIN nz_gebeurtenis_artikelen m ON m.artikel=f.id WHERE f.bron=b.id AND f.gepubliceerd>now()-interval '7 days') ELSE 0 END AS gebeurtenissen_7d,
          coalesce((SELECT array_agg(bestemming ORDER BY bestemming) FROM nz_bron_bestemmingen d WHERE d.bron = b.id AND d.aan), '{}') AS bestemmingen,
          CASE b.inhoudtype
            WHEN 'nieuws' THEN (SELECT count(*)::int FROM nz_feeditems f WHERE f.bron = b.id AND f.gepubliceerd > now() - interval '7 days')
@@ -32,7 +32,7 @@ export async function bronnenOverzicht(): Promise<BronRij[]> {
            WHEN 'verkeer' THEN (SELECT max(laatst_gezien_at) FROM nz_verkeer v WHERE v.bron = b.id)
            ELSE (SELECT max(laatst_gezien_at) FROM nz_evenementen e WHERE e.bron = b.id) END AS nieuwste
        FROM nz_feedbronnen b LEFT JOIN nz_uitgevers u ON u.id = b.uitgever_id
-       WHERE b.actief ORDER BY b.inhoudtype, b.naam`,
+       WHERE b.actief AND ($1::text IS NULL OR b.inhoudtype=$1) ORDER BY b.inhoudtype, b.naam`, [inhoudtype??null],
     );
     return rows.map((r) => ({ ...r, uitgever_id: r.uitgever_id == null ? null : Number(r.uitgever_id) }));
   } catch {

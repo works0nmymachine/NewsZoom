@@ -26,7 +26,7 @@ function gelijk(a,b){
  // Nooit groeperen op alleen wegnummer, plaats of kalenderdag.
  return at.length>=25&&at===bt&&(nabij(a,b)||(aw.length&&bw.length&&aw.some(w=>bw.includes(w))&&!!ar&&ar===br));
 }
-/** @template {any} T @param {T[]} meldingen @returns {T[]} */
+/** @template {any} T @param {T[]} meldingen @returns {Array<T & {meldingen:number;leden:number[];bronIds:string[];wegen:string[]}>} */
 export function groepeerVerkeer(meldingen){
  const groepen=[],index=new Map();
  for(const m of meldingen){

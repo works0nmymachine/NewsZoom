@@ -16,3 +16,6 @@ Normale bronartikelen volgen NZ_BEWAAR_DAGEN (standaard 60), opgeslagen gebeurte
 
 ## Releasecontrole
 CI NewsZoom (Actions, handmatig) op feature/news-engine-improvements uitvoeren: migraties twee keer, integratiescript, lint, typecheck, unit tests en build. Integratiescript draait uitsluitend op lege lokale testdatabase met NZ_TEST_DB=1. Daarna browser en Android testen. Directe controles van pure functies zijn uitgevoerd; volledige CI/migratie/build nog niet. Geen deployment of productiegegevens gewijzigd.
+
+## Bereikbaarheid en snelheid
+Weg/OV-keuze; wegnummer uit DATEX-locatievelden, toelichting of bekend adres; conservatieve bundeling van dubbele meldingen binnen en tussen bronnen zonder ruwe data te verwijderen. OV zonder coördinaten landelijk zichtbaar; NS vereist bestaande koppeling/API-key, andere vervoerders alleen indien bron aanwezig. Detailpagina doet geen externe geocoding tijdens laden. SQL selecteert eerst modus, periode, regio/gevolgde wegen; Vandaag deelt de verkeersquery per request. Minder automatische prefetch, begrensde kaarten, index op nieuwe nieuwsitems en uitgestelde offline refresh. Geen live snelheidsmeting of productie-uitrol.
