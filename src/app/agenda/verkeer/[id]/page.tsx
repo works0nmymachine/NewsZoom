@@ -9,7 +9,7 @@ import { pool } from '@/lib/db';
 import { vereisGebruiker } from '@/lib/sessie';
 import { wanneer } from '@/lib/weergave';
 import { SOORT_NAAM } from '../../../../../scripts/connectors/datex2.mjs';
-import { zoekAdres } from '../../../../../scripts/nieuws/adres.mjs';
+import { isOv } from '@/lib/verkeer-groepen.mjs';
 
 export const metadata = { title: 'Verkeersmelding · NewsZoom' };
 
@@ -20,25 +20,18 @@ export default async function VerkeerMelding({ params }: { params: Promise<{ id:
   const { id } = await params;
   await vereisGebruiker();
   if (!/^\d{1,12}$/.test(id)) notFound();
-  const alles = await verkeerItems(new Date(), { metOpgeheven: true });
-  const v = alles.find((x) => x.id === Number(id));
+  const alles = await verkeerItems(new Date(), { metOpgeheven: true,id:Number(id) });
+  const v = alles.find((x) => x.id === Number(id)||x.leden?.includes(Number(id)));
   if (!v) notFound();
-  // Nog geen straat bekend: nu één keer opzoeken en bewaren (de worker doet dit anders later).
-  if (!v.adres && v.lat != null && v.lon != null) {
-    const adres = await zoekAdres(v.lat, v.lon).catch(() => null);
-    if (adres != null) {
-      await pool().query(`UPDATE nz_verkeer SET adres = $2, adres_at = now() WHERE id = $1`, [v.id, adres]).catch(() => null);
-      v.adres = adres || null;
-    }
-  }
+  // Adressen worden door de worker aangevuld, niet tijdens een pagina-aanvraag.
   const bronnen = (await pool().query(
-    `SELECT b.naam, v.url FROM nz_verkeer v JOIN nz_feedbronnen b ON b.id = v.bron WHERE v.id = $1 OR v.dubbel_van = $1 ORDER BY v.id`, [v.id],
+    `SELECT b.naam, v.url FROM nz_verkeer v JOIN nz_feedbronnen b ON b.id = v.bron JOIN nz_uitgevers u ON u.id=b.uitgever_id AND u.status='goedgekeurd' WHERE v.id=ANY($1::bigint[]) ORDER BY v.id`, [v.leden??[v.id]],
   ).catch(() => ({ rows: [] }))).rows as { naam: string; url: string | null }[];
   const plek = v.lat != null && v.lon != null ? `${v.lat},${v.lon}` : null;
 
   return (
     <main className="pagina">
-      <Kop titel={SOORT_NAAM[v.type] ?? 'Verkeersmelding'} pad={[{ naam: 'Bereikbaarheid', href: '/agenda' }]} />
+      <Kop titel={SOORT_NAAM[v.type] ?? 'Verkeersmelding'} pad={[{ naam: 'Bereikbaarheid', href: isOv(v)?'/agenda?modus=ov':'/agenda?modus=weg' }]} />
       <article className={`bericht verkeer-detail status-${v.status}`}>
         <p className="evenement-datum">
           <span className={`label verkeer-status-${v.status}`}>{STATUS_NAAM[v.status]}</span>
@@ -50,9 +43,9 @@ export default async function VerkeerMelding({ params }: { params: Promise<{ id:
         {v.beschrijving && <p>{v.beschrijving}</p>}
 
         <dl className="cijfers">
-          <div><dt>Weg</dt><dd>{v.wegen.length ? v.wegen.join(', ') : 'Niet opgegeven'}</dd></div>
+          {!isOv(v)&&<div><dt>Weg</dt><dd>{v.wegen.length ? v.wegen.join(', ') : v.adres||'Nog onbekend'}</dd></div>}
           <div><dt>Straat en plaats</dt><dd>{v.adres || v.plaats || 'Onbekend'}</dd></div>
-          {v.beheerder && <div><dt>Wegbeheerder</dt><dd>{v.beheerder}</dd></div>}
+          {v.beheerder && <div><dt>{isOv(v)?'Vervoerder':'Wegbeheerder'}</dt><dd>{v.beheerder}</dd></div>}
           <div><dt>Ernst</dt><dd>{v.ernst === 'hoog' ? 'Groot (volledig dicht)' : v.ernst === 'middel' ? 'Middel' : 'Beperkt'}</dd></div>
         </dl>
 
@@ -67,7 +60,7 @@ export default async function VerkeerMelding({ params }: { params: Promise<{ id:
         </>}
 
         <section className="sectie">
-          <h3>Bron{bronnen.length > 1 ? 'nen' : ''}</h3>
+          <h3>Bronmeldingen{(v.meldingen??1)>1?` (${v.meldingen})`:''}</h3>
           <ul className="compact-lijst">{(bronnen.length ? bronnen : [{ naam: v.bron_naam, url: v.url }]).map((b, n) => (
             <li key={n}>{b.url ? <a href={b.url} target="_blank" rel="noopener noreferrer">{b.naam} ↗</a> : b.naam}</li>
           ))}</ul>

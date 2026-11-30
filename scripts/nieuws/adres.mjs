@@ -1,5 +1,6 @@
 // Straat en plaats bij coördinaten via OpenStreetMap Nominatim (reverse geocoding). Volgt het gebruiksbeleid:
 // herkenbare user-agent, hooguit één verzoek per seconde, resultaat blijvend bewaard (nooit twee keer vragen).
+import { wegNummers } from '../../src/lib/verkeer-groepen.mjs';
 const UA = 'NewsZoom/0.5 (https://newszoom.craftstudio.work; hobbyproject)';
 
 /** "Hoofdstraat, Zwijndrecht" of "A10, Amsterdam"; leeg als er niets bruikbaars is. */
@@ -35,7 +36,7 @@ export async function adressenAanvullen(db, { max = 20, midden = { lat: 52.3676,
   for (const r of rows) {
     try {
       const adres = await zoekAdres(r.lat, r.lon, ophalen);
-      await db.query(`UPDATE nz_verkeer SET adres = $2, adres_at = now() WHERE id = $1`, [r.id, adres]);
+      await db.query(`UPDATE nz_verkeer SET adres = $2, adres_at = now(), wegen=ARRAY(SELECT DISTINCT w FROM unnest(wegen || $3::text[]) AS w ORDER BY w) WHERE id = $1`, [r.id, adres, wegNummers(adres)]);
       n++;
     } catch {
       break; // bij een fout (of begrenzing) deze ronde stoppen
