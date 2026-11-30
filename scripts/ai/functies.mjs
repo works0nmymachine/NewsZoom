@@ -1,3 +1,4 @@
+import { financeInhoudHash } from '../../src/lib/finance-inhoud.mjs';
 // De tien AI-functies. Elke functie bereidt eerst voor met eigen gegevens (en regels waar dat kan) en verwerkt
 // daarna de gecontroleerde uitvoer. Alleen goedgekeurde uitgevers dienen als bewijs; links uit webzoeken gaan
 // door de bronpoort. Niets uit het model wordt opgeslagen zonder validatie.
@@ -341,14 +342,14 @@ async function financeSamenvattingVoorbereiden(db, taak) {
   const sleutel = String(invoer?.sleutel ?? '').slice(0, 100);
   if (!/^(algemeen|index|instrument|fonds):[a-z0-9.^=-]{1,60}$/.test(sleutel)) return { klaar: { overgeslagen: 'ongeldige finance-scope' } };
   const ids = lijst(invoer.artikelen, 12).map(Number).filter((n) => Number.isInteger(n) && n > 0);
-  const huidige = (await db.query('SELECT artikelen, samenvatting FROM nz_finance_nieuws WHERE sleutel = $1', [sleutel])).rows[0];
-  if (!huidige || huidige.artikelen.map(Number).join(',') !== ids.join(',')) return { klaar: { overgeslagen: 'achterhaalde artikelset' } };
+  const huidige = (await db.query('SELECT artikelen, samenvatting, inhoud_hash FROM nz_finance_nieuws WHERE sleutel = $1', [sleutel])).rows[0];
+  if (!huidige || !invoer.inhoudHash || huidige.inhoud_hash !== invoer.inhoudHash || huidige.artikelen.map(Number).join(',') !== ids.join(',')) return { klaar: { overgeslagen: 'achterhaalde artikelset' } };
   if (huidige.samenvatting) return { klaar: { samenvatting: huidige.samenvatting, cache: true } };
   const { rows } = await db.query(`${ARTIKEL_SQL} AND f.id = ANY($1::bigint[]) ORDER BY f.gepubliceerd DESC`, [ids]);
-  if (!rows.length) return { klaar: { overgeslagen: 'geen goedgekeurde nieuwsartikelen' } };
+  if (!rows.length || financeInhoudHash(rows)!==invoer.inhoudHash) return { klaar: { overgeslagen: 'nieuwsinhoud gewijzigd of niet meer goedgekeurd' } };
   return {
     prompt: `Financieel nieuws over ${ommuur(invoer.naam, 150)}. Vat de nieuwe, controleerbare feiten samen in 3 tot 5 zinnen. Noem waar de bronberichten uiteenlopen of slechts één bron een claim heeft. Veronderstel nooit dat een nieuwsfeit de koers heeft veroorzaakt. Citeer bronnen niet via verzonnen URL's. Als er te weinig informatie is, zeg dat.\n\n${rows.map((a, n) => artikelRegel(a, n + 1)).join('\n')}`,
-    context: { finance: sleutel, artikelen: ids },
+    context: { finance: sleutel, artikelen: ids, inhoudHash: invoer.inhoudHash },
   };
 }
 
@@ -376,7 +377,7 @@ const samenvatting = {
       const sam = tekst(json.samenvatting, 1600);
       if (!sam) throw new Error('Lege financiële samenvatting.');
       await db.query(`UPDATE nz_finance_nieuws SET samenvatting = $2, model = $3, samengevat_at = now()
-        WHERE sleutel = $1 AND artikelen = $4::bigint[]`, [context.finance, sam, config.model, context.artikelen]);
+        WHERE sleutel = $1 AND artikelen = $4::bigint[] AND inhoud_hash=$5`, [context.finance, sam, config.model, context.artikelen, context.inhoudHash]);
       return { finance: context.finance, samenvatting: sam };
     }
     if (context.bundel) {

@@ -27,6 +27,11 @@ describe('Finance nieuws zonder AI', () => {
     expect(relatieFinance(item(3,'ECB bespreekt opnieuw rente'),scope)).toBe('economisch');
     expect(relatieFinance(item(4,'Nieuwe expositie opent'),scope)).toBeNull();
   });
+  it('herkent crypto, cloud en automotive relaties',()=>{
+    expect(relatieFinance(item(1,'Nieuwe cloud infrastructure voor AI'),{soort:'instrument',naam:'Databricks'})).toBe('sector');
+    expect(relatieFinance(item(2,'Nieuwe stablecoins op de markt'),{soort:'instrument',naam:'Bitcoin'})).toBe('sector');
+    expect(relatieFinance(item(3,'Electric vehicles sales rise'),{soort:'instrument',naam:'Tesla'})).toBe('sector');
+  });
   it('valideert scope-identificaties', () => {
     expect(scopeSleutel('index', 'AEX')).toBe('index:aex');
     expect(() => scopeSleutel('index', 'aex;drop')).toThrow();
