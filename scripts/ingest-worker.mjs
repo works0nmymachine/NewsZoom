@@ -19,6 +19,7 @@ import { routeer } from './bronnen/routering.mjs';
 import { standaardBronnenBijwerken } from './bronnen/standaard.mjs';
 import { adressenAanvullen } from './nieuws/adres.mjs';
 import { bronnenAanDeBeurt, syncBron } from './bronnen/sync.mjs';
+import { werkGebeurtenissenBij } from './nieuws/engine.mjs';
 import { veiligOphalen } from './veilig-ophalen.mjs';
 
 const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -84,7 +85,7 @@ async function haalBron(b, config) {
         }))
       : await fetch(b.feed_url, { headers: kop, signal: AbortSignal.timeout(20000), redirect: 'follow' });
     if (r.status === 304) {
-      await db.query(`UPDATE nz_feedbronnen SET laatste_controle = now(), laatste_succes = now(), laatste_fout = NULL WHERE id = $1`, [b.id]);
+      await db.query(`UPDATE nz_feedbronnen SET laatste_controle = now(), laatste_succes = now(), laatste_fout = NULL, rss_fouten = 0 WHERE id = $1`, [b.id]);
       return { nieuw: 0, ongewijzigd: true };
     }
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -96,13 +97,13 @@ async function haalBron(b, config) {
     const nieuw = await slaItemsOp(db, b.id, items, { uitgever_id: b.uitgever_id, taal: b.taal });
     await db.query(
       `UPDATE nz_feedbronnen SET laatste_controle = now(), laatste_succes = now(), laatste_fout = NULL, etag = $2, last_modified = $3,
-         laatste_aantal = $4 WHERE id = $1`,
+         laatste_aantal = $4, rss_fouten = 0 WHERE id = $1`,
       [b.id, r.headers.get('etag'), r.headers.get('last-modified'), items.length],
     );
     return { nieuw, totaal: items.length };
   } catch (e) {
     const fout = String(e?.name === 'TimeoutError' ? 'time-out' : e?.message ?? e).slice(0, 200);
-    await db.query(`UPDATE nz_feedbronnen SET laatste_controle = now(), laatste_fout = $2 WHERE id = $1`, [b.id, fout]);
+    await db.query(`UPDATE nz_feedbronnen SET laatste_controle = now(), laatste_fout = $2, rss_fouten = rss_fouten + 1 WHERE id = $1`, [b.id, fout]);
     return { fout };
   }
 }
@@ -113,10 +114,13 @@ let laatsteFeeds = 0;
 async function rondeFeeds() {
   const config = await bronnenBijwerken();
   const ronde = await db.query(`INSERT INTO nz_ingest_rondes DEFAULT VALUES RETURNING id`);
-  const { rows } = await db.query(`SELECT * FROM nz_feedbronnen WHERE actief AND NOT gepauzeerd AND connector = 'rss' ORDER BY laatste_controle NULLS FIRST`);
+  const { rows } = await db.query(`SELECT * FROM nz_feedbronnen WHERE actief AND NOT gepauzeerd AND connector = 'rss' AND (rss_fouten = 0 OR laatste_controle < now() - make_interval(mins => least(360, 20 * (2 ^ least(rss_fouten, 5))::int))) ORDER BY laatste_controle NULLS FIRST`);
   const telling = { gelukt: 0, mislukt: 0, nieuw: 0, fouten: [] };
-  for (const b of rows) {
-    const uitkomst = await haalBron(b, config.get(b.id));
+  for (let start=0; start<rows.length; start+=4) {
+    const batch=rows.slice(start,start+4);
+    const resultaten=await Promise.all(batch.map(b=>haalBron(b,config.get(b.id))));
+    for (const [index,b] of batch.entries()) {
+    const uitkomst=resultaten[index];
     log(b.id, JSON.stringify(uitkomst));
     if (uitkomst.fout) {
       telling.mislukt++;
@@ -124,6 +128,7 @@ async function rondeFeeds() {
     } else {
       telling.gelukt++;
       telling.nieuw += uitkomst.nieuw;
+    }
     }
   }
   await db.query(
@@ -268,6 +273,7 @@ let laatsteKoers = 0;
 do {
   await veilig('feeds', feedsVernieuwen);
   await veilig('gdelt', rondeGdelt);
+  await veilig('news-engine', () => werkGebeurtenissenBij(db));
   if (eenmalig) await veilig('bronnen', rondeBronnen);
   await hartslag('ingest', { laatste_ronde: new Date().toISOString() });
   if (eenmalig) {

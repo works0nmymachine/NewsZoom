@@ -62,14 +62,14 @@ type Rij = {
   id: string; bron: string | null; url: string; titel: string; samenvatting: string; gepubliceerd: Date; opgehaald_at: Date; afbeelding: string | null;
   categorieen: string[] | null; taal: string | null; land: string | null; syndicatie_van: string | null; uitgever_id: string; uitgever_naam: string;
   uitgever_domein: string; vertrouwen: number; ai_onderwerpen: string[] | null; ai_belang: string | null; breaking: boolean | null;
-  breaking_reden: string | null; ai_samenvatting: string | null;
+  breaking_reden: string | null; ai_samenvatting: string | null; gebeurtenis: string | null;
 };
 
 /**
  * Voorbeeldset plus berichten van de afgelopen 7 dagen, met onderwerpen en verhalen. Alleen berichten van
  * goedgekeurde uitgevers (bronpoort). Lukt het laden niet, dan staat dat in liveFout: geen stille terugval.
  */
-export const inhoudMetFeeds = cache(async (): Promise<Samengevoegd> => {
+export const inhoudMetFeeds = cache(async (zoekterm = ''): Promise<Samengevoegd> => {
   const basis = await verhalenAangepast(inhoud());
   let bronnen: FeedBron[];
   let rows: Rij[];
@@ -77,13 +77,14 @@ export const inhoudMetFeeds = cache(async (): Promise<Samengevoegd> => {
     bronnen = (await pool().query(`SELECT * FROM nz_feedbronnen WHERE actief ORDER BY naam`)).rows;
     rows = (await pool().query(
       `SELECT f.id, f.bron, f.url, f.titel, f.samenvatting, f.gepubliceerd, f.opgehaald_at, f.afbeelding, f.categorieen, f.taal, f.land,
-         f.syndicatie_van, u.id AS uitgever_id, u.naam AS uitgever_naam, u.domein AS uitgever_domein, u.vertrouwen,
+         f.syndicatie_van, m.gebeurtenis, u.id AS uitgever_id, u.naam AS uitgever_naam, u.domein AS uitgever_domein, u.vertrouwen,
          a.onderwerpen AS ai_onderwerpen, a.belang AS ai_belang, a.breaking, a.breaking_reden, a.samenvatting AS ai_samenvatting
        FROM nz_feeditems f
        JOIN nz_uitgevers u ON u.id = f.uitgever_id AND u.status = 'goedgekeurd'
        LEFT JOIN nz_artikel_analyse a ON a.artikel = f.id
-       WHERE f.gepubliceerd > now() - interval '7 days' AND f.gepubliceerd < now() + interval '1 hour'
-       ORDER BY f.gepubliceerd DESC LIMIT 2500`,
+       LEFT JOIN nz_gebeurtenis_artikelen m ON m.artikel = f.id
+       WHERE f.gepubliceerd < now() + interval '1 hour' AND (($1 = '' AND f.gepubliceerd > now() - interval '7 days') OR ($1 <> '' AND to_tsvector('simple'::regconfig,f.titel || ' ' || coalesce(f.samenvatting,'')) @@ plainto_tsquery('simple'::regconfig,$1)))
+       ORDER BY f.gepubliceerd DESC LIMIT 2500`, [zoekterm],
     )).rows;
   } catch (e) {
     return { ...basis, liveFout: `Live nieuws kon niet worden geladen (${String((e as Error)?.message ?? e).slice(0, 120)}). Je ziet alleen de voorbeeldset.` };
@@ -135,7 +136,7 @@ export const inhoudMetFeeds = cache(async (): Promise<Samengevoegd> => {
     }
     const aiBelang = r.ai_belang != null ? Number(r.ai_belang) : null;
     items.push({
-      id: `feed-${r.id}`, titel: r.titel, bron: bronId, uitgever: b.uitgever ?? undefined, url: r.url,
+      id: `feed-${r.id}`, gebeurtenis: r.gebeurtenis ?? undefined, titel: r.titel, bron: bronId, uitgever: b.uitgever ?? undefined, url: r.url,
       gepubliceerd: new Date(r.gepubliceerd).toISOString(), samenvatting: r.samenvatting,
       soort: b.soort === 'overheid' || b.soort === 'bedrijf' ? 'mededeling' : 'journalistiek',
       belang: feedBelang(h) + (aiBelang ? (aiBelang - 1) * 0.5 : 0), reikwijdte: b.reikwijdte, gebied: b.gebied ?? undefined,

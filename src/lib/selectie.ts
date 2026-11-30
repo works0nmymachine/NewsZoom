@@ -51,11 +51,11 @@ const DAG_MS = 24 * 3_600_000;
  * Het hoofdbericht is dat van de bundel met de hoogste score (de invoer is al op score gesorteerd); de rest wordt
  * "ook bij". Zo staat Spanje niet drie keer onder elkaar, maar één keer met drie bronnen.
  */
-export function perVerhaalSamen<T extends { verhaal?: string; gepubliceerd: string; id: string }>(bundels: { hoofd: T; ook: T[] }[]): { hoofd: T; ook: T[] }[] {
+export function perVerhaalSamen<T extends { verhaal?: string; gebeurtenis?: string; gepubliceerd: string; id: string }>(bundels: { hoofd: T; ook: T[] }[]): { hoofd: T; ook: T[] }[] {
   const uit: { hoofd: T; ook: T[]; tijden: number[] }[] = [];
   for (const b of bundels) {
     const t = Math.max(...[b.hoofd, ...b.ook].map((i) => new Date(i.gepubliceerd).getTime()));
-    const doel = b.hoofd.verhaal ? uit.find((u) => u.hoofd.verhaal === b.hoofd.verhaal && u.tijden.some((x) => Math.abs(x - t) <= DAG_MS)) : undefined;
+    const doel = b.hoofd.verhaal && !b.hoofd.gebeurtenis ? uit.find((u) => !u.hoofd.gebeurtenis && u.hoofd.verhaal === b.hoofd.verhaal && u.tijden.some((x) => Math.abs(x - t) <= DAG_MS)) : undefined;
     if (doel) {
       for (const i of [b.hoofd, ...b.ook]) if (i.id !== doel.hoofd.id && !doel.ook.some((o) => o.id === i.id)) doel.ook.push(i);
       doel.tijden.push(t);

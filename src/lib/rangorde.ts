@@ -6,7 +6,7 @@ import { zonderAccenten } from './herkenning.ts';
 export const HALFWAARDE_UUR = 18;
 
 export type Rangbaar = {
-  id: string; bron: string; uitgever?: string; verhaal?: string; titel: string; url: string; gepubliceerd: string; belang: number;
+  id: string; gebeurtenis?: string; bron: string; uitgever?: string; verhaal?: string; titel: string; url: string; gepubliceerd: string; belang: number;
 };
 
 const redactie = (x: Rangbaar) => x.uitgever ?? x.bron;
@@ -74,7 +74,7 @@ export function bundel<T extends Rangbaar>(items: T[]): Bundel<T>[] {
   for (const i of items) {
     const k = kenmerk(i);
     const r = redactie(i);
-    const b = uit.find((x) => !x.redacties.has(r) && gelijk(x.k, k));
+    const b = i.gebeurtenis ? uit.find((x) => x.hoofd.gebeurtenis === i.gebeurtenis) : uit.find((x) => !x.hoofd.gebeurtenis && !x.redacties.has(r) && gelijk(x.k, k));
     if (b) { b.ook.push(i); b.redacties.add(r); } else uit.push({ hoofd: i, ook: [], k, redacties: new Set([r]) });
   }
   return uit.map(({ hoofd, ook }) => ({ hoofd, ook }));

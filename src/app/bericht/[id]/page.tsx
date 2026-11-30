@@ -67,6 +67,9 @@ export default async function Bericht({ params, searchParams }: { params: Promis
       }
     }
   }
+  const gebeurtenis = gekozenNr ? (await pool().query(`SELECT g.versie,v.nieuw FROM nz_gebeurtenis_artikelen m JOIN nz_gebeurtenissen g ON g.id=m.gebeurtenis LEFT JOIN nz_gebeurtenis_versies v ON v.gebeurtenis=g.id AND v.versie=g.versie WHERE m.artikel=$1`, [gekozenNr]).catch(() => ({rows:[]}))).rows[0] : null;
+  const wijzigingen = Array.isArray(gebeurtenis?.nieuw) ? gebeurtenis.nieuw as {tekst: string; artikel: string}[] : [];
+  const zichtbareWijzigingen = wijzigingen.filter((w) => groep.some((i) => feedId(i.id) === w.artikel));
   const ids = groep.map((i) => feedId(i.id)).filter((x): x is string => !!x);
   const feitenPerBron: { bron: string; tekst: string }[] = meer ? bronnenoverzicht(groep, naamVan) : [];
 
@@ -132,6 +135,7 @@ export default async function Bericht({ params, searchParams }: { params: Promis
           {!verhaal && <Link className="chip" href={`/achtergrond/${encodeURIComponent(item.id)}`}>Achtergrond</Link>}
         </p>
 
+        {gebeurtenis?.versie > 1 && zichtbareWijzigingen.length > 0 && <details className="sectie"><summary>Nieuwe of gewijzigde broninformatie</summary><p className="zacht">Vergeleken met de vorige versie; geen bevestiging van nieuwe feiten.</p><ul>{zichtbareWijzigingen.map((w, index) => <li key={index}>{w.tekst}</li>)}</ul></details>}
         {meer && (
           <section className="sectie bronnen-lijst" aria-label="Bronnen">
             <h3>Bronnen ({groep.length})</h3>
