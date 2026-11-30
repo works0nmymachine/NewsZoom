@@ -23,7 +23,8 @@ import { werkGebeurtenissenBij } from './nieuws/engine.mjs';
 import { veiligOphalen } from './veilig-ophalen.mjs';
 
 const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), '..');
-const MINUTEN = Number(process.env.NZ_INGEST_MINUTEN ?? 20);
+const MINUTEN = Math.max(5, Number(process.env.NZ_INGEST_MINUTEN ?? 20) || 20);
+const POLL_MINUTEN = Math.min(5, MINUTEN);
 const KOERS_UREN = Number(process.env.NZ_KOERS_UREN ?? 6);
 const BEWAAR_DAGEN = Number(process.env.NZ_BEWAAR_DAGEN ?? 60);
 const UA = process.env.NZ_USER_AGENT ?? 'Mozilla/5.0 (compatible; NewsZoom/0.1; +https://newszoom.craftstudio.work)';
@@ -114,7 +115,7 @@ let laatsteFeeds = 0;
 async function rondeFeeds() {
   const config = await bronnenBijwerken();
   const ronde = await db.query(`INSERT INTO nz_ingest_rondes DEFAULT VALUES RETURNING id`);
-  const { rows } = await db.query(`SELECT * FROM nz_feedbronnen WHERE actief AND NOT gepauzeerd AND connector = 'rss' AND (rss_fouten = 0 OR laatste_controle < now() - make_interval(mins => least(360, 20 * (2 ^ least(rss_fouten, 5))::int))) ORDER BY laatste_controle NULLS FIRST`);
+  const { rows } = await db.query(`SELECT b.* FROM nz_feedbronnen b WHERE actief AND NOT gepauzeerd AND connector = 'rss' AND (laatste_controle IS NULL OR laatste_controle < now() - make_interval(mins => least(10080, coalesce(interval_minuten, CASE WHEN (SELECT count(*) FROM nz_feeditems f WHERE f.bron=b.id AND f.gepubliceerd > now()-interval '24 hours') >= 40 THEN least(10,$1::int) WHEN laatste_succes IS NOT NULL AND NOT EXISTS (SELECT 1 FROM nz_feeditems f WHERE f.bron=b.id AND f.gepubliceerd > now()-interval '24 hours') THEN greatest(60,$1::int) ELSE $1::int END) * (2 ^ least(rss_fouten, 5))::int))) ORDER BY laatste_controle NULLS FIRST`, [MINUTEN]);
   const telling = { gelukt: 0, mislukt: 0, nieuw: 0, fouten: [] };
   for (let start=0; start<rows.length; start+=4) {
     const batch=rows.slice(start,start+4);
@@ -148,6 +149,7 @@ async function feedsVernieuwen() {
 
 async function voorSamenvattingen() {
   if (Date.now() - laatsteFeeds > 5 * 60_000) await feedsVernieuwen();
+  await werkGebeurtenissenBij(db);
 }
 
 async function rondeKoersen() {
@@ -285,7 +287,7 @@ do {
     laatsteKoers = Date.now();
   }
   if (eenmalig) break;
-  for (let s = 0; s < MINUTEN * 60 && !gestopt; s++) await new Promise((r) => setTimeout(r, 1000));
+  for (let s = 0; s < POLL_MINUTEN * 60 && !gestopt; s++) await new Promise((r) => setTimeout(r, 1000));
 } while (!gestopt);
 await ai;
 await overigeBronnen;

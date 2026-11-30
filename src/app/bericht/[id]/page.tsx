@@ -27,17 +27,17 @@ export default async function Bericht({ params, searchParams }: { params: Promis
   const [{ id: ruw }, z] = await Promise.all([params, searchParams]);
   const meegegeven = padUit(z.k);
   const id = decodeURIComponent(ruw).slice(0, 200);
-  const { gebruiker, regels, inhoud } = await paginaContext();
+  const { gebruiker, regels } = await paginaContext();
   const r = await itemOpId(id);
   if (!r) notFound();
-  const { item } = r;
+  const { item, inhoud } = r;
   const naamVan = (i: Item) => inhoud.bronnen.get(i.bron)?.naam ?? i.uitgever ?? i.bron;
   const verhaal = item.verhaal ? inhoud.verhalen.get(item.verhaal) : undefined;
   const categorie = item.onderwerpen[0] ? inhoud.onderwerpen.get(item.onderwerpen[0])?.naam : undefined;
 
   // Hetzelfde onderwerp: dezelfde kaart als op Vandaag (gebundeld en per verhaal samengevoegd), rond dit moment.
   const t = new Date(item.gepubliceerd).getTime();
-  const rond = inhoud.items.filter((i) => Math.abs(new Date(i.gepubliceerd).getTime() - t) <= 2 * 86_400_000);
+  const rond = inhoud.items.filter((i) => item.gebeurtenis ? i.gebeurtenis === item.gebeurtenis : Math.abs(new Date(i.gepubliceerd).getTime() - t) <= 2 * 86_400_000);
   const kaart = kaarten(rond, regels, new Date(), { breed: true }).find((k) => k.item.id === id || k.ook.some((o) => o.id === id));
   // Hooguit 6 artikelen: het hoofdbericht en de artikelen die er in tijd het dichtst bij liggen. Een breed verhaal
   // (zoals Oorlog in Oekraïne) heeft op een dag veel losse gebeurtenissen; die staan op de verhaalpagina.
@@ -70,7 +70,7 @@ export default async function Bericht({ params, searchParams }: { params: Promis
   }
   const gebeurtenis = gekozenNr ? (await pool().query(`SELECT g.id,g.versie,g.inhoud_hash,v.nieuw,l.versie AS gelezen_versie FROM nz_gebeurtenis_artikelen m JOIN nz_gebeurtenissen g ON g.id=m.gebeurtenis LEFT JOIN nz_gebeurtenis_versies v ON v.gebeurtenis=g.id AND v.versie=g.versie LEFT JOIN nz_gebeurtenis_leesstatus l ON l.gebeurtenis=g.id AND l.gebruiker=$2 WHERE m.artikel=$1`, [gekozenNr,gebruiker.id]).catch(() => ({rows:[]}))).rows[0] : null;
   const wijzigingen = Array.isArray(gebeurtenis?.nieuw) ? gebeurtenis.nieuw as {tekst: string; artikel: string}[] : [];
-  const zichtbareWijzigingen = wijzigingen.filter((w) => groep.some((i) => feedId(i.id) === w.artikel));
+  const zichtbareWijzigingen = wijzigingen.filter((w) => rond.some((i) => feedId(i.id) === w.artikel));
   const ids = groep.map((i) => feedId(i.id)).filter((x): x is string => !!x);
   const feitenPerBron: { bron: string; tekst: string }[] = meer ? bronnenoverzicht(groep, naamVan) : [];
 
@@ -79,8 +79,8 @@ export default async function Bericht({ params, searchParams }: { params: Promis
   let taak: { status: string; fout: string | null } | null = null;
   if (meer && ids.length >= 2) {
     const sleutel = gebeurtenis?.inhoud_hash ? `g:${gebeurtenis.id}:${gebeurtenis.inhoud_hash}` : ids.map(Number).sort((a, b) => a - b).join(',');
-    const rij = (await pool().query(`SELECT samenvatting, basis FROM nz_bundel_samenvattingen WHERE sleutel = $1`, [sleutel]).catch(() => ({ rows: [] }))).rows[0];
-    if (rij) samenvatting = { tekst: rij.samenvatting, basis: rij.basis };
+    const rij = (await pool().query(`SELECT samenvatting, basis, artikelen FROM nz_bundel_samenvattingen WHERE sleutel = $1`, [sleutel]).catch(() => ({ rows: [] }))).rows[0];
+    if (rij && (!gebeurtenis || (rij.artikelen ?? []).every((n: string) => rond.some(i => feedId(i.id) === String(n))))) samenvatting = { tekst: rij.samenvatting, basis: rij.basis };
     taak = (await pool().query(`SELECT status, fout FROM nz_ai_taken WHERE taak = 'samenvatting' AND sleutel = $1`, [`bundel:${sleutel}`]).catch(() => ({ rows: [] }))).rows[0] ?? null;
   } else if (feedId(id)) {
     const rij = (await pool().query(`SELECT samenvatting, bron->'samenvatting'->>'basis' AS basis FROM nz_artikel_analyse WHERE artikel = $1`, [feedId(id)]).catch(() => ({ rows: [] }))).rows[0];
@@ -149,6 +149,7 @@ export default async function Bericht({ params, searchParams }: { params: Promis
                 </li>
               ))}
             </ul>
+            {item.gebeurtenis && weggelaten > 0 && <details><summary>Overige bronartikelen ({weggelaten})</summary><ul className="compact-lijst">{rond.filter(i=>!groep.some(g=>g.id===i.id)).map(i=><li key={i.id}><a href={origineel(i)} target="_blank" rel="noopener noreferrer">{naamVan(i)}: {i.titel}</a></li>)}</ul></details>}
             {weggelaten > 0 && verhaal && <p className="zacht"><Link href={`/verhaal/${verhaal.id}`}>Nog {weggelaten} {weggelaten === 1 ? 'bericht' : 'berichten'} over {verhaal.titel}</Link></p>}
           </section>
         )}

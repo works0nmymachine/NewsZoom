@@ -47,6 +47,7 @@ export function BerichtKaart({ item, inhoud, regels, ook = [], b, reden, nieuwSi
     ...item.onderwerpen.map((o) => ({ soort: 'onderwerp' as const, id: o, naam: inhoud.onderwerpen.get(o)?.naam ?? o, huidig: huidig('onderwerp', o) })),
     { soort: 'bron' as const, id: item.bron, naam: bronNaam, huidig: huidig('bron', item.bron) },
   ];
+  const berichtUrl = item.gebeurtenis ? `/gebeurtenis/${encodeURIComponent(item.gebeurtenis)}` : `/bericht/${encodeURIComponent(item.id)}`;
   const verhaalUrl = verhaal ? `/verhaal/${verhaal.id}?bericht=${encodeURIComponent(item.id)}` : null;
   // Origineel via /a/: legt een zwak leessignaal vast en opent de uitgever.
   const origineel = item.herkomst === 'feed' ? `/a/${encodeURIComponent(item.id)}` : item.url;
@@ -164,7 +165,7 @@ export function BerichtKaart({ item, inhoud, regels, ook = [], b, reden, nieuwSi
           ) : toonVerhaal && verhaal && <p className="kaart-verhaal"><Link href={`/verhaal/${verhaal.id}`}>{verhaal.titel}</Link></p>}
           <h3 className="kaart-titel">
             {/* Titel opent het bericht in de app (samenvatting en link); de bronnaam hieronder gaat direct naar de site. */}
-            <Link href={pad ? metPad(`/bericht/${encodeURIComponent(item.id)}`, pad) : `/bericht/${encodeURIComponent(item.id)}`}>{item.titel}</Link>
+            <Link href={pad ? metPad(berichtUrl, pad) : berichtUrl}>{item.titel}</Link>
           </h3>
           <div className="kaart-meta">
             <a className="bronlink" href={origineel} rel="noopener noreferrer" target="_blank" aria-label={`Lees bij ${bronNaam} (opent nieuw venster)`}>

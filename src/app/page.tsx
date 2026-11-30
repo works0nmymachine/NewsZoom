@@ -100,7 +100,8 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
     }
     return { s, lijst, meer: kandidaten.length > lijst.length, n, ontdekking };
   });
-  const nieuw = vorigBezoek ? inhoud.items.filter((i) => new Date(i.gepubliceerd) > vorigBezoek).length : 0;
+  const nieuw = vorigBezoek ? new Set(inhoud.items.filter(i => new Date(i.gepubliceerd)>vorigBezoek && (!i.gebeurtenis || (gelezen.get(i.gebeurtenis)??-1)<(i.gebeurtenisVersie??0))).map(i=>i.gebeurtenis ? `g-${i.gebeurtenis}`:i.id)).size : 0;
+  const gemist = vorigBezoek ? top(kaarten(inhoud.items.filter(i=>i.gebeurtenis && i.belang>=2.5 && new Date(i.gepubliceerd)<=vorigBezoek && new Date(i.gepubliceerd)>new Date(nu.getTime()-7*86400000) && !getoond.has(i.id) && (gelezen.get(i.gebeurtenis)??-1)<(i.gebeurtenisVersie??0)),regels,nu,opties),5) : [];
 
   return (
     <main className="pagina vandaag">
@@ -159,6 +160,7 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
           </KlapSectie>
         );
       })}
+      {gemist.length>0 && <details className="sectie blok"><summary><strong>Gemist belangrijk nieuws ({gemist.length})</strong></summary>{gemist.map(k=><BerichtKaart key={k.item.id} item={k.item} ook={k.ook} inhoud={inhoud} regels={regels} compact gelezen={false}/>)}</details>}
       <p className="vandaag-alles"><Link className="knop knop-zacht" href="/zoeken">Alles van deze week <Icoon naam="verder" grootte={16} /></Link></p>
       <p className="zacht vandaag-voet"><Link href="/instellingen/secties">Secties aanpassen</Link> · <Link href="/volgen">Volgen</Link></p>
     </main>

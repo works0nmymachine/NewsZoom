@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { bronOntdekken } from '@/app/acties-bronnen';
+import { bronOntdekken, opmlImporteren } from '@/app/acties-bronnen';
 import { Icoon } from '@/components/iconen';
 import { Kop } from '@/components/kop';
 import { vereisGebruiker } from '@/lib/sessie';
@@ -13,9 +13,9 @@ const VOORBEELD: Record<string, string> = { verkeer: 'Rijkswaterstaat, NS, GVB',
  * Een bron toevoegen voor één onderdeel. Twee manieren: zelf een naam of adres invoeren (NewsZoom zoekt de koppeling
  * en test die), of kiezen uit gevonden bronnen die je nog niet hebt (Bronnen zoeken).
  */
-export default async function BronNieuw({ searchParams }: { searchParams: Promise<{ fout?: string; soort?: string }> }) {
+export default async function BronNieuw({ searchParams }: { searchParams: Promise<{ fout?: string; soort?: string; opml?: string }> }) {
   const z = await searchParams;
-  await vereisGebruiker();
+  const gebruiker=await vereisGebruiker();
   const soort = SOORTEN.find(([k]) => k === z.soort)?.[0] ?? 'evenementen';
   const naam = SOORTEN.find(([k]) => k === soort)![1];
   return (
@@ -33,6 +33,7 @@ export default async function BronNieuw({ searchParams }: { searchParams: Promis
         <p><Link className="knop knop-klein knop-hoofd" href={`/bronnen/voorstellen?type=${soort}`}><Icoon naam="zoek" grootte={16} />Zoek bronnen voor {naam}</Link></p>
       </section>
 
+      {soort === 'nieuws' && gebruiker.rol === 'beheerder' && <section className="sectie blok"><h2>Feeds importeren</h2><p className="zacht">OPML (maximaal 200 feeds): eerst als voorstellen, daarna testen en goedkeuren. Gebruik ook een RSS-feedadres van je eigen RSSHub of RSS-Bridge onder Zelf invoeren.</p>{z.opml === 'fout' && <p className="fout">Ongeldig of te groot OPML-bestand.</p>}<form action={opmlImporteren} className="formulier"><label>OPML-bestand<input type="file" name="bestand" accept=".opml,.xml" required /></label><button className="knop knop-klein">Importeer voorstellen</button></form><p><a href="/bronnen/opml" download>Exporteer goedgekeurde RSS-feeds</a></p></section>}
       <section className="sectie">
         <h2>Zelf invoeren</h2>
         <form action={bronOntdekken} className="formulier blok">

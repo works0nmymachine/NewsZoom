@@ -11,7 +11,7 @@ export const metadata = { title: 'Bronnen zoeken · NewsZoom' };
 
 const TYPES = [['evenementen', 'Uitgaan'], ['films', 'Films'], ['verkeer', 'Bereikbaarheid'], ['nieuws', 'Nieuws']] as const;
 type Suggestie = {
-  id: number; naam: string; url: string; waarom: string; herkomst: 'register' | 'ai'; status: string; gevonden_at: Date;
+  id: number; naam: string; url: string; waarom: string; herkomst: 'register' | 'ai' | 'opml'; status: string; gevonden_at: Date;
   test: { status?: string; aantal?: number; voorbeelden?: string[]; oordeel?: string | null; aanbieders?: string[]; fout?: string | null };
 };
 
@@ -29,7 +29,7 @@ function stand(s: Suggestie): { tekst: string; goed: boolean } {
  * Bronnen zoeken die je nog niet hebt: bekende bronnen uit het register en, op verzoek, wat AI op het web vindt.
  * Alles is getest voor het hier staat; toevoegen gaat via het gewone scherm met expliciet opslaan.
  */
-export default async function Voorstellen({ searchParams }: { searchParams: Promise<{ type?: string; gezocht?: string }> }) {
+export default async function Voorstellen({ searchParams }: { searchParams: Promise<{ type?: string; gezocht?: string; opml?: string }> }) {
   const z = await searchParams;
   const g = await vereisGebruiker();
   const type = TYPES.some(([k]) => k === z.type) ? z.type! : 'evenementen';
@@ -54,6 +54,7 @@ export default async function Voorstellen({ searchParams }: { searchParams: Prom
       </nav>
 
       <section className="sectie">
+        {z.opml !== undefined && <p className="gelukt" role="status">{z.opml} nieuwe OPML-voorstellen. Test en keur ze afzonderlijk goed.</p>}
         {g.rol === 'beheerder' ? (
           bezig ? <p className="melding" aria-live="polite">AI zoekt op het web naar bronnen voor {naam.toLowerCase()}. Wat het vindt, wordt eerst getest. Deze pagina ververst vanzelf.</p>
           : aiBeschikbaar() ? (
@@ -102,7 +103,7 @@ function SuggestieKaart({ s }: { s: Suggestie }) {
   return (
     <article className="kaart suggestie">
       <h3 className="kaart-titel">{s.naam}</h3>
-      <p className="kaart-meta"><a className="breekbaar" href={s.url} target="_blank" rel="noopener noreferrer nofollow">{s.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60)}</a><span className="label label-zacht">{s.herkomst === 'ai' ? 'Gevonden door AI' : 'Bekend'}</span></p>
+      <p className="kaart-meta"><a className="breekbaar" href={s.url} target="_blank" rel="noopener noreferrer nofollow">{s.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60)}</a><span className="label label-zacht">{s.herkomst === 'ai' ? 'Gevonden door AI' : s.herkomst === 'opml' ? 'OPML' : 'Bekend'}</span></p>
       {s.waarom && <p className="zacht">{s.waarom}</p>}
       <p className={st.goed ? '' : 'zacht'}><span className={`status${st.goed ? '' : ' status-geen'}`}>{st.tekst}</span></p>
       {s.test.voorbeelden && s.test.voorbeelden.length > 0 && <p className="zacht">Bijvoorbeeld: {s.test.voorbeelden.join(' · ')}</p>}

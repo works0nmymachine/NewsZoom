@@ -69,7 +69,7 @@ type Rij = {
  * Voorbeeldset plus berichten van de afgelopen 7 dagen, met onderwerpen en verhalen. Alleen berichten van
  * goedgekeurde uitgevers (bronpoort). Lukt het laden niet, dan staat dat in liveFout: geen stille terugval.
  */
-export const inhoudMetFeeds = cache(async (zoekterm = ''): Promise<Samengevoegd> => {
+export const inhoudMetFeeds = cache(async (zoekterm = '', gebeurtenis = ''): Promise<Samengevoegd> => {
   const basis = await verhalenAangepast(inhoud());
   let bronnen: FeedBron[];
   let rows: Rij[];
@@ -84,8 +84,8 @@ export const inhoudMetFeeds = cache(async (zoekterm = ''): Promise<Samengevoegd>
        LEFT JOIN nz_artikel_analyse a ON a.artikel = f.id
        LEFT JOIN nz_gebeurtenis_artikelen m ON m.artikel = f.id
        LEFT JOIN nz_gebeurtenissen g ON g.id=m.gebeurtenis
-       WHERE f.gepubliceerd < now() + interval '1 hour' AND (($1 = '' AND f.gepubliceerd > now() - interval '7 days') OR ($1 <> '' AND to_tsvector('simple'::regconfig,f.titel || ' ' || coalesce(f.samenvatting,'')) @@ plainto_tsquery('simple'::regconfig,$1)))
-       ORDER BY f.gepubliceerd DESC LIMIT 2500`, [zoekterm],
+       WHERE f.gepubliceerd < now() + interval '1 hour' AND (($2 <> '' AND m.gebeurtenis::text = $2) OR ($2 = '' AND (($1 = '' AND f.gepubliceerd > now() - interval '7 days') OR ($1 <> '' AND to_tsvector('simple'::regconfig,f.titel || ' ' || coalesce(f.samenvatting,'')) @@ plainto_tsquery('simple'::regconfig,$1)))))
+       ORDER BY f.gepubliceerd DESC LIMIT 2500`, [zoekterm, gebeurtenis],
     )).rows;
   } catch (e) {
     return { ...basis, liveFout: `Live nieuws kon niet worden geladen (${String((e as Error)?.message ?? e).slice(0, 120)}). Je ziet alleen de voorbeeldset.` };
@@ -229,7 +229,9 @@ export async function ingestRondes(n = 12): Promise<IngestRonde[]> {
 
 /** Eén bericht op id; feedberichten ouder dan 7 dagen komen rechtstreeks uit de database. */
 export async function itemOpId(id: string): Promise<{ item: Item; inhoud: Samengevoegd } | null> {
-  const i = await inhoudMetFeeds();
+  const lid = /^feed-(\d{1,18})$/.exec(id);
+  const gekoppeld = lid ? (await pool().query('SELECT gebeurtenis FROM nz_gebeurtenis_artikelen WHERE artikel=$1',[lid[1]]).catch(() => ({rows:[]}))).rows[0]?.gebeurtenis : null;
+  const i = gekoppeld ? await inhoudMetFeeds('',String(gekoppeld)) : await inhoudMetFeeds();
   const gevonden = i.items.find((x) => x.id === id);
   if (gevonden) return { item: gevonden, inhoud: i };
   const m = /^feed-(\d{1,18})$/.exec(id);
