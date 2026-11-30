@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { FinanceNieuws } from '@/components/finance-nieuws';
+import { FinanceMijnInstrumenten } from '@/components/finance-mijn-instrumenten';
 import { watchlistActie } from '@/app/acties';
 import { Kop } from '@/components/kop';
 import { inhoudMetFeeds, versheid } from '@/lib/feeds';
@@ -89,28 +90,7 @@ export default async function FinancePagina() {
         </section>
       )}
 
-      <section className="sectie">
-        <h2>Watchlist</h2>
-        <p className="snel-links"><Link className="chip" href="/finance/zoeken">+ Instrument toevoegen</Link></p>
-        <div className="koersen">
-          {kaarten.map(({ i, laatste, week }) => (
-            <div key={i.id} className="koers">
-              <Link href={`/finance/${i.id}`} style={{ textDecoration: 'none' }}>
-                <span className="zacht">{i.ticker ?? 'Niet beursgenoteerd'}{watch.has(i.id) ? ' · ★' : ''}</span>
-                <strong>{i.naam}</strong>
-                {laatste
-                  ? <span>{geld(laatste.slot, i.valuta)} {week != null && <span className={week < 0 ? 'daal' : 'stijg'}>{procent(week)} 7 dagen</span>}<br /><span className="zacht">slot {datumKort(laatste.datum)}</span>{nu.getTime() - new Date(laatste.datum).getTime() > 4 * 86_400_000 && <> <span className="label">verouderd</span></>}</span>
-                  : <span className="zacht">Geen koersdata</span>}
-              </Link>
-              <form action={watchlistActie}>
-                <input type="hidden" name="instrument" value={i.id} />
-                <input type="hidden" name="terug" value="/finance" />
-                <button className="chip" name="wat" value={watch.has(i.id) ? 'stop' : 'volg'} aria-pressed={watch.has(i.id)}>{watch.has(i.id) ? '★ In watchlist' : '☆ Volgen'}</button>
-              </form>
-            </div>
-          ))}
-        </div>
-      </section>
+      <FinanceMijnInstrumenten gebruiker={g.id} />
 
       {feedNieuws.length > 0 && (
         <section className="sectie">
