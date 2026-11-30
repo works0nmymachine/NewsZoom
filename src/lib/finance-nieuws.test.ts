@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kiesFinanceArtikelen, pastFinanceArtikel, scopeSleutel } from './finance-nieuws.mjs';
+import { kiesFinanceArtikelen, pastFinanceArtikel, relatieFinance, scopeSleutel } from './finance-nieuws.mjs';
 
 const item = (id: number, titel: string, minuten = 0) => ({
   id, titel, samenvatting: '', gepubliceerd: new Date(Date.UTC(2026, 10, 29, 12, 0) - minuten * 60_000),
@@ -19,6 +19,13 @@ describe('Finance nieuws zonder AI', () => {
   it('selecteert nieuws van nieuwste naar oudste', () => {
     const r = kiesFinanceArtikelen([item(1, 'AEX stijgt', 60), item(2, 'AEX daalt', 2)], { soort: 'index', naam: 'AEX' });
     expect(r.map((x) => x.id)).toEqual([2, 1]);
+  });
+  it('labelt indirect nieuws zonder causaliteit te suggereren',()=>{
+    const scope={soort:'instrument',naam:'ASML',ticker:'ASML.AS'};
+    expect(relatieFinance(item(1,'Nieuwe exportbeperkingen voor chips'),scope)).toBe('geopolitiek');
+    expect(relatieFinance(item(2,'Chipindustrie groeit'),scope)).toBe('sector');
+    expect(relatieFinance(item(3,'ECB bespreekt opnieuw rente'),scope)).toBe('economisch');
+    expect(relatieFinance(item(4,'Nieuwe expositie opent'),scope)).toBeNull();
   });
   it('valideert scope-identificaties', () => {
     expect(scopeSleutel('index', 'AEX')).toBe('index:aex');

@@ -1,22 +1,27 @@
 import {createHash} from 'node:crypto';
-import {besteGebeurtenis,bronregels,nieuweBronregels} from '../../src/lib/news-engine.mjs';
+import {besteGebeurtenis,bronregels,nieuweBronregels,bouwIdf} from '../../src/lib/news-engine.mjs';
+import {embeddingConfig,vulEmbeddings} from './embeddings.mjs';
 export async function werkGebeurtenissenBij(db){
+ const config=embeddingConfig();
+ if(config)try{await vulEmbeddings(db,config);}catch(e){console.warn('Lokale embeddings niet beschikbaar; woordvergelijking blijft actief:',String(e?.message??e).slice(0,200));}
+ const model=config?.model??'';
  const c=await db.connect();
  try{
   await c.query('BEGIN');
   const lock=await c.query("SELECT pg_try_advisory_xact_lock(hashtext('nz_news_engine')) AS vrij");
   if(!lock.rows[0].vrij){await c.query('ROLLBACK');return 0;}
-  const {rows:kandidaten}=await c.query(`SELECT f.id,f.titel,f.samenvatting,f.gepubliceerd,m.gebeurtenis,g.eerste_at
+  const {rows:kandidaten}=await c.query(`SELECT f.id,f.titel,f.samenvatting,f.gepubliceerd,m.gebeurtenis,g.eerste_at,CASE WHEN f.embedding_model=$1 AND f.embedding_hash=md5(f.titel || chr(10) || coalesce(f.samenvatting,'')) THEN f.embedding END AS embedding
    FROM nz_gebeurtenis_artikelen m JOIN nz_gebeurtenissen g ON g.id=m.gebeurtenis
    JOIN nz_feeditems f ON f.id=m.artikel JOIN nz_uitgevers u ON u.id=f.uitgever_id AND u.status='goedgekeurd'
-   WHERE g.laatste_at>now()-interval '7 days' ORDER BY f.gepubliceerd DESC LIMIT 4000`);
-  const {rows:nieuw}=await c.query(`SELECT f.id,f.titel,f.samenvatting,f.gepubliceerd FROM nz_feeditems f
+   WHERE g.samengevoegd_naar IS NULL AND g.laatste_at>now()-interval '7 days' ORDER BY f.gepubliceerd DESC LIMIT 4000`,[model]);
+  const {rows:nieuw}=await c.query(`SELECT f.id,f.titel,f.samenvatting,f.gepubliceerd,CASE WHEN f.embedding_model=$1 AND f.embedding_hash=md5(f.titel || chr(10) || coalesce(f.samenvatting,'')) THEN f.embedding END AS embedding FROM nz_feeditems f
    JOIN nz_uitgevers u ON u.id=f.uitgever_id AND u.status='goedgekeurd'
    LEFT JOIN nz_gebeurtenis_artikelen m ON m.artikel=f.id
    WHERE m.artikel IS NULL AND f.gepubliceerd>now()-interval '7 days' AND f.gepubliceerd<=now()
-   ORDER BY f.gepubliceerd,f.id LIMIT 500`);
+   ORDER BY f.gepubliceerd,f.id LIMIT $2`,[model,config?48:500]);
+  const idf=bouwIdf([...kandidaten,...nieuw]);
   for(const a of nieuw){
-   const match=besteGebeurtenis(a,kandidaten);
+   const match=besteGebeurtenis(a,kandidaten,0.64,idf);
    const g=match?{id:match.gebeurtenis,eerste_at:match.eerste_at}:(await c.query(
    'INSERT INTO nz_gebeurtenissen(titel,eerste_at,laatste_at) VALUES($1,$2,$2) RETURNING id,eerste_at',[a.titel,a.gepubliceerd])).rows[0];
    await c.query('INSERT INTO nz_gebeurtenis_artikelen(artikel,gebeurtenis) VALUES($1,$2) ON CONFLICT(artikel) DO NOTHING',[a.id,g.id]);
@@ -24,7 +29,7 @@ export async function werkGebeurtenissenBij(db){
    kandidaten.push({...a,gebeurtenis:g.id,eerste_at:g.eerste_at});
   }
   const {rows:groepen}=await c.query(`SELECT g.id,g.versie,g.inhoud_hash FROM nz_gebeurtenissen g
-   WHERE g.laatste_at>now()-interval '7 days' AND EXISTS(
+   WHERE g.samengevoegd_naar IS NULL AND g.laatste_at>now()-interval '7 days' AND EXISTS(
    SELECT 1 FROM nz_gebeurtenis_artikelen m JOIN nz_feeditems f ON f.id=m.artikel
    WHERE m.gebeurtenis=g.id AND (g.gecontroleerd_at IS NULL OR m.gekoppeld_at>g.gecontroleerd_at OR f.gewijzigd_at>g.gecontroleerd_at))
    ORDER BY g.laatste_at DESC LIMIT 500`);

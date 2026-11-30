@@ -37,6 +37,7 @@ export default async function Beheer({ searchParams }: { searchParams: Promise<{
         <Link className="chip" href="/beheer/bronnen">Bronnen beoordelen{m.uitgevers.wachtend ? ` (${m.uitgevers.wachtend})` : ''}</Link>
         <Link className="chip" href="/beheer/ai">AI Control Center</Link>
         <Link className="chip" href="/bronnen">Feedstatus</Link>
+        <Link className="chip" href="/beheer/gebeurtenissen">Gebeurtenissen corrigeren</Link>
       </nav>
 
       <section className="sectie">

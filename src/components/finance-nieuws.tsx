@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { financeInteresseAanpassen, financeNieuwsVernieuwen } from '@/app/acties-finance';
 import { LokaleTijd } from '@/components/lokale-tijd';
 import { pool } from '@/lib/db';
-import { scopeSleutel } from '@/lib/finance-nieuws.mjs';
+import { scopeSleutel, relatieFinance } from '@/lib/finance-nieuws.mjs';
 import { financeArtikelen } from '../../scripts/ai/finance-nieuws.mjs';
 import { bundel } from '@/lib/rangorde';
 
@@ -74,8 +74,8 @@ export async function FinanceNieuws({ scope, gebruiker, terug }: { scope: Scope;
         <h3>Nieuwsgebeurtenissen ({bundels.length}) · bronnen ({artikelen.length})</h3>
         <ul className="tijdlijn">
           {bundels.map((groep) => <li key={groep.hoofd.id}>
-            <Link href={`/bericht/feed-${groep.hoofd.id}`}>{groep.hoofd.titel}</Link>
-            <div className="zacht">{[groep.hoofd, ...groep.ook].map((a) => a.uitgever).join(' · ')} · <LokaleTijd iso={groep.hoofd.gepubliceerd} fallback={groep.hoofd.gepubliceerd.slice(0, 16).replace('T', ' ')}/></div>
+            <Link href={groep.hoofd.gebeurtenis ? `/gebeurtenis/${groep.hoofd.gebeurtenis}` : `/bericht/feed-${groep.hoofd.id}`}>{groep.hoofd.titel}</Link>
+            <div className="zacht">{scope.soort !== 'algemeen' && <>{({direct:'Direct',sector:'Sector',economisch:'Economisch',geopolitiek:'Geopolitiek'} as Record<string,string>)[relatieFinance(groep.hoofd,scope) ?? ''] ?? 'Mogelijk relevant'} · </>}{[groep.hoofd, ...groep.ook].map((a) => a.uitgever).join(' · ')} · <LokaleTijd iso={groep.hoofd.gepubliceerd} fallback={groep.hoofd.gepubliceerd.slice(0, 16).replace('T', ' ')}/></div>
             {groep.ook.length > 0 && <details><summary>Alle {groep.ook.length + 1} bronartikelen</summary><ul>
               {[groep.hoofd, ...groep.ook].map((a) => <li key={a.id}><Link href={`/bericht/feed-${a.id}`}>{a.uitgever}: {a.titel}</Link></li>)}
             </ul></details>}
