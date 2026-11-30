@@ -679,3 +679,25 @@ html { scroll-padding-top: 6.5rem; }
 .vandaag-samenvatting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem .7rem; margin: .2rem 0 .6rem; font-size: .79rem; }
 .vandaag-samenvatting form { margin: 0; }
 .vandaag-samenvatting .knop { min-height: 32px; }
+
+
+/* Compacte bediening: één sorteerkeuze in Vandaag, zonder drie permanente knoppen. */
+.vandaag-sorteerformulier { margin: 0; flex-shrink: 0; }
+.vandaag-sorteerkeuze {
+  min-height: 36px; border: 1px solid var(--lijn); border-radius: 10px;
+  background: var(--vlak); color: var(--tekst); font: inherit; font-size: .86rem;
+  padding: .3rem 1.65rem .3rem .6rem; max-width: 9.5rem;
+}
+/* De lijst is gebaseerd op werkelijke watchlist en opgeslagen Finance-interesses. */
+.finance-mijn-lijst { margin-top: .35rem; }
+.finance-mijn-rij { display: flex; align-items: center; gap: .45rem; min-width: 0; }
+.finance-mijn-naam { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: .08rem; text-decoration: none; }
+.finance-mijn-naam strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .92rem; }
+.finance-mijn-naam .zacht { font-size: .75rem; }
+.finance-mijn-acties { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .3rem; }
+.finance-mijn-acties form { margin: 0; }
+.finance-mijn-acties .chip { font-size: .74rem; min-height: 32px; }
+@media (max-width: 390px) {
+  .finance-mijn-rij { align-items: flex-start; }
+  .finance-mijn-acties { flex-direction: column; align-items: stretch; }
+}
