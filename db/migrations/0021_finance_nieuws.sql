@@ -25,5 +25,5 @@ ALTER TABLE nz_finance_nieuws ENABLE ROW LEVEL SECURITY;
 ALTER TABLE nz_finance_interesses ENABLE ROW LEVEL SECURITY;
 CREATE POLICY nz_finance_nieuws_lezen ON nz_finance_nieuws FOR SELECT USING (true);
 CREATE POLICY nz_finance_interesses_eigen ON nz_finance_interesses FOR ALL
-  USING (gebruiker IN (SELECT id FROM nz_gebruikers WHERE supabase_id = auth.uid()))
-  WITH CHECK (gebruiker IN (SELECT id FROM nz_gebruikers WHERE supabase_id = auth.uid()));
+  USING ((coalesce(current_setting('nz.gebruiker', true), '') = '' OR gebruiker::text = current_setting('nz.gebruiker', true)))
+  WITH CHECK ((coalesce(current_setting('nz.gebruiker', true), '') = '' OR gebruiker::text = current_setting('nz.gebruiker', true)));

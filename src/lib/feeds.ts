@@ -84,7 +84,7 @@ export const inhoudMetFeeds = cache(async (zoekterm = '', gebeurtenis = ''): Pro
        LEFT JOIN nz_artikel_analyse a ON a.artikel = f.id
        LEFT JOIN nz_gebeurtenis_artikelen m ON m.artikel = f.id
        LEFT JOIN nz_gebeurtenissen g ON g.id=m.gebeurtenis
-       WHERE f.gepubliceerd < now() + interval '1 hour' AND (($2 <> '' AND m.gebeurtenis::text = $2) OR ($2 = '' AND (($1 = '' AND f.gepubliceerd > now() - interval '7 days') OR ($1 <> '' AND to_tsvector('simple'::regconfig,f.titel || ' ' || coalesce(f.samenvatting,'')) @@ plainto_tsquery('simple'::regconfig,$1)))))
+       WHERE f.gepubliceerd < now() + interval '1 hour' AND (($2 <> '' AND m.gebeurtenis = nullif($2,'')::bigint) OR ($2 = '' AND (($1 = '' AND f.gepubliceerd > now() - interval '7 days') OR ($1 <> '' AND to_tsvector('simple'::regconfig,f.titel || ' ' || coalesce(f.samenvatting,'')) @@ websearch_to_tsquery('simple'::regconfig,$1)))))
        ORDER BY f.gepubliceerd DESC LIMIT 2500`, [zoekterm, gebeurtenis],
     )).rows;
   } catch (e) {

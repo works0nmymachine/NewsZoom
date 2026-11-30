@@ -4,7 +4,7 @@ const alias=new Map(Object.entries({rates:'rente',rentetarieven:'rente',cuts:'ve
 export function normaliseer(s){
  return String(s??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/european central bank|europese centrale bank/g,'ecb').replace(/interest rates?|borrowing costs|beleidsrente/g,'rente').replace(/basis points?/g,'basispunten').replace(/\s+/g,' ').trim();
 }
-function tokens(s){return normaliseer(s).split(/[^\p{L}\p{N}]+/u).filter(w=>w.length>=3&&!stop.has(w)).map(w=>alias.get(w)??w);}
+export function tokens(s){return normaliseer(s).split(/[^\p{L}\p{N}]+/u).filter(w=>(w.length>=3||/^\d+$/.test(w))&&!stop.has(w)).map(w=>alias.get(w)??w);}
 function vector(a){
  const v=new Map();
  for(const [t,g] of [[a.titel,3],[String(a.samenvatting??'').slice(0,800),1]]) for(const w of new Set(tokens(t)))v.set(w,(v.get(w)??0)+g);
@@ -25,6 +25,9 @@ export function gelijkenis(a,b,idf=new Map()){
  const x=ka.kop,y=kb.kop;
  if([['verlaagt','verhoogt'],['wint','verliest'],['opent','sluit']].some(([u,v])=>(x.has(u)&&y.has(v))||(x.has(v)&&y.has(u))))return 0;
  const overlap=[...x].filter(w=>y.has(w)).length;
+ // Conflicterende expliciete getallen zijn een waarschuwingssignaal; geen harde conclusie over feiten.
+ const nx=[...x].filter(w=>/^\d+$/.test(w)),ny=[...y].filter(w=>/^\d+$/.test(w));
+ if(nx.length&&ny.length&&!nx.some(w=>ny.includes(w)))return 0;
  const sem=overlap>=1?vectorGelijkenis(a.embedding,b.embedding):0;
  if(overlap<3)return sem>=0.88?sem:0;
  const p=ka.vector,q=kb.vector;
@@ -32,6 +35,13 @@ export function gelijkenis(a,b,idf=new Map()){
  for(const [w,v] of p){const i=idf.get(w)??1;xx+=v*v*i*i;dot+=v*(q.get(w)??0)*i*i;}
  for(const [w,v] of q){const i=idf.get(w)??1;yy+=v*v*i*i;}
  return Math.max(xx&&yy?dot/Math.sqrt(xx*yy):0,overlap/Math.max(x.size,y.size),sem>=0.88?sem:0);
+}
+// Inverted index: vergelijk alleen kandidaten met minstens één gedeeld kopwoord.
+export function kandidaatIndex(artikelen){
+ const index=new Map();
+ function voeg(a){for(const w of kenmerken(a).kop){if(!index.has(w))index.set(w,[]);index.get(w).push(a);}}
+ for(const a of artikelen)voeg(a);
+ return {voeg,zoek(a){return [...new Set([...kenmerken(a).kop].flatMap(w=>index.get(w)??[]))];}};
 }
 export function besteGebeurtenis(a,kandidaten,grens=0.64,idf=new Map()){
  let beste=null,score=grens;
@@ -54,4 +64,22 @@ export function bronregels(artikelen){
  }
  return uit;
 }
-export function nieuweBronregels(oud,nieuw){const sleutels=new Set(oud.map(x=>x.sleutel));return nieuw.filter(x=>!sleutels.has(x.sleutel));}
+export function nieuweBronregels(oud,nieuw){
+ const sleutels=new Set(oud.map(x=>x.sleutel));
+ return nieuw.filter(x=>!sleutels.has(x.sleutel));
+}
+export function vergelijkBronregels(oud,nieuw){
+ const verschil=nieuweBronregels(oud,nieuw), perArtikel=new Map(oud.map(x=>[x.artikel,x]));
+ return verschil.map(x=>({...x,soort:perArtikel.has(x.artikel)?'gewijzigde_brontekst':'nieuwe_brontekst'}));
+}
+// Een nieuw nummer, datum of ontkenning mag nooit als vrijwel identieke kopie worden behandeld.
+export function bijnaKopie(a,b){
+ const x=normaliseer(a),y=normaliseer(b);
+ if(x===y)return x.length>=100;
+ if(x.length<140||y.length<140)return false;
+ const risico=s=>s.match(/\b(?:\d+(?:[.,]\d+)?|niet|geen|not|never|no|zonder|without)\b/g)?.sort().join('|')??'';
+ if(risico(x)!==risico(y))return false;
+ const sh=s=>new Set(s.split(/\s+/).slice(0,100).map((_,i,w)=>w.slice(i,i+4).join(' ')).filter(z=>z.split(' ').length===4));
+ const p=sh(x),q=sh(y),overlap=[...p].filter(z=>q.has(z)).length;
+ return overlap/Math.max(1,p.size+q.size-overlap)>=0.92;
+}

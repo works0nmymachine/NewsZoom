@@ -19,6 +19,7 @@ import { routeer } from './bronnen/routering.mjs';
 import { standaardBronnenBijwerken } from './bronnen/standaard.mjs';
 import { adressenAanvullen } from './nieuws/adres.mjs';
 import { bronnenAanDeBeurt, syncBron } from './bronnen/sync.mjs';
+import { ruimEngineOp } from './nieuws/retentie.mjs';
 import { werkGebeurtenissenBij } from './nieuws/engine.mjs';
 import { veiligOphalen } from './veilig-ophalen.mjs';
 
@@ -86,7 +87,7 @@ async function haalBron(b, config) {
         }))
       : await fetch(b.feed_url, { headers: kop, signal: AbortSignal.timeout(20000), redirect: 'follow' });
     if (r.status === 304) {
-      await db.query(`UPDATE nz_feedbronnen SET laatste_controle = now(), laatste_succes = now(), laatste_fout = NULL, rss_fouten = 0 WHERE id = $1`, [b.id]);
+      await db.query(`UPDATE nz_feedbronnen SET laatste_controle = now(), laatste_succes = now(), laatste_fout = NULL, fouten_op_rij=0, rss_fouten = 0 WHERE id = $1`, [b.id]);
       return { nieuw: 0, ongewijzigd: true };
     }
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -98,13 +99,13 @@ async function haalBron(b, config) {
     const nieuw = await slaItemsOp(db, b.id, items, { uitgever_id: b.uitgever_id, taal: b.taal });
     await db.query(
       `UPDATE nz_feedbronnen SET laatste_controle = now(), laatste_succes = now(), laatste_fout = NULL, etag = $2, last_modified = $3,
-         laatste_aantal = $4, rss_fouten = 0 WHERE id = $1`,
+         laatste_aantal = $4, fouten_op_rij=0, rss_fouten = 0 WHERE id = $1`,
       [b.id, r.headers.get('etag'), r.headers.get('last-modified'), items.length],
     );
     return { nieuw, totaal: items.length };
   } catch (e) {
     const fout = String(e?.name === 'TimeoutError' ? 'time-out' : e?.message ?? e).slice(0, 200);
-    await db.query(`UPDATE nz_feedbronnen SET laatste_controle = now(), laatste_fout = $2, rss_fouten = rss_fouten + 1 WHERE id = $1`, [b.id, fout]);
+    await db.query(`UPDATE nz_feedbronnen SET laatste_controle = now(), laatste_fout = $2, rss_fouten = least(rss_fouten + 1, 30), fouten_op_rij=least(fouten_op_rij+1,30) WHERE id = $1`, [b.id, fout]);
     return { fout };
   }
 }
@@ -136,7 +137,8 @@ async function rondeFeeds() {
     `UPDATE nz_ingest_rondes SET klaar_at = now(), bronnen = $2, gelukt = $3, mislukt = $4, nieuw = $5, fouten = $6 WHERE id = $1`,
     [ronde.rows[0].id, rows.length, telling.gelukt, telling.mislukt, telling.nieuw, JSON.stringify(telling.fouten)],
   );
-  await db.query(`DELETE FROM nz_feeditems f WHERE gepubliceerd < now() - make_interval(days => $1) AND NOT EXISTS (SELECT 1 FROM nz_gebeurtenis_artikelen m JOIN nz_gebeurtenis_bewaard b ON b.gebeurtenis=m.gebeurtenis WHERE m.artikel=f.id) AND NOT EXISTS(SELECT 1 FROM nz_artikel_koppelingen k JOIN nz_verhaallijnen l ON l.id=k.verhaallijn WHERE k.artikel=f.id AND k.status='actief' AND l.status='opgeslagen')`, [BEWAAR_DAGEN]);
+  await db.query(`DELETE FROM nz_feeditems f WHERE gepubliceerd < now() - make_interval(days => $1) AND NOT EXISTS (SELECT 1 FROM nz_gebeurtenis_artikelen m JOIN nz_gebeurtenis_bewaard b ON b.gebeurtenis=m.gebeurtenis OR b.gebeurtenis IN (SELECT id FROM nz_gebeurtenissen WHERE samengevoegd_naar=m.gebeurtenis) WHERE m.artikel=f.id) AND NOT EXISTS(SELECT 1 FROM nz_artikel_koppelingen k JOIN nz_verhaallijnen l ON l.id=k.verhaallijn WHERE k.artikel=f.id AND k.status='actief' AND l.status='opgeslagen')`, [BEWAAR_DAGEN]);
+  await ruimEngineOp(db);
   await db.query(`DELETE FROM nz_ingest_rondes WHERE gestart_at < now() - interval '14 days'`);
 }
 

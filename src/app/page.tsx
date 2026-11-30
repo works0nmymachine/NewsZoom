@@ -83,7 +83,7 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
   const zichtbaar = secties.filter((s) => !s.verborgen && (s.soort !== 'lokaal' || gebied));
   const blokken = zichtbaar.map((s) => {
     const n = meerId === s.id ? Math.min(60, Number(meerN) || s.aantal) : s.aantal;
-    const kandidaten = kaarten(recent(inhoud.items.filter((i) => filterVoor(s)(i) && !getoond.has(i.id)), nu, s.soort === 'volgen' ? 24 * 7 : UREN, n * 3), regels, nu, { ...opties, chronologisch });
+    const kandidaten = kaarten(recent(inhoud.items.filter((i) => filterVoor(s)(i) && !getoond.has(i.gebeurtenis ? `g-${i.gebeurtenis}` : i.id)), nu, s.soort === 'volgen' ? 24 * 7 : UREN, n * 3), regels, nu, { ...opties, chronologisch });
     let lijst: Kaart[];
     let ontdekking: Kaart | null = null;
     if (relevant) {
@@ -96,7 +96,7 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
     // In Nieuwste mogen gevolgde berichten niet de algemene nieuwssecties leegtrekken.
     // Een artikel kan dus onder Volgen én onder zijn geografische nieuwsrubriek staan.
     if (!(chronologisch && s.soort === 'volgen')) {
-      for (const k of lijst) for (const i of [k.item, ...k.ook]) getoond.add(i.id);
+      for (const k of lijst) for (const i of [k.item, ...k.ook]) getoond.add(i.gebeurtenis ? `g-${i.gebeurtenis}` : i.id);
     }
     return { s, lijst, meer: kandidaten.length > lijst.length, n, ontdekking };
   });

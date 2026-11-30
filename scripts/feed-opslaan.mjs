@@ -1,6 +1,7 @@
 // Slaat artikelen op uit alle adapters (RSS, GDELT, Bron toevoegen) in één genormaliseerde vorm:
 // canonieke URL, uitgever, taal, kopsleutel. Hetzelfde adres van een andere feed wordt niet nog eens opgeslagen;
 // een overgenomen kop van een andere uitgever wordt als syndicatie gemarkeerd (geen onafhankelijke bevestiging).
+import { bijnaKopie } from '../src/lib/news-engine.mjs';
 import { canoniekeUrl, titelSleutel } from './nieuws/normaliseer.mjs';
 
 /**
@@ -55,6 +56,12 @@ async function slaItemsInTransactie(db, bron, items, { uitgever_id = null, taal 
          WHERE id = $1`,
         [r.id, sleutel, i.uitgever_id ?? uitgever_id, i.gepubliceerd],
       );
+    }
+    // Alleen bijna letterlijk overgenomen langere feedtekst; geen clustering als bewijs voor syndicatie.
+    if(String(i.samenvatting??'').length>=140){
+      const kandidaten=(await db.query(`SELECT id,samenvatting FROM nz_feeditems WHERE id<>$1 AND uitgever_id IS DISTINCT FROM $2 AND syndicatie_van IS NULL AND gepubliceerd BETWEEN $3::timestamptz-interval '48 hours' AND $3::timestamptz AND length(samenvatting)>=140 ORDER BY gepubliceerd DESC LIMIT 300`,[r.id,i.uitgever_id??uitgever_id,i.gepubliceerd])).rows;
+      const kopie=kandidaten.find(k=>bijnaKopie(k.samenvatting,i.samenvatting));
+      if(kopie)await db.query('UPDATE nz_feeditems SET syndicatie_van=$2 WHERE id=$1 AND syndicatie_van IS NULL',[r.id,kopie.id]);
     }
   }
   return nieuw;

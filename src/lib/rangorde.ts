@@ -71,11 +71,12 @@ export type Bundel<T> = { hoofd: T; ook: T[] };
  */
 export function bundel<T extends Rangbaar>(items: T[]): Bundel<T>[] {
   const uit: (Bundel<T> & { k: Kenmerk; redacties: Set<string> })[] = [];
+  const perGebeurtenis = new Map<string, (typeof uit)[number]>();
   for (const i of items) {
     const k = kenmerk(i);
     const r = redactie(i);
-    const b = i.gebeurtenis ? uit.find((x) => x.hoofd.gebeurtenis === i.gebeurtenis) : uit.find((x) => !x.hoofd.gebeurtenis && !x.redacties.has(r) && gelijk(x.k, k));
-    if (b) { b.ook.push(i); b.redacties.add(r); } else uit.push({ hoofd: i, ook: [], k, redacties: new Set([r]) });
+    const b = i.gebeurtenis ? perGebeurtenis.get(i.gebeurtenis) : uit.find((x) => !x.hoofd.gebeurtenis && !x.redacties.has(r) && gelijk(x.k, k));
+    if (b) { b.ook.push(i); b.redacties.add(r); } else { const nieuw = { hoofd: i, ook: [], k, redacties: new Set([r]) }; uit.push(nieuw); if(i.gebeurtenis) perGebeurtenis.set(i.gebeurtenis,nieuw); }
   }
   return uit.map(({ hoofd, ook }) => ({ hoofd, ook }));
 }

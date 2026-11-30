@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {besteGebeurtenis,bronregels,nieuweBronregels,bouwIdf} from '../../src/lib/news-engine.mjs';
+import {besteGebeurtenis,bronregels,vergelijkBronregels,bouwIdf,kandidaatIndex} from '../../src/lib/news-engine.mjs';
 import {embeddingConfig,vulEmbeddings} from './embeddings.mjs';
 export async function werkGebeurtenissenBij(db){
  const config=embeddingConfig();
@@ -20,16 +20,17 @@ export async function werkGebeurtenissenBij(db){
    WHERE m.artikel IS NULL AND f.gepubliceerd>now()-interval '7 days' AND f.gepubliceerd<=now()
    ORDER BY f.gepubliceerd,f.id LIMIT $2`,[model,config?48:500]);
   const idf=bouwIdf([...kandidaten,...nieuw]);
+  const index=kandidaatIndex(kandidaten);
   for(const a of nieuw){
-   const match=besteGebeurtenis(a,kandidaten,0.64,idf);
+   const match=besteGebeurtenis(a,index.zoek(a),0.64,idf);
    const g=match?{id:match.gebeurtenis,eerste_at:match.eerste_at}:(await c.query(
    'INSERT INTO nz_gebeurtenissen(titel,eerste_at,laatste_at) VALUES($1,$2,$2) RETURNING id,eerste_at',[a.titel,a.gepubliceerd])).rows[0];
    await c.query('INSERT INTO nz_gebeurtenis_artikelen(artikel,gebeurtenis) VALUES($1,$2) ON CONFLICT(artikel) DO NOTHING',[a.id,g.id]);
    await c.query('UPDATE nz_gebeurtenissen SET laatste_at=greatest(laatste_at,$2),eerste_at=least(eerste_at,$2) WHERE id=$1',[g.id,a.gepubliceerd]);
-   kandidaten.push({...a,gebeurtenis:g.id,eerste_at:g.eerste_at});
+   index.voeg({...a,gebeurtenis:g.id,eerste_at:g.eerste_at});
   }
   const {rows:groepen}=await c.query(`SELECT g.id,g.versie,g.inhoud_hash FROM nz_gebeurtenissen g
-   WHERE g.samengevoegd_naar IS NULL AND g.laatste_at>now()-interval '7 days' AND EXISTS(
+   WHERE g.samengevoegd_naar IS NULL AND (g.laatste_at>now()-interval '7 days' OR g.gecontroleerd_at IS NULL) AND EXISTS(
    SELECT 1 FROM nz_gebeurtenis_artikelen m JOIN nz_feeditems f ON f.id=m.artikel
    WHERE m.gebeurtenis=g.id AND (g.gecontroleerd_at IS NULL OR m.gekoppeld_at>g.gecontroleerd_at OR f.gewijzigd_at>g.gecontroleerd_at))
    ORDER BY g.laatste_at DESC LIMIT 500`);
@@ -41,7 +42,7 @@ export async function werkGebeurtenissenBij(db){
    const hash=createHash('sha256').update(JSON.stringify(regels.map(x=>x.sleutel).sort())).digest('hex');
    if(hash!==g.inhoud_hash){
     const oud=(await c.query('SELECT bronnen FROM nz_gebeurtenis_versies WHERE gebeurtenis=$1 AND versie=$2',[g.id,g.versie])).rows[0]?.bronnen??[];
-    await c.query('INSERT INTO nz_gebeurtenis_versies(gebeurtenis,versie,inhoud_hash,bronnen,nieuw) VALUES($1,$2,$3,$4::jsonb,$5::jsonb)',[g.id,g.versie+1,hash,JSON.stringify(regels),JSON.stringify(nieuweBronregels(oud,regels))]);
+    await c.query('INSERT INTO nz_gebeurtenis_versies(gebeurtenis,versie,inhoud_hash,bronnen,nieuw) VALUES($1,$2,$3,$4::jsonb,$5::jsonb)',[g.id,g.versie+1,hash,JSON.stringify(regels),JSON.stringify(vergelijkBronregels(oud,regels))]);
     await c.query('UPDATE nz_gebeurtenissen SET versie=$2,inhoud_hash=$3 WHERE id=$1',[g.id,g.versie+1,hash]);
    }
    await c.query('UPDATE nz_gebeurtenissen SET gecontroleerd_at=now() WHERE id=$1',[g.id]);

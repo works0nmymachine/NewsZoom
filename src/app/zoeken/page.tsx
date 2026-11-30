@@ -71,7 +71,7 @@ export default async function Zoeken({ searchParams }: { searchParams: Zoek }) {
     const woorden = zonderAccenten(q).toLowerCase().split(/\s+/);
     items = items.filter((i) => {
       const t = zonderAccenten(`${i.titel} ${i.samenvatting} ${i.nieuw ?? ''} ${inhoud.verhalen.get(i.verhaal ?? '')?.titel ?? ''}`).toLowerCase();
-      return woorden.every((w) => t.includes(w));
+      return i.herkomst === 'feed' || woorden.every((w) => t.includes(w));
     });
   }
 

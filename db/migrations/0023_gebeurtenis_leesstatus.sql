@@ -7,5 +7,5 @@ CREATE TABLE nz_gebeurtenis_leesstatus (
 );
 ALTER TABLE nz_gebeurtenis_leesstatus ENABLE ROW LEVEL SECURITY;
 CREATE POLICY nz_gebeurtenis_eigen ON nz_gebeurtenis_leesstatus FOR ALL
- USING (gebruiker IN (SELECT id FROM nz_gebruikers WHERE supabase_id=auth.uid()))
- WITH CHECK (gebruiker IN (SELECT id FROM nz_gebruikers WHERE supabase_id=auth.uid()));
+ USING ((coalesce(current_setting('nz.gebruiker', true), '') = '' OR gebruiker::text = current_setting('nz.gebruiker', true)))
+ WITH CHECK ((coalesce(current_setting('nz.gebruiker', true), '') = '' OR gebruiker::text = current_setting('nz.gebruiker', true)));

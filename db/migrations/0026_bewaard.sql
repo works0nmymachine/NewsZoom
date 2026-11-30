@@ -5,4 +5,4 @@ CREATE TABLE nz_gebeurtenis_bewaard (
  PRIMARY KEY(gebruiker,gebeurtenis)
 );
 ALTER TABLE nz_gebeurtenis_bewaard ENABLE ROW LEVEL SECURITY;
-CREATE POLICY nz_bewaard_eigen ON nz_gebeurtenis_bewaard USING (gebruiker IN (SELECT id FROM nz_gebruikers WHERE supabase_id=auth.uid())) WITH CHECK (gebruiker IN (SELECT id FROM nz_gebruikers WHERE supabase_id=auth.uid()));
+CREATE POLICY nz_bewaard_eigen ON nz_gebeurtenis_bewaard USING ((coalesce(current_setting('nz.gebruiker', true), '') = '' OR gebruiker::text = current_setting('nz.gebruiker', true))) WITH CHECK ((coalesce(current_setting('nz.gebruiker', true), '') = '' OR gebruiker::text = current_setting('nz.gebruiker', true)));
