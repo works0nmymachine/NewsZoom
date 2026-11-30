@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { FinanceNieuws } from '@/components/finance-nieuws';
 import { FinanceMijnInstrumenten } from '@/components/finance-mijn-instrumenten';
-import { watchlistActie } from '@/app/acties';
 import { Kop } from '@/components/kop';
 import { inhoudMetFeeds, versheid } from '@/lib/feeds';
 import { eigenInstrumenten, finance, marktbeeld, watchlistVan } from '@/lib/finance';
