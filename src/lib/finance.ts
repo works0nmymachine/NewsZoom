@@ -56,17 +56,9 @@ export async function marktbeeld(nu = new Date()): Promise<{ week: WeekBeeld | n
   const sleutel = `${week.van}:${week.laatste}`;
   const db = pool();
   const t = (await db.query(`SELECT tekst, bijdragers, model, bijgewerkt_at FROM nz_marktbeelden WHERE week_van = $1 ORDER BY (sleutel = $2) DESC, bijgewerkt_at DESC LIMIT 1`, [week.van, sleutel]).catch(() => ({ rows: [] }))).rows[0] ?? null;
-  let taak = null;
-  const { aiBeschikbaar } = await import('./achtergrond');
-  if (aiBeschikbaar()) {
-    const { laadConfig, zetInWachtrij } = await import('../../scripts/ai/wachtrij.mjs');
-    const actueel = await db.query(`SELECT 1 FROM nz_marktbeelden WHERE sleutel = $1`, [sleutel]).then((r) => r.rows.length > 0).catch(() => true);
-    const cfg = await laadConfig(db, 'onderzoek').catch(() => null);
-    if (!actueel && cfg?.aan && cfg.modus !== 'uit') {
-      await zetInWachtrij(db, { taak: 'onderzoek', sleutel: `marktbeeld:${sleutel}`, invoer: { soort: 'marktbeeld', sleutel, van: week.van, tot: week.tot, laatste: week.laatste, lopend: week.lopend, cijfers: week.cijfers.map((c) => ({ naam: c.naam, rendement: c.rendement })) }, prioriteit: 3 }).catch(() => null);
-    }
-    taak = (await db.query(`SELECT status, fout FROM nz_ai_taken WHERE taak = 'onderzoek' AND sleutel = $1`, [`marktbeeld:${sleutel}`]).catch(() => ({ rows: [] }))).rows[0] ?? null;
-  }
+  // Lezen mag nooit automatisch nieuw AI-werk starten. Een samenvatting komt van de
+  // geplande rondes of van een bewuste analyseactie; bestaande weekduiding blijft zichtbaar.
+  const taak = (await db.query(`SELECT status, fout FROM nz_ai_taken WHERE taak = 'onderzoek' AND sleutel = $1`, [`marktbeeld:${sleutel}`]).catch(() => ({ rows: [] }))).rows[0] ?? null;
   return { week, toelichting: t, taak, bijgewerkt };
 }
 
