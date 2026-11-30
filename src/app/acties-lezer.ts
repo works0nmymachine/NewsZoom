@@ -477,3 +477,19 @@ export async function samenvattingenVernieuwen() {
   revalidatePath('/');
   redirect(r.rowCount ? '/?samenvatting=ingepland' : '/?samenvatting=recent');
 }
+
+/** Bewuste leesstatus per gebeurtenisversie, nooit op basis van alleen scrollen. */
+export async function gebeurtenisGelezen(form: FormData) {
+  const g = await vereisGebruiker();
+  const id = String(form.get('gebeurtenis') ?? '');
+  const versie = Number(form.get('versie'));
+  if (!/^\d{1,18}$/.test(id) || !Number.isInteger(versie) || versie < 0) throw new Error('Ongeldige gebeurtenis');
+  if (form.get('wat') === 'ongelezen') {
+    await pool().query('DELETE FROM nz_gebeurtenis_leesstatus WHERE gebruiker=$1 AND gebeurtenis=$2',[g.id,id]);
+  } else {
+    await pool().query(`INSERT INTO nz_gebeurtenis_leesstatus(gebruiker,gebeurtenis,versie)
+      SELECT $1,id,$3 FROM nz_gebeurtenissen WHERE id=$2 AND versie >= $3
+      ON CONFLICT(gebruiker,gebeurtenis) DO UPDATE SET versie=greatest(nz_gebeurtenis_leesstatus.versie,EXCLUDED.versie),gelezen_at=now()`,[g.id,id,versie]);
+  }
+  revalidatePath('/', 'layout');
+}

@@ -8,7 +8,7 @@ import { bundel } from '@/lib/rangorde';
 
 type Scope = { soort: 'algemeen' | 'index' | 'instrument' | 'fonds'; id: string; naam: string; ticker?: string };
 type Rij = { samenvatting: string | null; bijgewerkt_at: Date; samengevat_at: Date | null; artikelen: string[]; model: string | null };
-type Artikel = { id: string; titel: string; gepubliceerd: Date; uitgever: string; uitgever_id: number; url: string; samenvatting: string };
+type Artikel = { id: string; gebeurtenis?: string; titel: string; gepubliceerd: Date; uitgever: string; uitgever_id: number; url: string; samenvatting: string };
 
 export async function FinanceNieuws({ scope, gebruiker, terug }: { scope: Scope; gebruiker: string; terug: string }) {
   const sleutel = scopeSleutel(scope.soort, scope.id);
@@ -21,13 +21,14 @@ export async function FinanceNieuws({ scope, gebruiker, terug }: { scope: Scope;
   ]);
   const ids = (rij?.artikelen ?? []).map(Number).filter(Number.isInteger).slice(0, 12);
   const artikelen: Artikel[] = ids.length ? (await pool().query(`SELECT f.id, f.titel, f.gepubliceerd, f.url,
-      coalesce(f.samenvatting, '') AS samenvatting, u.naam AS uitgever, u.id AS uitgever_id
+      coalesce(f.samenvatting, '') AS samenvatting, u.naam AS uitgever, u.id AS uitgever_id, m.gebeurtenis
       FROM nz_feeditems f JOIN nz_uitgevers u ON u.id = f.uitgever_id AND u.status = 'goedgekeurd'
+      LEFT JOIN nz_gebeurtenis_artikelen m ON m.artikel=f.id
       WHERE f.id = ANY($1::bigint[]) ORDER BY f.gepubliceerd DESC`, [ids]).catch(() => ({ rows: [] }))).rows
     : (await financeArtikelen(pool(), scope).catch(() => [])) as Artikel[];
   // Eén nieuwsfeit met bronvermeldingen, niet dezelfde gebeurtenis als losse kaarten.
   const bundels = bundel(artikelen.map((a) => ({
-    ...a, id: String(a.id), bron: String(a.uitgever_id), uitgever: a.uitgever,
+    ...a, gebeurtenis: a.gebeurtenis ?? undefined, id: String(a.id), bron: String(a.uitgever_id), uitgever: a.uitgever,
     gepubliceerd: new Date(a.gepubliceerd).toISOString(), belang: 1,
   })));
   const taakSleutel = `finance:${sleutel}:${ids.join(',')}`.slice(0, 300);

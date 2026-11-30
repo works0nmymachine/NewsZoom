@@ -17,6 +17,7 @@ type Props = {
   ook?: Item[]; b?: Beoordeling; reden?: string | null; nieuwSinds?: Date | null;
   toonVerhaal?: boolean; compact?: boolean; tochGetoond?: boolean; toonCategorie?: boolean;
   p?: Persoonlijk; bevestiging?: Bevestiging; snel?: string[]; scherm?: string; afbeeldingen?: boolean;
+  gelezen?: boolean;
   lijnen?: { id: string; titel: string }[]; // gevolgde verhaallijnen waar dit bericht aan gekoppeld is
   pad?: Kruimel[]; // kruimelpad voor de berichtpagina (waar je vandaan kwam)
 };
@@ -35,7 +36,7 @@ function waaromOnderwerp(h: Herkomst, inhoud: Samengevoegd, item: Item): string 
 
 /** Eén bericht. De titel opent het verhaal (of het artikel); de bronnaam opent altijd het artikel; de rest zit achter ⋯. */
 export function BerichtKaart({ item, inhoud, regels, ook = [], b, reden, nieuwSinds, toonVerhaal = true, compact = false, tochGetoond = false, toonCategorie = false,
-  p, bevestiging, snel = [], scherm = 'lijst', afbeeldingen = false, lijnen, pad }: Props) {
+  p, bevestiging, snel = [], scherm = 'lijst', afbeeldingen = false, gelezen, lijnen, pad }: Props) {
   const bron = inhoud.bronnen.get(item.bron);
   const bronNaam = bron?.naam ?? item.bron;
   const verhaal = item.verhaal ? inhoud.verhalen.get(item.verhaal) : undefined;
@@ -170,7 +171,8 @@ export function BerichtKaart({ item, inhoud, regels, ook = [], b, reden, nieuwSi
               {bronNaam}<Icoon naam="extern" grootte={13} />
             </a>
             <time dateTime={item.gepubliceerd} title={wanneer(item.gepubliceerd)}>{wanneerKort(item.gepubliceerd)}</time>
-            {isNieuw && <span className="label label-nieuw">Nieuw</span>}
+            {isNieuw && gelezen !== true && <span className="label label-nieuw">Nieuw</span>}
+            {gelezen === true && <span className="label label-zacht">Gelezen</span>}
             {item.taal === 'en' && <span className="label label-zacht" title="Engelstalig">EN</span>}
             {item.soort === 'mededeling' && <span className="label label-zacht">Mededeling</span>}
             {item.breaking && <span className="label label-breaking" title={item.breaking}>Breaking</span>}

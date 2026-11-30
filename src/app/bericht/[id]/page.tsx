@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { gebeurtenisGelezen } from '@/app/acties-lezer';
 import { notFound } from 'next/navigation';
 import { Icoon } from '@/components/iconen';
 import { Kop } from '@/components/kop';
@@ -26,7 +27,7 @@ export default async function Bericht({ params, searchParams }: { params: Promis
   const [{ id: ruw }, z] = await Promise.all([params, searchParams]);
   const meegegeven = padUit(z.k);
   const id = decodeURIComponent(ruw).slice(0, 200);
-  const { regels, inhoud } = await paginaContext();
+  const { gebruiker, regels, inhoud } = await paginaContext();
   const r = await itemOpId(id);
   if (!r) notFound();
   const { item } = r;
@@ -51,7 +52,7 @@ export default async function Bericht({ params, searchParams }: { params: Promis
   // de brede verhaalgroep op de pagina. Geef een bestaande cache voorrang: de samenvatting
   // en bronlijst moeten over precies dezelfde artikelen gaan.
   const gekozenNr = feedId(id);
-  if (gekozenNr) {
+  if (gekozenNr && !item.gebeurtenis) {
     const opgeslagen = (await pool().query(`SELECT artikelen FROM nz_bundel_samenvattingen
       WHERE artikelen @> ARRAY[$1::bigint] AND cardinality(artikelen) BETWEEN 2 AND 6
       ORDER BY aangemaakt_at DESC LIMIT 1`, [gekozenNr]).catch(() => ({ rows: [] }))).rows[0];
@@ -67,7 +68,7 @@ export default async function Bericht({ params, searchParams }: { params: Promis
       }
     }
   }
-  const gebeurtenis = gekozenNr ? (await pool().query(`SELECT g.versie,v.nieuw FROM nz_gebeurtenis_artikelen m JOIN nz_gebeurtenissen g ON g.id=m.gebeurtenis LEFT JOIN nz_gebeurtenis_versies v ON v.gebeurtenis=g.id AND v.versie=g.versie WHERE m.artikel=$1`, [gekozenNr]).catch(() => ({rows:[]}))).rows[0] : null;
+  const gebeurtenis = gekozenNr ? (await pool().query(`SELECT g.id,g.versie,g.inhoud_hash,v.nieuw,l.versie AS gelezen_versie FROM nz_gebeurtenis_artikelen m JOIN nz_gebeurtenissen g ON g.id=m.gebeurtenis LEFT JOIN nz_gebeurtenis_versies v ON v.gebeurtenis=g.id AND v.versie=g.versie LEFT JOIN nz_gebeurtenis_leesstatus l ON l.gebeurtenis=g.id AND l.gebruiker=$2 WHERE m.artikel=$1`, [gekozenNr,gebruiker.id]).catch(() => ({rows:[]}))).rows[0] : null;
   const wijzigingen = Array.isArray(gebeurtenis?.nieuw) ? gebeurtenis.nieuw as {tekst: string; artikel: string}[] : [];
   const zichtbareWijzigingen = wijzigingen.filter((w) => groep.some((i) => feedId(i.id) === w.artikel));
   const ids = groep.map((i) => feedId(i.id)).filter((x): x is string => !!x);
@@ -77,7 +78,7 @@ export default async function Bericht({ params, searchParams }: { params: Promis
   let samenvatting: { tekst: string; basis: string | null } | null = null;
   let taak: { status: string; fout: string | null } | null = null;
   if (meer && ids.length >= 2) {
-    const sleutel = ids.map(Number).sort((a, b) => a - b).join(',');
+    const sleutel = gebeurtenis?.inhoud_hash ? `g:${gebeurtenis.id}:${gebeurtenis.inhoud_hash}` : ids.map(Number).sort((a, b) => a - b).join(',');
     const rij = (await pool().query(`SELECT samenvatting, basis FROM nz_bundel_samenvattingen WHERE sleutel = $1`, [sleutel]).catch(() => ({ rows: [] }))).rows[0];
     if (rij) samenvatting = { tekst: rij.samenvatting, basis: rij.basis };
     taak = (await pool().query(`SELECT status, fout FROM nz_ai_taken WHERE taak = 'samenvatting' AND sleutel = $1`, [`bundel:${sleutel}`]).catch(() => ({ rows: [] }))).rows[0] ?? null;
@@ -110,7 +111,7 @@ export default async function Bericht({ params, searchParams }: { params: Promis
         <section className="bericht-samenvatting" aria-live="polite">
           {samenvatting ? <>
             <p>{samenvatting.tekst}</p>
-            <p className="zacht">Korte samenvatting door AI{meer ? ` uit ${groep.length} artikelen` : ''}, {basisTekst(samenvatting.basis)}. Niet gecontroleerd door een redactie.</p>
+            <p className="zacht">Korte samenvatting door AI{meer ? ' uit meerdere artikelen' : ''}, {basisTekst(samenvatting.basis)}. Niet gecontroleerd door een redactie.</p>
           </> : bezig ? <>
             <p className="zacht">{meer ? 'Berichten zijn door logica gebundeld. Een gezamenlijke AI-samenvatting wordt op de achtergrond gemaakt.' : 'AI-samenvatting wordt op de achtergrond gemaakt.'}</p>
           </> : meer ? <>
@@ -135,6 +136,7 @@ export default async function Bericht({ params, searchParams }: { params: Promis
           {!verhaal && <Link className="chip" href={`/achtergrond/${encodeURIComponent(item.id)}`}>Achtergrond</Link>}
         </p>
 
+        {gebeurtenis && <form action={gebeurtenisGelezen} className="snel-links"><input type="hidden" name="gebeurtenis" value={gebeurtenis.id}/><input type="hidden" name="versie" value={gebeurtenis.versie}/><button className="chip" name="wat" value={gebeurtenis.gelezen_versie === gebeurtenis.versie ? 'ongelezen' : 'gelezen'}>{gebeurtenis.gelezen_versie === gebeurtenis.versie ? '✓ Gelezen · ongelezen maken' : gebeurtenis.gelezen_versie != null ? 'Nieuwe versie · markeer gelezen' : 'Markeer gelezen'}</button></form>}
         {gebeurtenis?.versie > 1 && zichtbareWijzigingen.length > 0 && <details className="sectie"><summary>Nieuwe of gewijzigde broninformatie</summary><p className="zacht">Vergeleken met de vorige versie; geen bevestiging van nieuwe feiten.</p><ul>{zichtbareWijzigingen.map((w, index) => <li key={index}>{w.tekst}</li>)}</ul></details>}
         {meer && (
           <section className="sectie bronnen-lijst" aria-label="Bronnen">

@@ -7,8 +7,9 @@ export const algemeneScope = { soort: 'algemeen', id: 'algemeen', naam: 'Financi
 
 export async function financeArtikelen(db, scope, maximaal = 12) {
   const { rows } = await db.query(`SELECT f.id, f.titel, coalesce(f.samenvatting, '') AS samenvatting,
-    f.gepubliceerd, f.url, u.naam AS uitgever, u.id AS uitgever_id
+    f.gepubliceerd, f.url, u.naam AS uitgever, u.id AS uitgever_id, m.gebeurtenis
     FROM nz_feeditems f JOIN nz_uitgevers u ON u.id = f.uitgever_id AND u.status = 'goedgekeurd'
+    LEFT JOIN nz_gebeurtenis_artikelen m ON m.artikel=f.id
     WHERE f.gepubliceerd > now() - interval '48 hours' AND f.gepubliceerd <= now()
       AND f.syndicatie_van IS NULL
     ORDER BY f.gepubliceerd DESC LIMIT 2000`);

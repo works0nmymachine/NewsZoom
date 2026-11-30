@@ -46,6 +46,7 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
       ORDER BY r.aangevraagd_at DESC LIMIT 1`, [gebruiker.id])
       .then((r) => r.rows[0] ?? null).catch(() => null),
   ]);
+  const gelezen = new Map<string, number>((await pool().query('SELECT gebeurtenis,versie FROM nz_gebeurtenis_leesstatus WHERE gebruiker=$1',[gebruiker.id]).catch(() => ({rows:[]}))).rows.map(r => [String(r.gebeurtenis),Number(r.versie)]));
   const nu = new Date();
   const [meerId, meerN] = (z.meer ?? '').split(':');
   const getoond = new Set<string>();
@@ -152,7 +153,7 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
             {lijst.map((k) => (
               <BerichtKaart key={k.item.id} item={k.item} ook={k.ook} b={k.b} p={k.p} bevestiging={k.bevestiging} reden={k === ontdekking ? 'Ontdekking: buiten je interesses' : reden(k, inhoud)}
                 inhoud={inhoud} regels={regels} nieuwSinds={vorigBezoek} compact snel={snel} scherm="vandaag" afbeeldingen={instellingen.afbeeldingen}
-                lijnen={profiel.verhaallijnen.get(k.item.id)} />
+                gelezen={k.item.gebeurtenis && k.item.gebeurtenisVersie != null ? (gelezen.get(k.item.gebeurtenis) ?? -1) >= k.item.gebeurtenisVersie : undefined} lijnen={profiel.verhaallijnen.get(k.item.id)} />
             ))}
             {meer && <p className="meer-laden"><Link className="knop knop-klein knop-zacht" scroll={false} replace href={`/?meer=${s.id}:${n + s.aantal}#sectie-${s.id}`}>Meer laden</Link></p>}
           </KlapSectie>

@@ -62,7 +62,7 @@ type Rij = {
   id: string; bron: string | null; url: string; titel: string; samenvatting: string; gepubliceerd: Date; opgehaald_at: Date; afbeelding: string | null;
   categorieen: string[] | null; taal: string | null; land: string | null; syndicatie_van: string | null; uitgever_id: string; uitgever_naam: string;
   uitgever_domein: string; vertrouwen: number; ai_onderwerpen: string[] | null; ai_belang: string | null; breaking: boolean | null;
-  breaking_reden: string | null; ai_samenvatting: string | null; gebeurtenis: string | null;
+  breaking_reden: string | null; ai_samenvatting: string | null; gebeurtenis: string | null; gebeurtenis_versie: number | null;
 };
 
 /**
@@ -77,12 +77,13 @@ export const inhoudMetFeeds = cache(async (zoekterm = ''): Promise<Samengevoegd>
     bronnen = (await pool().query(`SELECT * FROM nz_feedbronnen WHERE actief ORDER BY naam`)).rows;
     rows = (await pool().query(
       `SELECT f.id, f.bron, f.url, f.titel, f.samenvatting, f.gepubliceerd, f.opgehaald_at, f.afbeelding, f.categorieen, f.taal, f.land,
-         f.syndicatie_van, m.gebeurtenis, u.id AS uitgever_id, u.naam AS uitgever_naam, u.domein AS uitgever_domein, u.vertrouwen,
+         f.syndicatie_van, m.gebeurtenis, g.versie AS gebeurtenis_versie, u.id AS uitgever_id, u.naam AS uitgever_naam, u.domein AS uitgever_domein, u.vertrouwen,
          a.onderwerpen AS ai_onderwerpen, a.belang AS ai_belang, a.breaking, a.breaking_reden, a.samenvatting AS ai_samenvatting
        FROM nz_feeditems f
        JOIN nz_uitgevers u ON u.id = f.uitgever_id AND u.status = 'goedgekeurd'
        LEFT JOIN nz_artikel_analyse a ON a.artikel = f.id
        LEFT JOIN nz_gebeurtenis_artikelen m ON m.artikel = f.id
+       LEFT JOIN nz_gebeurtenissen g ON g.id=m.gebeurtenis
        WHERE f.gepubliceerd < now() + interval '1 hour' AND (($1 = '' AND f.gepubliceerd > now() - interval '7 days') OR ($1 <> '' AND to_tsvector('simple'::regconfig,f.titel || ' ' || coalesce(f.samenvatting,'')) @@ plainto_tsquery('simple'::regconfig,$1)))
        ORDER BY f.gepubliceerd DESC LIMIT 2500`, [zoekterm],
     )).rows;
@@ -136,7 +137,7 @@ export const inhoudMetFeeds = cache(async (zoekterm = ''): Promise<Samengevoegd>
     }
     const aiBelang = r.ai_belang != null ? Number(r.ai_belang) : null;
     items.push({
-      id: `feed-${r.id}`, gebeurtenis: r.gebeurtenis ?? undefined, titel: r.titel, bron: bronId, uitgever: b.uitgever ?? undefined, url: r.url,
+      id: `feed-${r.id}`, gebeurtenis: r.gebeurtenis ?? undefined, gebeurtenisVersie: r.gebeurtenis_versie ?? undefined, titel: r.titel, bron: bronId, uitgever: b.uitgever ?? undefined, url: r.url,
       gepubliceerd: new Date(r.gepubliceerd).toISOString(), samenvatting: r.samenvatting,
       soort: b.soort === 'overheid' || b.soort === 'bedrijf' ? 'mededeling' : 'journalistiek',
       belang: feedBelang(h) + (aiBelang ? (aiBelang - 1) * 0.5 : 0), reikwijdte: b.reikwijdte, gebied: b.gebied ?? undefined,
@@ -235,7 +236,7 @@ export async function itemOpId(id: string): Promise<{ item: Item; inhoud: Sameng
   if (!m) return null;
   const { rows } = await pool().query(
     `SELECT f.id, f.bron, f.url, f.titel, f.samenvatting, f.gepubliceerd, f.afbeelding, b.soort, b.reikwijdte, b.gebied, b.onderwerpen, b.taal, b.uitgever
-     FROM nz_feeditems f JOIN nz_feedbronnen b ON b.id = f.bron WHERE f.id = $1`, [m[1]],
+     FROM nz_feeditems f JOIN nz_feedbronnen b ON b.id = f.bron JOIN nz_uitgevers u ON u.id=f.uitgever_id AND u.status='goedgekeurd' WHERE f.id = $1`, [m[1]],
   );
   const r = rows[0];
   if (!r) return null;

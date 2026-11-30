@@ -313,7 +313,14 @@ const leesArtikel = (url) => haalArtikelTekst(url, (u, o = {}) => veiligOphalen(
 /** Eén onderwerp uit meerdere artikelen (verschillende bronnen): wat melden ze samen, en waar verschillen ze. */
 async function bundelVoorbereiden(db, taak) {
   const ids = lijst(taak.invoer?.artikelen, 6).map((x) => Number(String(x).replace('feed-', ''))).filter((n) => Number.isInteger(n) && n > 0);
-  const sleutel = [...ids].sort((a, b) => a - b).join(',');
+  let sleutel = [...ids].sort((a, b) => a - b).join(',');
+  const versieSleutel = String(taak.invoer?.gebeurtenisSleutel ?? '');
+  const match = /^g:(\d+):([a-f0-9]{64})$/.exec(versieSleutel);
+  if (match) {
+    const geldig = (await db.query(`SELECT g.id FROM nz_gebeurtenissen g JOIN nz_gebeurtenis_artikelen m ON m.gebeurtenis=g.id WHERE g.id=$1 AND g.inhoud_hash=$2 AND m.artikel=ANY($3::bigint[]) GROUP BY g.id HAVING count(*)=$4`,[match[1],match[2],ids,ids.length])).rows[0];
+    if (!geldig) return { klaar: { overgeslagen: 'gebeurtenis gewijzigd; volgende ronde gebruikt nieuwe versie' } };
+    sleutel = versieSleutel;
+  }
   const bestaand = (await db.query(`SELECT samenvatting FROM nz_bundel_samenvattingen WHERE sleutel = $1`, [sleutel])).rows[0];
   if (bestaand) return { klaar: { samenvatting: bestaand.samenvatting, cache: true } };
   const { rows } = await db.query(`${ARTIKEL_SQL} AND f.id = ANY($1) ORDER BY f.gepubliceerd`, [ids]);
@@ -377,7 +384,7 @@ const samenvatting = {
       if (!b) throw new Error('Lege samenvatting.');
       await db.query(
         `INSERT INTO nz_bundel_samenvattingen (sleutel, artikelen, samenvatting, basis, model) VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (sleutel) DO UPDATE SET samenvatting = EXCLUDED.samenvatting, basis = EXCLUDED.basis, model = EXCLUDED.model, aangemaakt_at = now()`,
+         ON CONFLICT (sleutel) DO UPDATE SET artikelen = EXCLUDED.artikelen, samenvatting = EXCLUDED.samenvatting, basis = EXCLUDED.basis, model = EXCLUDED.model, aangemaakt_at = now()`,
         [context.bundel, context.artikelen, b, context.basis, config.model],
       );
       return { samenvatting: b, basis: context.basis, artikelen: context.artikelen.length };
