@@ -25,8 +25,8 @@ export default async function VerkeerMelding({ params }: { params: Promise<{ id:
   if (!v) notFound();
   // Adressen worden door de worker aangevuld, niet tijdens een pagina-aanvraag.
   const bronnen = (await pool().query(
-    `SELECT b.naam, v.url FROM nz_verkeer v JOIN nz_feedbronnen b ON b.id = v.bron JOIN nz_uitgevers u ON u.id=b.uitgever_id AND u.status='goedgekeurd' WHERE v.id=ANY($1::bigint[]) ORDER BY v.id`, [v.leden??[v.id]],
-  ).catch(() => ({ rows: [] }))).rows as { naam: string; url: string | null }[];
+    `SELECT b.naam, v.url, v.beschrijving FROM nz_verkeer v JOIN nz_feedbronnen b ON b.id = v.bron JOIN nz_uitgevers u ON u.id=b.uitgever_id AND u.status='goedgekeurd' WHERE v.id=ANY($1::bigint[]) ORDER BY v.id`, [v.leden??[v.id]],
+  ).catch(() => ({ rows: [] }))).rows as { naam: string; url: string | null; beschrijving?:string }[];
   const plek = v.lat != null && v.lon != null ? `${v.lat},${v.lon}` : null;
 
   return (
@@ -61,8 +61,8 @@ export default async function VerkeerMelding({ params }: { params: Promise<{ id:
 
         <section className="sectie">
           <h3>Bronmeldingen{(v.meldingen??1)>1?` (${v.meldingen})`:''}</h3>
-          <ul className="compact-lijst">{(bronnen.length ? bronnen : [{ naam: v.bron_naam, url: v.url }]).map((b, n) => (
-            <li key={n}>{b.url ? <a href={b.url} target="_blank" rel="noopener noreferrer">{b.naam} ↗</a> : b.naam}</li>
+          <ul className="compact-lijst">{(bronnen.length ? bronnen : [{ naam: v.bron_naam, url: v.url,beschrijving:v.beschrijving }]).map((b, n) => (
+            <li key={n}>{b.url ? <a href={b.url} target="_blank" rel="noopener noreferrer">{b.naam} ↗</a> : b.naam}{b.beschrijving&&b.beschrijving!==v.beschrijving&&<p className="zacht">{b.beschrijving}</p>}</li>
           ))}</ul>
           <p className="zacht">Laatst gezien in de bron {wanneer(v.bijgewerkt)}. De status is die van nu, berekend uit begin en einde.{v.adres ? ' Straat en plaats: OpenStreetMap, bij de coördinaten van de melding.' : ''}</p>
         </section>

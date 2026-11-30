@@ -71,7 +71,8 @@ export default async function Bereikbaarheid({ searchParams }: { searchParams: Z
   const url=(extra:Record<string,string|undefined>)=>'/agenda?'+new URLSearchParams(Object.entries({...z,modus,...extra}).filter(([,v])=>v) as [string,string][]);
   const wissel=(m:string)=>url({modus:m,weg:undefined,soort:undefined,weergave:undefined,meer:undefined});
   const dFmtK = new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Amsterdam', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  const filterActief = !!(z.soort || z.status || z.straal || z.periode || z.plaats);
+  const filterActief = !!(z.soort || z.status || z.straal || z.periode || z.plaats || weg);
+  const wegKeuzes=[...new Set([...wegen,...alles.flatMap(v=>v.wegen)])].sort((a,b)=>a.localeCompare(b,'nl',{numeric:true}));
 
   return (
     <main className="pagina met-agendadock">
@@ -123,12 +124,13 @@ export default async function Bereikbaarheid({ searchParams }: { searchParams: Z
         <DockKnop label="Filters">
           <Paneel titel="Filters" icoon="filter" label="Filters" actief={filterActief}>
             <SchoonFormulier action="/agenda" className="formulier">
-              {Object.entries(z).filter(([k, v]) => v && !['status', 'soort', 'periode', 'van', 'tot', 'plaats', 'straal','meer','modus'].includes(k)).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+              {Object.entries(z).filter(([k, v]) => v && !['status', 'soort', 'periode', 'van', 'tot', 'plaats', 'straal','meer','modus','weg'].includes(k)).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
               <input type="hidden" name="modus" value={modus}/>
               <PeriodePlekVelden preset={preset} van={z.van ?? b.van} tot={z.tot ?? b.tot} plaats={plaats.id} straal={straal} />
               <fieldset className="filtergroep"><legend>Status</legend><div className="keuzes">
                 {[['', 'Actief en gepland'], ['actief', 'Nu actief'], ['gepland', 'Gepland'], ['alle', 'Ook opgeheven']].map(([k, n]) => <label key={k} className="keuze"><input type="radio" name="status" value={k} defaultChecked={(z.status ?? '') === k} /><span>{n}</span></label>)}
               </div></fieldset>
+              {!ov&&<label>Weg<select name="weg" defaultValue={weg??''}><option value="">Alle wegen in mijn gebied</option><option value="gevolgd">Alle gevolgde wegen</option>{wegKeuzes.map(w=><option key={w} value={w}>{w}</option>)}</select></label>}
               <label>Soort<select name="soort" defaultValue={z.soort ?? ''}><option value="">Alle soorten</option>{soortenVoorModus.map((s) => <option key={s} value={s}>{SOORT_NAAM[s]}</option>)}</select></label>
               <button className="knop knop-klein knop-hoofd">Toon</button>
               {filterActief && <Link className="chip chip-zacht" href={`/agenda?modus=${modus}`}>Filters wissen</Link>}

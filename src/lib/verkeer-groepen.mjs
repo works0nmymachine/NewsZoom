@@ -10,6 +10,9 @@ export function wegNummers(...teksten){
 }
 const norm=s=>String(s??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const richting=s=>norm(s).match(/\b(?:richting|naar|direction|towards)\s+([\p{L}\d]+(?:\s+[\p{L}\d]+){0,2})/u)?.[1]??'';
+const woorden=s=>new Set(norm(s).split(' ').filter(w=>w.length>2));
+function tekstOverlap(a,b){const x=woorden(a),y=woorden(b);const gemeen=[...x].filter(w=>y.has(w)).length;return gemeen/Math.max(1,x.size+y.size-gemeen);}
+const cijfers=s=>(String(s??'').match(/\b\d+(?:[.,]\d+)?\b/g)??[]).sort().join('|');
 const tijd=(a,b)=>a&&b?Math.abs(+new Date(a)-+new Date(b))<=15*60000:a===b;
 const nabij=(a,b)=>a.lat!=null&&a.lon!=null&&b.lat!=null&&b.lon!=null&&Math.abs(a.lat-b.lat)<=0.005&&Math.abs(a.lon-b.lon)<=0.008;
 function gelijk(a,b){
@@ -24,14 +27,17 @@ function gelijk(a,b){
  if(a.type!==b.type||isOv(a))return false;
  const at=norm(a.beschrijving),bt=norm(b.beschrijving);
  // Nooit groeperen op alleen wegnummer, plaats of kalenderdag.
- return at.length>=25&&at===bt&&(nabij(a,b)||(aw.length&&bw.length&&aw.some(w=>bw.includes(w))&&!!ar&&ar===br));
+ if(at.length>=25&&at===bt&&(nabij(a,b)||(aw.length&&bw.length&&aw.some(w=>bw.includes(w))&&!!ar&&ar===br)))return true;
+ // Kleine redactionele verschillen alleen op dezelfde weg, dichtbij, met dezelfde expliciete richting en cijfers.
+ return !!(aw.length&&bw.length&&aw.some(w=>bw.includes(w))&&nabij(a,b)&&ar&&ar===br&&at.length>=50&&bt.length>=50&&cijfers(a.beschrijving)===cijfers(b.beschrijving)&&tekstOverlap(at,bt)>=0.82);
 }
 /** @template {any} T @param {T[]} meldingen @returns {Array<T & {meldingen:number;leden:number[];bronIds:string[];wegen:string[]}>} */
 export function groepeerVerkeer(meldingen){
  const groepen=[],index=new Map();
  for(const m of meldingen){
   const v={...m,wegen:[...new Set([...(m.wegen??[]),...wegNummers(m.titel,m.beschrijving,m.adres)])]};
-  const sleutels=[v.ontdubbel_sleutel&&!v.ontdubbel_sleutel.startsWith('geo:')?'ref:'+v.ontdubbel_sleutel:null,norm(v.beschrijving).length>=25?'tekst:'+norm(v.beschrijving):null].filter(Boolean);
+  const dag=v.start?.slice(0,10)??'';
+  const sleutels=[...(!isOv(v)&&dag?v.wegen.map(w=>'weg:'+w+':'+dag):[]),v.ontdubbel_sleutel&&!v.ontdubbel_sleutel.startsWith('geo:')?'ref:'+v.ontdubbel_sleutel:null,norm(v.beschrijving).length>=25?'tekst:'+norm(v.beschrijving):null].filter(Boolean);
   const kandidaten=[...new Set(sleutels.flatMap(k=>index.get(k)??[]))];
   const groep=kandidaten.find(g=>g.leden.every(x=>gelijk(x,v)));
   if(groep){groep.leden.push(v);for(const k of sleutels){if(!index.has(k))index.set(k,[]);if(!index.get(k).includes(groep))index.get(k).push(groep);}}

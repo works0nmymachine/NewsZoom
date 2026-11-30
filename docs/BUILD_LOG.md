@@ -251,3 +251,7 @@ Code en migraties 0022–0026 opgeslagen op een aparte reviewbranch. Zie [NEWS_E
 ## 2026-11-30: vervolg News Engine
 
 Aanvullende commits: retentie en woordindex; Finance-inhoudshash en sectoren; offline wachtrij; bridge-ontdekking; lokale kernzinnen en bronbijdragen; integratiescript voor CI. Directe controles van 20 pure functies/gevallen geslaagd, syntaxcontrole van de bekeken JavaScript-modules geslaagd. Migraties 0022–0029 en volledige build nog niet uitgevoerd. Bestaande migratie 0021 is aangepast voor gewone PostgreSQL; 0027 vervangt ook de policy op reeds gemigreerde installaties. Reviewbranch, geen productie-uitrol. Zie NEWS_ENGINE.md.
+
+## 2026-11-30: Bereikbaarheid en snelheid
+
+Weg/OV-schakelaar, wegnummer uit bronlocatievelden en opgeslagen adres, dubbele meldingen samenvoegen zonder de ruwe meldingen te wissen. Queryfilters, extra indexen (0030), geen geocoding in detailpagina, minder prefetch en dubbele verzoeken. Directe logische controles uitgevoerd; geen productiebenchmark, volledige CI of uitrol.
