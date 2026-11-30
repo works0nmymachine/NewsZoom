@@ -40,6 +40,7 @@ export default async function Bron({ params, searchParams }: { params: Promise<{
         {b.uitgever_naam && <> · uitgever {b.uitgever_naam} ({b.uitgever_status ?? 'onbekend'}){b.vertrouwen ? `, vertrouwen ${b.vertrouwen > 0 ? '+' : ''}${b.vertrouwen}` : ''}</>}
         {b.nieuwste && <> · nieuwste gegevens {wanneer(new Date(b.nieuwste).toISOString())}</>}</p>
 
+      {b.inhoudtype==='nieuws' && <details className="sectie blok"><summary>Bijdrage afgelopen 7 dagen</summary><dl className="cijfers"><div><dt>Goedgekeurde artikelen</dt><dd>{d.kwaliteit.berichten}</dd></div><div><dt>Herkenbare kopieën</dt><dd>{d.kwaliteit.kopieen}</dd></div><div><dt>Als eerste gemeld</dt><dd>{d.kwaliteit.eerst}</dd></div></dl><p className="zacht">Gebaseerd op de beschikbare feeds en publicatietijden. Dit is geen maat voor waarheid of onafhankelijke journalistiek.</p></details>}
       <section className="sectie">
         <h2>{beheer ? 'Aanpassen' : 'Bestemmingen'}</h2>
         {beheer ? (

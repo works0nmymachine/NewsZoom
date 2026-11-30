@@ -38,7 +38,7 @@ function waaromOnderwerp(h: Herkomst, inhoud: Samengevoegd, item: Item): string 
 export function BerichtKaart({ item, inhoud, regels, ook = [], b, reden, nieuwSinds, toonVerhaal = true, compact = false, tochGetoond = false, toonCategorie = false,
   p, bevestiging, snel = [], scherm = 'lijst', afbeeldingen = false, gelezen, lijnen, pad }: Props) {
   const bron = inhoud.bronnen.get(item.bron);
-  const bronNaam = bron?.naam ?? item.bron;
+  const bronNaam = item.uitgever ?? bron?.naam ?? item.bron;
   const verhaal = item.verhaal ? inhoud.verhalen.get(item.verhaal) : undefined;
   const beoordeling = b ?? beoordeel(item, regels);
   const huidig = (soort: Doel['soort'], id: string) => regels.find((r) => r.doelSoort === soort && r.doelId === id)?.actie ?? null;
@@ -58,7 +58,7 @@ export function BerichtKaart({ item, inhoud, regels, ook = [], b, reden, nieuwSi
   const lijnenHier = lijnen ?? [];
   const isNieuw = !!nieuwSinds && new Date(item.gepubliceerd) > nieuwSinds;
   const andere = ook.filter((o) => redactie(o) !== redactie(item));
-  const ookNamen = [...new Set(andere.map((o) => inhoud.bronnen.get(o.bron)?.naam ?? o.bron))];
+  const ookNamen = [...new Set(andere.map((o) => o.uitgever ?? inhoud.bronnen.get(o.bron)?.naam ?? o.bron))];
   const verborgen = !beoordeling.zichtbaar;
   const voettekst = ookNamen.length > 0
     ? <>Ook bij {ookNamen.slice(0, 3).join(', ')}{ookNamen.length > 3 ? ` en ${ookNamen.length - 3} meer` : ''}</>

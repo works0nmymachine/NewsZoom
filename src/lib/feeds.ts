@@ -116,7 +116,7 @@ export const inhoudMetFeeds = cache(async (zoekterm = '', gebeurtenis = ''): Pro
     if (bekend.has(r.url)) continue;
     if (feed && negeren({ titel: r.titel, categorieen: r.categorieen ?? [] }, config.get(feed.id)?.negeer)) continue;
     // Dezelfde kop van dezelfde redactie in twee feeds (NOS en NOS Buitenland): één keer tonen.
-    const sleutel = `${b.uitgever ?? b.id}|${zonderAccenten(r.titel).toLowerCase()}`;
+    const sleutel = `${r.uitgever_id}|${zonderAccenten(r.titel).toLowerCase()}`;
     if (zelfdeRedactie.has(sleutel)) continue;
     zelfdeRedactie.add(sleutel);
     bekend.add(r.url);
@@ -137,7 +137,7 @@ export const inhoudMetFeeds = cache(async (zoekterm = '', gebeurtenis = ''): Pro
     }
     const aiBelang = r.ai_belang != null ? Number(r.ai_belang) : null;
     items.push({
-      id: `feed-${r.id}`, gebeurtenis: r.gebeurtenis ?? undefined, gebeurtenisVersie: r.gebeurtenis_versie ?? undefined, titel: r.titel, bron: bronId, uitgever: b.uitgever ?? undefined, url: r.url,
+      id: `feed-${r.id}`, gebeurtenis: r.gebeurtenis ?? undefined, gebeurtenisVersie: r.gebeurtenis_versie ?? undefined, titel: r.titel, bron: bronId, uitgever: r.uitgever_naam, url: r.url,
       gepubliceerd: new Date(r.gepubliceerd).toISOString(), samenvatting: r.samenvatting,
       soort: b.soort === 'overheid' || b.soort === 'bedrijf' ? 'mededeling' : 'journalistiek',
       belang: feedBelang(h) + (aiBelang ? (aiBelang - 1) * 0.5 : 0), reikwijdte: b.reikwijdte, gebied: b.gebied ?? undefined,

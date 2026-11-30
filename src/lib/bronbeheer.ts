@@ -58,13 +58,14 @@ export async function bronDetail(id: string) {
   const db = pool();
   const b = (await bronnenOverzicht()).find((x) => x.id === id);
   if (!b) return null;
-  const [syncs, best, config] = await Promise.all([
+  const [syncs, best, config, kwaliteit] = await Promise.all([
     db.query(`SELECT * FROM nz_bron_syncs WHERE bron = $1 ORDER BY gestart_at DESC LIMIT 20`, [id]),
     db.query(`SELECT * FROM nz_bron_bestemmingen WHERE bron = $1`, [id]),
     db.query(`SELECT config, ontdekking_id FROM nz_feedbronnen WHERE id = $1`, [id]),
+    db.query(`SELECT count(*)::int AS berichten,count(*) FILTER(WHERE f.syndicatie_van IS NOT NULL)::int AS kopieen,count(DISTINCT m.gebeurtenis) FILTER(WHERE NOT EXISTS(SELECT 1 FROM nz_gebeurtenis_artikelen x JOIN nz_feeditems y ON y.id=x.artikel JOIN nz_uitgevers yu ON yu.id=y.uitgever_id AND yu.status='goedgekeurd' WHERE x.gebeurtenis=m.gebeurtenis AND y.bron IS DISTINCT FROM f.bron AND y.syndicatie_van IS NULL AND (y.gepubliceerd,y.id)<(f.gepubliceerd,f.id)))::int AS eerst FROM nz_feeditems f JOIN nz_uitgevers u ON u.id=f.uitgever_id AND u.status='goedgekeurd' LEFT JOIN nz_gebeurtenis_artikelen m ON m.artikel=f.id WHERE f.bron=$1 AND f.gepubliceerd>now()-interval '7 days'`,[id]),
   ]);
   return {
-    bron: b, config: config.rows[0]?.config ?? {}, ontdekking: config.rows[0]?.ontdekking_id ?? null,
+    bron: b, kwaliteit:kwaliteit.rows[0] as {berichten:number;kopieen:number;eerst:number}, config: config.rows[0]?.config ?? {}, ontdekking: config.rows[0]?.ontdekking_id ?? null,
     syncs: syncs.rows as { id: number; gestart_at: Date; klaar_at: Date | null; status: string; opgehaald: number; nieuw: number; bijgewerkt: number; fout: string | null; duur_ms: number | null }[],
     bestemmingen: best.rows as { bestemming: string; aan: boolean; aanbevolen: boolean; reden: string; categorie: string | null }[],
   };

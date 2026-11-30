@@ -14,6 +14,8 @@ export async function gebeurtenisSamenvoegen(form:FormData){
   await c.query("SELECT pg_advisory_xact_lock(hashtext('nz_news_engine'))");
   const {rows}=await c.query('SELECT id FROM nz_gebeurtenissen WHERE id=ANY($1::bigint[]) AND samengevoegd_naar IS NULL FOR UPDATE',[[bron,doel]]);
   if(rows.length!==2)throw new Error('Onbekende of al samengevoegde gebeurtenis');
+  await c.query('INSERT INTO nz_gebeurtenis_bewaard(gebruiker,gebeurtenis,bewaard_at) SELECT gebruiker,$2,bewaard_at FROM nz_gebeurtenis_bewaard WHERE gebeurtenis=$1 ON CONFLICT DO NOTHING',[bron,doel]);
+  await c.query('DELETE FROM nz_gebeurtenis_bewaard WHERE gebeurtenis=$1',[bron]);
   await c.query('UPDATE nz_gebeurtenis_artikelen SET gebeurtenis=$2,gekoppeld_at=now() WHERE gebeurtenis=$1',[bron,doel]);
   await c.query('UPDATE nz_gebeurtenissen SET samengevoegd_naar=$2,inhoud_hash=NULL WHERE id=$1 OR samengevoegd_naar=$1',[bron,doel]);
   await c.query(`UPDATE nz_gebeurtenissen g SET eerste_at=x.eerste,laatste_at=x.laatste,inhoud_hash=NULL,gecontroleerd_at=NULL FROM

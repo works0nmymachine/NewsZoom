@@ -57,10 +57,11 @@ export function bronregels(artikelen){
  const gezien=new Set(),uit=[];
  for(const a of artikelen){
   const tekst=String(a.samenvatting||a.titel||'').replace(/\s+/g,' ').trim().slice(0,600);
-  const sleutel=normaliseer(tekst).replace(/[^\p{L}\p{N}]+/gu,' ').trim();
-  if(!sleutel||gezien.has(sleutel))continue;
+  const kopClaims=String(a.titel??'').match(/\b(?:\d+(?:[.,]\d+)?|niet|geen|not|no|zonder|without)\b/gi)?.map(x=>x.toLowerCase()).sort().join('|')??'';
+  const sleutel=normaliseer(tekst).replace(/[^\p{L}\p{N}.,]+/gu,' ').trim()+'|'+kopClaims;
+  if(!tekst||gezien.has(sleutel))continue;
   gezien.add(sleutel);uit.push({artikel:String(a.id),bron:String(a.uitgever_naam??a.bron??''),url:a.url,tekst,sleutel});
-  if(uit.length===12)break;
+  if(uit.length===40)break;
  }
  return uit;
 }

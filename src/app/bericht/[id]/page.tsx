@@ -5,7 +5,7 @@ import { Icoon } from '@/components/iconen';
 import { Kop } from '@/components/kop';
 import { aiBeschikbaar } from '@/lib/achtergrond';
 import { pool } from '@/lib/db';
-import { bronnenoverzicht } from '@/lib/bronnenoverzicht.mjs';
+import { extractieveSamenvatting } from '@/lib/extractief.mjs';
 import { itemOpId } from '@/lib/feeds';
 import type { Item } from '@/lib/inhoud';
 import { paginaContext } from '@/lib/pagina';
@@ -72,7 +72,10 @@ export default async function Bericht({ params, searchParams }: { params: Promis
   const wijzigingen = Array.isArray(gebeurtenis?.nieuw) ? gebeurtenis.nieuw as {tekst: string; artikel: string}[] : [];
   const zichtbareWijzigingen = wijzigingen.filter((w) => rond.some((i) => feedId(i.id) === w.artikel));
   const ids = groep.map((i) => feedId(i.id)).filter((x): x is string => !!x);
-  const feitenPerBron: { bron: string; tekst: string }[] = meer ? bronnenoverzicht(groep, naamVan) : [];
+  const feitenPerBron: { bron: string; tekst: string }[] = meer ? extractieveSamenvatting(groep, naamVan) : [];
+  const historie = gebeurtenis ? (await pool().query(`SELECT versie,aangemaakt_at,nieuw FROM nz_gebeurtenis_versies WHERE gebeurtenis=$1 AND versie<$2 ORDER BY versie DESC LIMIT 10`,[gebeurtenis.id,gebeurtenis.versie])).rows as {versie:number;aangemaakt_at:Date;nieuw:{artikel:string;tekst:string;soort?:string}[]}[] : [];
+  const sindsGelezen=gebeurtenis?.gelezen_versie!=null ? historie.filter(v=>v.versie>gebeurtenis.gelezen_versie).flatMap(v=>v.nieuw??[]).filter(w=>rond.some(i=>feedId(i.id)===w.artikel)) : [];
+  const wijzigingenSinds=[...new Map([...zichtbareWijzigingen,...sindsGelezen].map(w=>[w.tekst,w])).values()].slice(0,12);
 
   const ai = aiBeschikbaar();
   let samenvatting: { tekst: string; basis: string | null } | null = null;
@@ -113,13 +116,12 @@ export default async function Bericht({ params, searchParams }: { params: Promis
           {samenvatting ? <>
             <p>{samenvatting.tekst}</p>
             <p className="zacht">Korte samenvatting door AI{meer ? ' uit meerdere artikelen' : ''}, {basisTekst(samenvatting.basis)}. Niet gecontroleerd door een redactie.</p>
-          </> : bezig ? <>
-            <p className="zacht">{meer ? 'Berichten zijn door logica gebundeld. Een gezamenlijke AI-samenvatting wordt op de achtergrond gemaakt.' : 'AI-samenvatting wordt op de achtergrond gemaakt.'}</p>
           </> : meer ? <>
+            {bezig && <p className="zacht">AI-verdieping wordt gemaakt; hieronder alvast het lokale overzicht.</p>}
             <p className="zacht">Deze {groep.length} berichten zijn automatisch op basis van overeenkomsten in koppen en publicatietijden gegroepeerd, zonder AI.</p>
-            {feitenPerBron.length > 0 && <><p><strong>Bronnenoverzicht (zonder AI)</strong></p><ul>{feitenPerBron.map((regel, index) => <li key={index}><strong>{regel.bron}:</strong> {regel.tekst}</li>)}</ul></>}
-            <p className="zacht">Dit zijn letterlijke bronbeschrijvingen, geen onafhankelijke verificatie of gezamenlijke inhoudelijke samenvatting. De oorspronkelijke berichten staan hieronder.</p>
-            {!ai && <p className="zacht">AI is niet ingesteld. Logische groepering werkt wel; inhoudelijk samenvatten nog niet.</p>}
+            {feitenPerBron.length > 0 && <><p><strong>Kernzinnen uit de bronnen (zonder generatieve AI)</strong></p><ul>{feitenPerBron.map((regel, index) => <li key={index}><strong>{regel.bron}:</strong> {regel.tekst}</li>)}</ul></>}
+            <p className="zacht">De kernzinnen zijn letterlijk uit beschikbare brontekst gekozen. Dit is geen onafhankelijke verificatie. De oorspronkelijke berichten staan hieronder.</p>
+            {!ai && <p className="zacht">AI is niet ingesteld. Het lokale overzicht blijft beschikbaar.</p>}
             {taak?.status === 'mislukt' && <p className="zacht">AI-samenvatting niet gelukt: {taak.fout}</p>}
           </> : <>
             {(item.aiSamenvatting || item.samenvatting) ? <p>{item.aiSamenvatting ?? item.samenvatting}</p> : <p className="zacht">Geen beschrijving beschikbaar.</p>}
@@ -138,7 +140,8 @@ export default async function Bericht({ params, searchParams }: { params: Promis
         </p>
 
         {gebeurtenis && <form action={gebeurtenisGelezen} className="snel-links"><input type="hidden" name="gebeurtenis" value={gebeurtenis.id}/><input type="hidden" name="versie" value={gebeurtenis.versie}/><button className="chip" name="wat" value={gebeurtenis.gelezen_versie === gebeurtenis.versie ? 'ongelezen' : 'gelezen'}>{gebeurtenis.gelezen_versie === gebeurtenis.versie ? '✓ Gelezen · ongelezen maken' : gebeurtenis.gelezen_versie != null ? 'Nieuwe versie · markeer gelezen' : 'Markeer gelezen'}</button></form>}
-        {gebeurtenis?.versie > 1 && zichtbareWijzigingen.length > 0 && <details className="sectie"><summary>Nieuwe of gewijzigde broninformatie</summary><p className="zacht">Vergeleken met de vorige versie; geen bevestiging van nieuwe feiten.</p><ul>{zichtbareWijzigingen.map((w, index) => <li key={index}>{w.tekst}</li>)}</ul></details>}
+        {gebeurtenis?.versie > 1 && wijzigingenSinds.length > 0 && <details className="sectie"><summary>Nieuwe of gewijzigde broninformatie</summary><p className="zacht">{gebeurtenis.gelezen_versie!=null?'Sinds de laatst gemarkeerde leesversie':'Vergeleken met de vorige versie'}; geen bevestiging van nieuwe feiten.</p><ul>{wijzigingenSinds.map((w, index) => <li key={index}>{w.tekst}</li>)}</ul></details>}
+        {historie.length>0&&<details className="sectie"><summary>Versiegeschiedenis ({historie.length})</summary><ul className="compact-lijst">{historie.map(v=><li key={v.versie}><strong>Versie {v.versie}</strong> · {wanneer(new Date(v.aangemaakt_at).toISOString())}<ul>{(v.nieuw??[]).filter(w=>rond.some(i=>feedId(i.id)===w.artikel)).slice(0,3).map((w,n)=><li key={n}>{w.tekst}</li>)}</ul></li>)}</ul></details>}
         {meer && (
           <section className="sectie bronnen-lijst" aria-label="Bronnen">
             <h3>Bronnen ({groep.length})</h3>
