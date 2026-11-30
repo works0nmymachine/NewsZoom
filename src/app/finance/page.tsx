@@ -4,16 +4,14 @@ import { FinanceMijnInstrumenten } from '@/components/finance-mijn-instrumenten'
 import { watchlistActie } from '@/app/acties';
 import { Kop } from '@/components/kop';
 import { inhoudMetFeeds, versheid } from '@/lib/feeds';
-import { eigenInstrumenten, finance, koersen, marktbeeld, REEKS_VAN, watchlistVan } from '@/lib/finance';
+import { eigenInstrumenten, finance, marktbeeld, watchlistVan } from '@/lib/finance';
 import { patroon } from '@/lib/herkenning';
-import { procent, rendement } from '@/lib/koersmeting';
+import { procent } from '@/lib/koersmeting';
 import { vereisGebruiker } from '@/lib/sessie';
 import { datumKort, wanneer, wanneerKort } from '@/lib/weergave';
 
 /** Trefwoorden om feedberichten bij een instrument te vinden (in de kop). */
 const TERMEN: Record<string, string[]> = { nvda: ['Nvidia', 'Jensen Huang'], btc: ['Bitcoin', 'crypto', 'cryptomunt'], databricks: ['Databricks'] };
-
-const geld = (n: number, valuta = 'USD') => new Intl.NumberFormat('nl-NL', { style: 'currency', currency: valuta, maximumFractionDigits: n > 1000 ? 0 : 2 }).format(n);
 
 export default async function FinancePagina() {
   const g = await vereisGebruiker();
@@ -22,21 +20,12 @@ export default async function FinancePagina() {
   // Zelf toegevoegde instrumenten die je volgt, naast de vaste uit de voorbeeldset.
   const mijnEigen = eigen.filter((e) => watch.has(e.id));
   const instrumenten = [...f.instrumenten, ...mijnEigen.map((e) => ({ id: e.id, naam: e.kortenaam, ticker: e.ticker ?? undefined, soort: e.soort === 'crypto' ? 'crypto' as const : 'aandeel' as const, valuta: e.valuta }))];
-  const nu = new Date();
   const feedNieuws = instrumenten.map((i) => {
     const r = (TERMEN[i.id] ?? [i.naam]).map(patroon);
     const items = inhoud.items.filter((x) => x.herkomst === 'feed' && r.some((p) => p.test(x.titel)))
       .sort((a, b) => b.gepubliceerd.localeCompare(a.gepubliceerd)).slice(0, 4);
     return { i, items };
   }).filter((x) => x.items.length);
-  const kaarten = await Promise.all(instrumenten.map(async (i) => {
-    const reeks = REEKS_VAN[i.id] ?? (mijnEigen.some((e) => e.id === i.id) ? i.id : undefined);
-    const k = reeks ? (await koersen(reeks)).koersen : [];
-    const laatste = k.at(-1);
-    const week = laatste ? rendement(k, new Date(new Date(laatste.datum).getTime() - 6 * 86400000).toISOString().slice(0, 10), laatste.datum) : null;
-    return { i, laatste, week };
-  }));
-  kaarten.sort((a, b) => Number(watch.has(b.i.id)) - Number(watch.has(a.i.id)));
   const r = f.recap;
   // Marktnieuws uit de opgeslagen feeds in de week van het marktbeeld (ook zonder AI zichtbaar).
   const MARKT_RE = /(^|[^\p{L}])(beurs\p{L}*|\p{L}*aandel\p{L}*|wall street|nasdaq|s&p 500|dow jones|stocks?|shares|markets?|chip\p{L}*|halfgeleider\p{L}*|semiconductors?|nvidia|rente\p{L}*|inflatie|inflation|bitcoin|crypto\p{L}*|damrak|aex)($|[^\p{L}])/iu;
