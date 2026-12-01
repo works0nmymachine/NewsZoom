@@ -33,6 +33,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Validate infrastructure shell scripts
+        run: bash -n scripts/deploy.sh && bash -n scripts/supabase-host-audit.sh && bash -n scripts/supabase-security-audit.sh
       - run: npm ci
       - name: Schema's zoals op de server
         run: |
