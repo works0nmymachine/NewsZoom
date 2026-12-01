@@ -36,6 +36,11 @@ while read -r id; do
     [[ -n "$cap" && "$cap" != "-1" && "$cap" != "<no value>" ]] || warn "Unbounded json-file logs for $id"
   fi
 done < <(docker ps -aq)
+section "Disk use by app and backup directory"
+du -xhd1 /srv /var/log /root/docker 2>/dev/null | sort -h || warn "Some directory usage unavailable"
+while IFS= read -r -d '' dir; do
+  du -sh -- "$dir" || warn "Cannot measure backup directory"
+done < <(find /srv /root/docker -xdev -maxdepth 5 -type d -iname '*backup*' -prune -print0 2>/dev/null)
 section "Journal disk usage"
 journalctl --disk-usage || warn "Journal usage unavailable"
 section "Supabase PostgreSQL"
@@ -76,6 +81,8 @@ if [[ "$wal" =~ ^[0-9]+$ ]]; then
 else critical "Unexpected WAL measurement"; fi
 slots=$(psql -Atc "SELECT count(*) FROM pg_replication_slots WHERE pg_wal_lsn_diff(pg_current_wal_lsn(),restart_lsn) >= 536870912") || { critical "Cannot measure replication lag"; exit "$status"; }
 if [[ "$slots" =~ ^[0-9]+$ ]] && (( slots > 0 )); then warn "$slots replication slots retaining >= 512 MiB each"; fi
+unlimited=$(psql -Atc "SELECT setting FROM pg_settings WHERE name='max_slot_wal_keep_size'") || { critical "Cannot read WAL retention limit"; exit "$status"; }
+[[ "$unlimited" != "-1" ]] || warn "Replication slot WAL retention is unlimited; review active consumers before changing"
 section "Result"
 printf 'Exit code: %s (0 healthy thresholds, 1 warning, 2 critical)\n' "$status"
 exit "$status"
