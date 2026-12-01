@@ -30,7 +30,119 @@ import { datumLang, tijd } from '@/lib/weergave';
 const UREN = 36; // Vandaag toont het nieuws van de afgelopen anderhalve dag; is dat te weinig, dan het nieuwste
 const normaal = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-type Zoek = Promise<{ meer?: string; samenvatting?: string }>;
+type Zoek = Promise<{ meer?: string; samenvatting?: string; indeling?: string }>;
+
+const RUBRIEKEN = [
+  {
+    "id": "politiek",
+    "titel": "Politiek",
+    "onderwerpen": [
+      "binnenland-politiek",
+      "gemeentepolitiek",
+      "internationale-politiek"
+    ]
+  },
+  {
+    "id": "economie",
+    "titel": "Economie",
+    "onderwerpen": [
+      "economie"
+    ]
+  },
+  {
+    "id": "sport",
+    "titel": "Sport",
+    "onderwerpen": [
+      "sport"
+    ]
+  },
+  {
+    "id": "cultuur",
+    "titel": "Cultuur",
+    "onderwerpen": [
+      "cultuur"
+    ]
+  },
+  {
+    "id": "technologie",
+    "titel": "Technologie",
+    "onderwerpen": [
+      "techniek"
+    ]
+  },
+  {
+    "id": "wetenschap",
+    "titel": "Wetenschap",
+    "onderwerpen": [
+      "wetenschap"
+    ]
+  },
+  {
+    "id": "conflict",
+    "titel": "Oorlog en conflict",
+    "onderwerpen": [
+      "oorlog-en-conflict"
+    ]
+  },
+  {
+    "id": "veiligheid",
+    "titel": "Veiligheid en rechtspraak",
+    "onderwerpen": [
+      "veiligheid",
+      "rechtspraak"
+    ]
+  },
+  {
+    "id": "gezondheid",
+    "titel": "Gezondheid",
+    "onderwerpen": [
+      "zorg"
+    ]
+  },
+  {
+    "id": "klimaat",
+    "titel": "Klimaat en weer",
+    "onderwerpen": [
+      "klimaat"
+    ]
+  },
+  {
+    "id": "maatschappij",
+    "titel": "Maatschappij",
+    "onderwerpen": [
+      "wonen",
+      "onderwijs"
+    ]
+  },
+  {
+    "id": "verkeer",
+    "titel": "Verkeer",
+    "onderwerpen": [
+      "verkeer"
+    ]
+  },
+  {
+    "id": "showbizz",
+    "titel": "Showbizz",
+    "onderwerpen": [
+      "showbizz"
+    ]
+  },
+  {
+    "id": "overig",
+    "titel": "Overig nieuws",
+    "onderwerpen": []
+  }
+];
+
+function rubriekVan(item: Item): string {
+  // Gebruik het sterkste herkende onderwerp; één hoofdgroep voorkomt dubbele kaarten.
+  for (const onderwerp of item.onderwerpen) {
+    const rubriek = RUBRIEKEN.find(r => r.onderwerpen.includes(onderwerp));
+    if (rubriek) return rubriek.id;
+  }
+  return 'overig';
+}
 
 /**
  * Vandaag: breaking bovenaan (compact), daarna Volgen en de secties van de lezer, in eigen volgorde en aantallen.
@@ -48,6 +160,10 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
     <Suspense fallback={<SectieLaden tekst="Status samenvattingen laden…" />}>
       <SamenvattingStatus gebruiker={gebruiker.id} z={z} />
     </Suspense>
+    <nav className="segmenten" aria-label="Nieuwsindeling">
+      <Link href="/" prefetch={false} aria-current={z.indeling !== 'categorie' ? 'page' : undefined}>Regio</Link>
+      <Link href="/?indeling=categorie" prefetch={false} aria-current={z.indeling === 'categorie' ? 'page' : undefined}>Categorie</Link>
+    </nav>
     <Suspense fallback={<SectieLaden tekst="Nieuws laden…" />}>
       <VandaagNieuws z={z} gebruiker={gebruiker.id} nu={nu} />
     </Suspense>
@@ -124,10 +240,15 @@ async function VandaagNieuws({ z, gebruiker, nu }: { z: Awaited<Zoek>; gebruiker
     }
   };
 
-  const zichtbaar = secties.filter((s) => !s.verborgen && (s.soort !== 'lokaal' || gebied));
+  const perCategorie = z.indeling === 'categorie';
+  const rubriekSecties: Sectie[] = RUBRIEKEN.map((r, volgorde) => ({
+    id: `rubriek-${r.id}`, titel: r.titel, soort: 'eigen', filter: { onderwerpen: r.onderwerpen },
+    volgorde, verborgen: false, ingeklapt: false, aantal: 5, ai_instructies: '',
+  }));
+  const zichtbaar = perCategorie ? rubriekSecties : secties.filter((s) => !s.verborgen && (s.soort !== 'lokaal' || gebied));
   const blokken = zichtbaar.map((s) => {
     const n = meerId === s.id ? Math.min(60, Number(meerN) || s.aantal) : s.aantal;
-    const past=filterVoor(s);
+    const past = perCategorie ? (i: Item) => rubriekVan(i) === s.id.slice('rubriek-'.length) : filterVoor(s);
     const kandidaten = kaarten(recent(inhoud.items.filter((i) => past(i) && !getoond.has(i.id)), nu, s.soort === 'volgen' ? 24 * 7 : UREN, n * 3), regels, nu, { ...opties, chronologisch });
     let lijst: Kaart[];
     let ontdekking: Kaart | null = null;
@@ -163,11 +284,11 @@ async function VandaagNieuws({ z, gebruiker, nu }: { z: Awaited<Zoek>; gebruiker
       </div>
 
       {blokken.map(({ s, lijst, meer, n, ontdekking }) => {
-        if (s.soort === 'breaking' && lijst.length === 0) return null;
+        if ((perCategorie || s.soort === 'breaking') && lijst.length === 0) return null;
         return (
           <KlapSectie key={s.id} id={s.id} ingeklapt={s.ingeklapt}
             kop={<><h2>{s.soort === 'lokaal' && gebied ? `Lokaal: ${gebied.naam}` : s.titel}</h2><span className="zacht sectie-aantal">{lijst.length}</span></>}
-            acties={<SectiePaneel s={s} bekend={lijst.map((k) => k.item.titel)} />}>
+            acties={perCategorie ? undefined : <SectiePaneel s={s} bekend={lijst.map((k) => k.item.titel)} />}>
             {s.soort === 'lokaal' && gebied && (() => {
               // Lokaal per wijk: de wijken van je stad, elk met al het lokale nieuws van de week.
               const stad = gebied.ouder ?? gebied.id;
@@ -183,13 +304,14 @@ async function VandaagNieuws({ z, gebruiker, nu }: { z: Awaited<Zoek>; gebruiker
             ) : lijst.length===0 && <LeegSectie s={s} />}
             {lijst.map((k) => (
               <BerichtKaart key={k.item.id} item={k.item} ook={k.ook} b={k.b} p={k.p} bevestiging={k.bevestiging} reden={k === ontdekking ? 'Ontdekking: buiten je interesses' : reden(k, inhoud)}
-                inhoud={inhoud} regels={regels} nieuwSinds={vorigBezoek} compact snel={snel} scherm="vandaag" afbeeldingen={instellingen.afbeeldingen}
+                inhoud={inhoud} regels={regels} nieuwSinds={vorigBezoek} compact toonCategorie snel={snel} scherm="vandaag" afbeeldingen={instellingen.afbeeldingen}
                 lijnen={profiel.verhaallijnen.get(k.item.id)} />
             ))}
-            {meer && <p className="meer-laden"><Link className="knop knop-klein knop-zacht" scroll={false} replace href={`/?meer=${s.id}:${n + s.aantal}#sectie-${s.id}`}>Meer laden</Link></p>}
+            {meer && <p className="meer-laden"><Link className="knop knop-klein knop-zacht" scroll={false} replace href={`/?${perCategorie ? 'indeling=categorie&' : ''}meer=${s.id}:${n + s.aantal}#sectie-${s.id}`}>Meer laden</Link></p>}
           </KlapSectie>
         );
       })}
+      {perCategorie && blokken.every(b => b.lijst.length === 0) && <p className="leeg">Geen recente berichten beschikbaar.</p>}
       <p className="vandaag-alles"><Link className="knop knop-zacht" href="/zoeken">Alles van deze week <Icoon naam="verder" grootte={16} /></Link></p>
       <p className="zacht vandaag-voet"><Link prefetch={false} href="/instellingen/secties">Secties aanpassen</Link> · <Link prefetch={false} href="/volgen">Volgen</Link></p>
     </>
