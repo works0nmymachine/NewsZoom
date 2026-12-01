@@ -23,10 +23,10 @@ CREATE POLICY nz_samenvatting_rondes_schrijven ON nz_samenvatting_rondes FOR ALL
  WITH CHECK (coalesce(current_setting('nz.gebruiker',true),'')='' OR gebruiker::text=current_setting('nz.gebruiker',true));
 ALTER TABLE nz_samenvatting_rondes FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON nz_samenvatting_rondes FROM PUBLIC;
-DO $ BEGIN
+DO $$ BEGIN
  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN REVOKE ALL ON nz_samenvatting_rondes FROM anon; END IF;
  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN REVOKE ALL ON nz_samenvatting_rondes FROM authenticated; END IF;
-END $;
+END $$;
 
 -- Voor directe cacheopzoeking vanuit een artikel op de detailpagina.
 CREATE INDEX IF NOT EXISTS nz_bundel_samenvattingen_artikelen_idx ON nz_bundel_samenvattingen USING GIN (artikelen);

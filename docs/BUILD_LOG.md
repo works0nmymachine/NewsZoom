@@ -250,3 +250,6 @@ Deploy 46364246758 stopte tijdens migratie 0021 (`schema auth does not exist`). 
 
 ### Tweede herstelronde 2026-12-01
 Deploy 46586678856 stopt in 0020_samenvatting_rondes.sql; eerdere 0021-fix was onvoldoende. 0020 en herstelmigratie 0020a gebruiken de eigen serverrol/RLS zonder auth.uid(). Nieuwsdetail laadt niet meer de ongebruikte persoonlijke scoregegevens; onafhankelijke queries parallel; topselectie stopt zodra voldoende unieke kaarten gekozen zijn. Route-loading geeft directe feedback; minder prefetch. Volledige CI en productie nog niet geverifieerd.
+
+### 2026-12-01 — derde herstelronde
+Deploy 46596277982 stopte opnieuw in 0020 door een enkel dollarteken in het DO-blok; gecorrigeerd naar dubbele begrenzers. Webpool begrensd (6 connecties, 3s verbinden, 5s statement, 1,5s lock); ingest en andere apps ongewijzigd. Agenda vraagt alleen bronstatus op, niet alle brontellingen, en laat een queryfout zichtbaar worden met herladen. Extra timings voor SQL en groepering. Geen productie- of volledige CI-validatie beschikbaar.

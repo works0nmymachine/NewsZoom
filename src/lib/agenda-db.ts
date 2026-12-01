@@ -44,8 +44,9 @@ export async function agendaItems(hoofdcategorie: 'evenement' | 'film', nu = new
 }
 
 /** Verkeersmeldingen van goedgekeurde bronnen met bestemming Bereikbaarheid. Status wordt nu berekend, nooit verouderd. */
-type VerkeerOpties={metOpgeheven?:boolean; modus?:'weg'|'ov'; gebied?:{lat:number;lon:number;naam:string;straal:number}; wegen?:string[]; weg?:string; tot?:string; id?:number};
-export async function verkeerItems(nu = new Date(), { metOpgeheven = false,modus,gebied,wegen=[],weg,tot,id }:VerkeerOpties = {}): Promise<VerkeerItem[]> {
+type VerkeerOpties={metOpgeheven?:boolean; modus?:'weg'|'ov'; gebied?:{lat:number;lon:number;naam:string;straal:number}; wegen?:string[]; weg?:string; tot?:string; id?:number; strict?:boolean};
+export async function verkeerItems(nu = new Date(), { metOpgeheven = false,modus,gebied,wegen=[],weg,tot,id,strict=false }:VerkeerOpties = {}): Promise<VerkeerItem[]> {
+  const begin=performance.now();
   const latMarge=gebied?gebied.straal/110:0;
   const lonMarge=gebied?gebied.straal/(110*Math.max(0.1,Math.cos(gebied.lat*Math.PI/180))):0;
   try {
@@ -63,6 +64,7 @@ export async function verkeerItems(nu = new Date(), { metOpgeheven = false,modus
        ORDER BY (v.id=$12) DESC NULLS LAST, (v.start_at IS NULL OR v.start_at<=$1) DESC, v.start_at NULLS FIRST LIMIT 5000`,
       [nu,metOpgeheven,modus??null,OV_SOORTEN,gebied?.lat??null,gebied?.lon??null,latMarge,lonMarge,gebied?.naam??null,wegen,tot??null,id??null,weg??null],
     );
+    const queryKlaar=performance.now();
     const items:VerkeerItem[]=rows.map((r) => {
       const m = { ...r, start: iso(r.start_at), eind: iso(r.eind_at), beeindigd: false };
       return {
@@ -71,9 +73,13 @@ export async function verkeerItems(nu = new Date(), { metOpgeheven = false,modus
         ontdubbel_sleutel:r.ontdubbel_sleutel, bronnen: r.bronnen, geannuleerd: r.geannuleerd, opgeheven_at: iso(r.opgeheven_at), adres: r.adres || null,
       };
     });
-    return groepeerVerkeer(items);
+    const groepen=groepeerVerkeer(items);
+    const klaar=performance.now();
+    if(klaar-begin>250)console.info('[nz-perf] verkeer',JSON.stringify({query_ms:Math.round(queryKlaar-begin),groep_ms:Math.round(klaar-queryKlaar),rijen:rows.length,groepen:groepen.length}));
+    return groepen;
   } catch (e) {
     console.error('verkeerItems', e);
+    if(strict)throw e;
     return [];
   }
 }
@@ -112,7 +118,7 @@ export async function verkeerVoorVandaag(gebied: { naam: string; lat: number; lo
 /** Bronnen voor een agenda-onderdeel met hun gezondheid: voor de status onderaan en voor lege schermen. */
 export async function agendaBronnen(inhoudtype: 'evenementen' | 'films' | 'verkeer') {
   const { bronnenOverzicht } = await import('./bronbeheer');
-  const alle = await bronnenOverzicht(inhoudtype);
+  const alle = await bronnenOverzicht(inhoudtype,true);
   return alle.map((b: BronRij) => ({ ...b, gz: gezondheid(b) }));
 }
 

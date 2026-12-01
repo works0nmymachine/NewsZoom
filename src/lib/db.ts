@@ -6,7 +6,7 @@ export function pool(): pg.Pool {
   if (!globalForPool.nzPool) {
     const connectionString = process.env.DATABASE_URL;
     if (!connectionString) throw new Error('DATABASE_URL ontbreekt');
-    globalForPool.nzPool = new pg.Pool({ connectionString, max: 10, connectionTimeoutMillis: 4000 });
+    globalForPool.nzPool = new pg.Pool({ connectionString, max: 6, connectionTimeoutMillis: 3000, statement_timeout: 5000, lock_timeout: 1500, idle_in_transaction_session_timeout: 10000, application_name: 'newszoom-web' });
   }
   return globalForPool.nzPool;
 }

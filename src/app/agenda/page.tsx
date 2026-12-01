@@ -32,7 +32,9 @@ export default async function Bereikbaarheid({ searchParams }: { searchParams: Z
   const nu = new Date();
   const modus=z.modus==='ov'?'ov':'weg';
   const ov=modus==='ov';
-  const [wegen, alleBronnen, inst] = await Promise.all([gevolgdeWegen(g.id), agendaBronnen('verkeer'), instellingenVan(g.id)]);
+  const begin=performance.now();
+  const bronnenLaden=agendaBronnen('verkeer');
+  const [wegen, inst] = await Promise.all([gevolgdeWegen(g.id), instellingenVan(g.id)]);
   const preset = (PRESETS.find((p) => p.id === z.periode)?.id ?? 'week') as Preset;
   const b = bereik(preset, nu, z.van, z.tot);
   const plaats = plaatsVan(z.plaats ?? inst.gebied?.id);
@@ -41,7 +43,8 @@ export default async function Bereikbaarheid({ searchParams }: { searchParams: Z
   const soortenVoorModus=SOORTEN.filter(s=>OV_SOORTEN.includes(s)===ov);
   const soorten = (z.soort ?? '').split(',').filter((s) => soortenVoorModus.includes(s));
   const weg=ov?undefined:z.weg;
-  const alles=await verkeerItems(nu,{metOpgeheven:z.status==='alle',modus,gebied:weg?undefined:{...plaats,straal},wegen:ov?[]:wegen,weg,tot:b.tot});
+  const [alles,alleBronnen]=await Promise.all([verkeerItems(nu,{strict:true,metOpgeheven:z.status==='alle',modus,gebied:weg?undefined:{...plaats,straal},wegen:ov?[]:wegen,weg,tot:b.tot}),bronnenLaden]);
+  if(performance.now()-begin>250)console.info('[nz-perf] agenda',JSON.stringify({data_ms:Math.round(performance.now()-begin),meldingen:alles.length}));
   const ovBron=(b:typeof alleBronnen[number])=>b.connector==='ns'||/\b(ov|ns|gvb|htm|ret|arriva|connexxion|keolis|trein|tram|metro|bus)\b/i.test(b.naam);
   const bronIds=new Set(alles.flatMap(v=>v.bronIds??[v.bron]));
   const bronnen=alleBronnen.filter(b=>bronIds.has(b.id)||ovBron(b)===ov);
