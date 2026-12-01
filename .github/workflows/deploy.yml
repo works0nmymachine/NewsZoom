@@ -30,6 +30,8 @@ jobs:
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -41,6 +43,7 @@ jobs:
       - run: npm test
       - run: npm run build
   deploy:
+    if: github.ref == 'refs/heads/main'
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -52,6 +55,8 @@ jobs:
       NZ_APP_PORT: ${{ vars.NZ_APP_PORT }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Configuratie controleren en SSH instellen
         env:
           SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
