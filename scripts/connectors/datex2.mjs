@@ -2,6 +2,7 @@
 // Grote bestanden (de planningsfeed is ~190 MB) worden als stroom gelezen en per <situation> verwerkt.
 // Wegnummers staan in NDW niet in vaste velden, alleen in de toelichting; die halen we eruit (A10, N200).
 import { createGunzip } from 'node:zlib';
+import { Readable } from 'node:stream';
 import { XMLParser } from 'fast-xml-parser';
 
 import { wegNummers } from '../../src/lib/verkeer-groepen.mjs';
@@ -148,13 +149,38 @@ export function parseDatex(xml) {
  * Leest een (gzip-)stroom situatie voor situatie. Houdt alleen de huidige situatie in het geheugen.
  * @param {NodeJS.ReadableStream} stroom
  * @param {(m: any) => void} perMelding
- * @param {{ gzip?: boolean, max?: number }} [opties]
+ * @param {{ max?: number }} [opties]
  */
-export async function leesStroom(stroom, perMelding, { gzip = true, max = Infinity } = {}) {
-  const bron = gzip ? stroom.pipe(createGunzip()) : stroom;
+export async function leesStroom(stroom, perMelding, { max = Infinity } = {}) {
+  // De HTTP-laag kan gzip al hebben uitgepakt. Inspecteer de bytes, niet de URL.
+  const iterator = stroom[Symbol.asyncIterator]();
+  const delen = [];
+  let lengte = 0;
+  try {
+    while (lengte < 2) {
+      const { value, done } = await iterator.next();
+      if (done) break;
+      const deel = Buffer.from(value);
+      delen.push(deel); lengte += deel.length;
+    }
+  } catch (e) { stroom.destroy?.(); throw e; }
+  const kop = Buffer.concat(delen);
+  const invoer = Readable.from((async function* () {
+    try {
+      yield kop;
+      for (;;) {
+        const { value, done } = await iterator.next();
+        if (done) break;
+        yield value;
+      }
+    } finally { await iterator.return?.(); }
+  })(), { objectMode: false });
+  const gzip = kop[0] === 0x1f && kop[1] === 0x8b;
+  const bron = gzip ? invoer.compose(createGunzip()) : invoer;
   bron.setEncoding('utf8');
   let buffer = '';
   let aantal = 0;
+  try {
   for await (const deel of bron) {
     buffer += deel;
     for (;;) {
@@ -169,10 +195,11 @@ export async function leesStroom(stroom, perMelding, { gzip = true, max = Infini
       const sit = parser.parse(stuk)?.situation;
       const m = sit ? situatieNaarMelding(sit) : null;
       if (m) { aantal++; perMelding(m); }
-      if (aantal >= max) { stroom.destroy?.(); return aantal; }
+      if (aantal >= max) return aantal;
     }
   }
   return aantal;
+  } finally { bron.destroy(); invoer.destroy(); stroom.destroy?.(); }
 }
 
 /** Valt een melding binnen het gebied (bbox [minLat, minLon, maxLat, maxLon]) of op een rijksweg (A-weg)? */
