@@ -294,15 +294,18 @@ describe.skipIf(!db)('flow E: A10 van NDW → ontdubbelen → Agenda → Vandaag
     await db!.query(`UPDATE nz_feedbronnen SET config = config || '{"momentopname": true}' WHERE id IN ($1, $2)`, [eerste, andere]);
     await syncBron(db!, await bron(eerste), net.ctx);
     await syncBron(db!, await bron(andere), net2.ctx);
-    const rijen = (await db!.query(`SELECT bron, dubbel_van FROM nz_verkeer WHERE 'A10' = ANY(wegen) ORDER BY id`)).rows;
+    const rijen = (await db!.query(`SELECT id, bron, dubbel_van FROM nz_verkeer WHERE 'A10' = ANY(wegen) ORDER BY id`)).rows;
     expect(rijen).toHaveLength(2);
-    expect(rijen[0].dubbel_van).toBeNull();
-    expect(rijen[1].dubbel_van).not.toBeNull();
+    expect(new Set(rijen.map(r => r.bron))).toEqual(new Set([eerste, andere]));
+    // Een geo-sleutel (plaats + dag) bewijst geen identieke afsluiting. Beide ruwe meldingen
+    // blijven zelfstandig; de weergave groepeert pas na controle van tekst, tijd en locatie.
+    expect(rijen.every(r => r.dubbel_van === null)).toBe(true);
     const { verkeerItems, verkeerVoorVandaag } = await import('./agenda-db');
     const gebied = { naam: 'Amsterdam', lat: 52.3676, lon: 4.9041, straal_km: 25 };
     const agenda = (await verkeerItems(TIJDENS)).filter((v) => v.wegen.includes('A10'));
     expect(agenda).toHaveLength(1);
-    expect(agenda[0]).toMatchObject({ status: 'actief', bronnen: 2 });
+    expect(agenda[0]).toMatchObject({ status: 'actief', bronnen: 2, meldingen: 2 });
+    expect(new Set(agenda[0].leden)).toEqual(new Set(rijen.map(r => Number(r.id))));
     // Gepland en ver weg in de tijd: niet op Vandaag. Actief: wel.
     expect((await verkeerVoorVandaag(gebied, ERVOOR)).some((v) => v.wegen.includes('A10'))).toBe(false);
     expect((await verkeerVoorVandaag(gebied, TIJDENS)).some((v) => v.wegen.includes('A10'))).toBe(true);
@@ -316,9 +319,14 @@ describe.skipIf(!db)('flow E: A10 van NDW → ontdubbelen → Agenda → Vandaag
     expect(zonder).not.toContain(A10_ID);
     await new Promise((r) => setTimeout(r, 5));
     await syncBron(db!, await bron(eerste), nepNet(zonder).ctx);
+    const nogActief = (await verkeerItems(TIJDENS)).filter(v => v.wegen.includes('A10'));
+    expect(nogActief).toHaveLength(1);
+    expect(nogActief[0]).toMatchObject({ status: 'actief', bronnen: 1, meldingen: 1, bron: andere });
+    expect((await verkeerVoorVandaag(gebied, TIJDENS)).some(v => v.wegen.includes('A10'))).toBe(true);
     await syncBron(db!, await bron(andere), nepNet(zonder.replace(A10_ID, 'x')).ctx);
     const na = (await verkeerItems(TIJDENS, { metOpgeheven: true })).filter((v) => v.wegen.includes('A10'));
-    expect(na.every((v) => v.status === 'opgeheven')).toBe(true);
+    expect(na).toHaveLength(1);
+    expect(na[0]).toMatchObject({status:'opgeheven', bronnen:2, meldingen:2});
     expect((await verkeerVoorVandaag(gebied, TIJDENS)).some((v) => v.wegen.includes('A10'))).toBe(false);
     expect((await verkeerVoorVandaag(gebied, TIJDENS, 'vandaag-nederland')).some((v) => v.wegen.includes('A10'))).toBe(false);
   });

@@ -285,3 +285,6 @@ Ook de storage/security-guardrails zijn geïntegreerd: atomische pre-deployback-
 Run 46630724116: installatie, migraties en News Engine-integratietest geslaagd. Lint stopte bij server-timing, Finance JSX in try/catch, lokale-tijd-hydratatie en verkeerd geplaatste tests. Alle negen meldingen gericht aangepakt; geen testcontrole globaal uitgeschakeld. Typecheck, volledige tests en build in die run nog niet gestart.
 
 CI/deploy voert na geslaagde installatie en migraties alle vier codecontroles uit, ook bij een eerdere checkfout. Een enkele fout blokkeert nog altijd de productiejob. Geen automatische deploy toegevoegd.
+
+### Deploy-herstel (run 46639958438)
+Installatie, migraties, News Engine-integratie en lint geslaagd; 243/245 tests geslaagd (één overgeslagen). TypeScript: optionele gebruiker bij Finance expliciet als string|null getypeerd en bridgeconfig accepteert een beperkte omgevingsmap. Verkeersintegratietest verwacht geen onveilige geo-dubbel_van meer; test daadwerkelijke groepering, beide bron-ID's en intrekking per bron. Pure groepering met fixturegegevens gecontroleerd; volledige CI nog niet opnieuw uitgevoerd.

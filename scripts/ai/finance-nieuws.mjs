@@ -17,6 +17,7 @@ export async function financeArtikelen(db, scope, maximaal = 12) {
   return kiesFinanceArtikelen(rows, scope, maximaal);
 }
 
+/** @param {any} db @param {{soort:string,id:string,naam:string,ticker?:string,synoniemen?:string[]}} scope @param {{handmatig?:boolean,gebruiker?:string|null}} [opties] */
 export async function financeScopeBijwerken(db, scope, { handmatig = false, gebruiker = null } = {}) {
   const sleutel = scopeSleutel(scope.soort, scope.id);
   const items = await financeArtikelen(db, scope);

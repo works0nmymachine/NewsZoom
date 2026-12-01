@@ -4,6 +4,7 @@ import {testKandidaat} from './ontdekking.mjs';
 function basisUrl(ruw){
  try{const u=new URL(String(ruw??''));if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash)return null;return u.href.replace(/\/$/,'');}catch{return null;}
 }
+/** @param {Record<string,string|undefined>} [env] */
 export function bridgeConfig(env=process.env){return {hub:basisUrl(env.NZ_RSSHUB_URL),bridge:basisUrl(env.NZ_RSSBRIDGE_URL)};}
 export function hubRoutes(json,basis,namespace){
  const routes=json?.data?.[namespace]?.routes??json?.[namespace]?.routes;
