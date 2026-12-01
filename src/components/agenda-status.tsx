@@ -13,6 +13,7 @@ export function LeegAgenda({ bronnen, totaal, wat, wisFilters }: { bronnen: B[];
   if (reden === 'quarantaine') return <p className="leeg">De bronnen voor {wat} wachten op goedkeuring door een beheerder.</p>;
   if (reden === 'storing') return <p className="leeg">De bronnen voor {wat} synchroniseren nu niet (storing, gepauzeerd of nog niet opgehaald). Zie de bronstatus hieronder.</p>;
   if (reden === 'filters') return <p className="leeg">Je filters sluiten alle {totaal} items uit. <Link href={wisFilters}>Filters wissen</Link></p>;
+  if (bronnen.some((b) => b.gz.status !== 'ok')) return <p className="leeg">Geen meldingen uit de beschikbare bronnen in deze periode. Niet alle bronnen zijn beschikbaar; het overzicht kan onvolledig zijn.</p>;
   return <p className="leeg">Niets gevonden in deze periode.</p>;
 }
 
@@ -21,7 +22,7 @@ export function AgendaBronStatus({ bronnen, type }: { bronnen: B[]; type?: 'even
   const storing = bronnen.filter((b) => b.gz.status !== 'ok').length;
   return (
     <details className="blok sectie bronstatus">
-      <summary><strong>Bronnen</strong> <span className="zacht">{bronnen.length} · {storing ? `${storing} met een probleem` : 'alles werkt'}</span></summary>
+      <summary><strong>Bronnen</strong> <span className="zacht">{bronnen.length} · {storing ? `${storing} niet beschikbaar` : 'alles werkt'}</span></summary>
       <ul className="bron-rijen">
         {bronnen.map((b) => (
           <li key={b.id} className="bron-rij">
