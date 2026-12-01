@@ -2,7 +2,7 @@
 import { bevestiging, type Bevestiging } from './bevestiging';
 import { beoordeel, type Beoordeling, type Regel } from './filters';
 import type { Item, Samengevoegd } from './inhoud';
-import { geschikt, persoonlijk, selectiviteit, type Persoonlijk, type Profiel, type Scope } from './persoonlijk';
+import { geschikt, persoonlijk, selectiviteit,indexSignalen, type Persoonlijk, type Profiel, type Scope } from './persoonlijk';
 import { bundel, score, spreid, uurOud } from './rangorde.ts';
 
 export type Kaart = { item: Item; ook: Item[]; b: Beoordeling; score: number; nieuwst: string; p: Persoonlijk; bevestiging: Bevestiging };
@@ -24,8 +24,9 @@ const redactie = (i: Item) => i.uitgever ?? i.bron;
  */
 export function kaarten(items: Item[], regels: Regel[], nu: Date, { breed = false, profiel, naam, vertrouwen, perVerhaal = true, chronologisch = false }: KaartOpties = {}): Kaart[] {
   const s = profiel ? selectiviteit(profiel.signalen) : 0;
+  const signaalIndex=profiel?indexSignalen(profiel.signalen):undefined;
   const beoordeeld = items
-    .map((item) => ({ item, b: beoordeel(item, regels), p: persoonlijk(item, profiel, nu, naam) }))
+    .map((item) => ({ item, b: beoordeel(item, regels), p: persoonlijk(item, profiel, nu, naam,signaalIndex) }))
     .filter((x) => breed || (x.b.zichtbaar && !x.p.verborgen && (chronologisch || geschikt(x.item, x.p, s))));
   const perId = new Map(beoordeeld.map((x) => [x.item.id, x]));
   const sc = (x: (typeof beoordeeld)[number], extraBronnen = 0) => score(x.item, x.b.gewicht + x.p.extra, nu, extraBronnen) * x.p.factor;

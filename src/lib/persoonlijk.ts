@@ -54,23 +54,29 @@ const NAAM: Record<Scope, string> = { artikel: 'dit bericht', verhaal: 'dit verh
  * Persoonlijke bijdrage aan de score van één item: extra gewicht (optellen bij het belang) en een factor
  * (vermenigvuldigen). Elke bijdrage is een echte, zichtbare factor voor "Waarom zie ik dit?".
  */
-export function persoonlijk(i: PersoonlijkItem, profiel: Profiel | undefined, nu: Date, naam: (scope: Scope, doel: string) => string = (_s, d) => d): Persoonlijk {
+export function indexSignalen(signalen:Signaal[]){
+  const perDoel=new Map<string,Signaal[]>(),zoek:Signaal[]=[];
+  for(const s of signalen){const sleutel=s.scope+'\u0000'+s.doel;const groep=perDoel.get(sleutel);if(groep)groep.push(s);else perDoel.set(sleutel,[s]);if(s.soort==='zoek'&&s.scope==='term')zoek.push(s);}
+  return {perDoel,zoek};
+}
+export function persoonlijk(i: PersoonlijkItem, profiel: Profiel | undefined, nu: Date, naam: (scope: Scope, doel: string) => string = (_s, d) => d,index?:ReturnType<typeof indexSignalen>): Persoonlijk {
   const factoren: Factor[] = [];
   if (!profiel) return { extra: 0, factor: 1, verborgen: false, factoren, positief: false };
   const scopes = scopesVan(i, profiel);
+  const signalenVoor=(scope:Scope,doel:string)=>index ? (index.perDoel.get(scope+'\u0000'+doel)??[]) : profiel.signalen;
   let extra = 0;
   let factor = 1;
   let verborgen = false;
   const tekst = normaal(`${i.titel} ${i.samenvatting ?? ''}`);
 
   for (const { scope, doel } of scopes) {
-    if (profiel.signalen.some((s) => s.soort === 'verbergen' && s.scope === scope && s.doel === doel)) verborgen = true;
-    const ni = nietInteressantFactor(profiel.signalen, scope, doel, nu);
+    if (signalenVoor(scope,doel).some((s) => s.soort === 'verbergen' && s.scope === scope && s.doel === doel)) verborgen = true;
+    const ni = nietInteressantFactor(signalenVoor(scope,doel), scope, doel, nu);
     if (ni.aantal) {
       factor *= ni.factor;
       factoren.push({ label: `${ni.aantal}× Niet interessant voor ${NAAM[scope]} ${scope === 'artikel' || scope === 'verhaal' ? '' : naam(scope, doel)}`.trim(), effect: ni.factor, soort: 'niet_interessant' });
     }
-    const leuk = profiel.signalen.filter((s) => s.soort === 'leuk' && s.scope === scope && s.doel === doel).reduce((x, s) => x + verval(s.at, nu), 0);
+    const leuk = signalenVoor(scope,doel).filter((s) => s.soort === 'leuk' && s.scope === scope && s.doel === doel).reduce((x, s) => x + verval(s.at, nu), 0);
     if (leuk > 0) {
       const e = Math.min(1.5, 0.5 * leuk);
       extra += e;
@@ -81,10 +87,10 @@ export function persoonlijk(i: PersoonlijkItem, profiel: Profiel | undefined, nu
   // Impliciet: openen en zoeken. Klein en begrensd, zodat lezen alleen nooit de doorslag geeft.
   let impliciet = 0;
   for (const { scope, doel } of scopes.filter((s) => s.scope === 'onderwerp' || s.scope === 'uitgever')) {
-    const n = profiel.signalen.filter((s) => s.soort === 'open' && s.scope === scope && s.doel === doel).reduce((x, s) => x + verval(s.at, nu), 0);
+    const n = signalenVoor(scope,doel).filter((s) => s.soort === 'open' && s.scope === scope && s.doel === doel).reduce((x, s) => x + verval(s.at, nu), 0);
     impliciet += 0.03 * n;
   }
-  for (const s of profiel.signalen.filter((x) => x.soort === 'zoek' && x.scope === 'term')) {
+  for (const s of (index?.zoek??profiel.signalen.filter((x) => x.soort === 'zoek' && x.scope === 'term'))) {
     if (normaal(s.doel).length >= 3 && tekst.includes(normaal(s.doel))) impliciet += 0.05 * verval(s.at, nu);
   }
   impliciet = Math.min(IMPLICIET_MAX, impliciet);

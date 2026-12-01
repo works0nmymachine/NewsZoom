@@ -36,6 +36,7 @@ type Zoek = Promise<{ meer?: string; samenvatting?: string }>;
  * deze pagina. Elk bericht staat maar in één sectie.
  */
 export default async function Vandaag({ searchParams }: { searchParams: Zoek }) {
+  const start=performance.now();
   const z = await searchParams;
   const gebruiker=await vereisGebruiker();
   const context=paginaContext();
@@ -49,6 +50,7 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
       .then((r) => r.rows[0] ?? null).catch(() => null),
   ]);
   const {regels,inhoud,profiel,opties}=await context;
+  const contextKlaar=performance.now();
   const nu = new Date();
   const [meerId, meerN] = (z.meer ?? '').split(':');
   const getoond = new Set<string>();
@@ -62,6 +64,7 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
     gebied ? verkeerVoorVandaag(plek,nu) : Promise.resolve([]),
     verkeerVoorVandaag(plek, nu, 'vandaag-nederland'),
   ]);
+  const verkeerKlaar=performance.now();
   // Wat al bij Lokaal staat, niet nog eens bij Nederland.
   const verkeerLand = verkeerNl.filter((v) => !verkeer.some((l) => l.id === v.id));
   const gevolgdeLijn = (i: Item) => (profiel.verhaallijnen.get(i.id)?.length ?? 0) > 0;
@@ -103,6 +106,8 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
     }
     return { s, lijst, meer: kandidaten.length > lijst.length, n, ontdekking };
   });
+  const klaar=performance.now();
+  if(klaar-start>500)console.info('[nz-perf] vandaag',JSON.stringify({context_ms:Math.round(contextKlaar-start),verkeer_ms:Math.round(verkeerKlaar-contextKlaar),selectie_ms:Math.round(klaar-verkeerKlaar),totaal_ms:Math.round(klaar-start)}));
   const nieuw = vorigBezoek ? inhoud.items.filter((i) => new Date(i.gepubliceerd) > vorigBezoek).length : 0;
 
   return (

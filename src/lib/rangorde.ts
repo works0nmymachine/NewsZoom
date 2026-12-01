@@ -71,11 +71,16 @@ export type Bundel<T> = { hoofd: T; ook: T[] };
  */
 export function bundel<T extends Rangbaar>(items: T[]): Bundel<T>[] {
   const uit: (Bundel<T> & { k: Kenmerk; redacties: Set<string> })[] = [];
+  const urls=new Map<string,number[]>(),woorden=new Map<string,number[]>();
+  const voeg=(index:Map<string,number[]>,sleutel:string,n:number)=>{const lijst=index.get(sleutel);if(lijst)lijst.push(n);else index.set(sleutel,[n]);};
   for (const i of items) {
     const k = kenmerk(i);
     const r = redactie(i);
-    const b = uit.find((x) => !x.redacties.has(r) && gelijk(x.k, k));
-    if (b) { b.ook.push(i); b.redacties.add(r); } else uit.push({ hoofd: i, ook: [], k, redacties: new Set([r]) });
+    const kandidaten=new Set(urls.get(k.url)??[]);
+    for(const w of k.woorden)for(const n of woorden.get(w)??[])kandidaten.add(n);
+    const nr=[...kandidaten].sort((a,b)=>a-b).find(n=>!uit[n].redacties.has(r)&&gelijk(uit[n].k,k));
+    if (nr!==undefined) { const b=uit[nr]; b.ook.push(i); b.redacties.add(r); }
+    else {const n=uit.length;uit.push({ hoofd:i,ook:[],k,redacties:new Set([r]) });voeg(urls,k.url,n);for(const w of k.woorden)voeg(woorden,w,n);}
   }
   return uit.map(({ hoofd, ook }) => ({ hoofd, ook }));
 }

@@ -28,6 +28,7 @@ try {
       console.log(`toegepast: ${naam}`);
     } catch (err) {
       await client.query('ROLLBACK');
+      console.error(`Migratie mislukt: ${naam}`);
       throw err;
     }
   }

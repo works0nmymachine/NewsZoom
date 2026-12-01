@@ -243,3 +243,7 @@ Opdracht: de resterende functionaliteit (bronontdekking en bestemmingen, agenda-
 - **Precisie** van routering, koppeling met feedback en verkeersselectie voor Vandaag is gecontroleerd op voorbeelden, niet gemeten op een gelabelde set.
 - **Android/Capacitor**: geen Android SDK; APK niet gebouwd. Swipe, terugknop en toetsenbord in de WebView niet getest.
 - **Migraties op een kopie van productie** en de **CI-workflow** zelf: niet gedraaid (geen toegang; handmatige workflow).
+
+## 2026-12-01 — productiehotfix op main
+
+Deploy 46364246758 stopte tijdens migratie 0021 (`schema auth does not exist`). Policy aangepast aan bestaande beperkte NewsZoom-serverrol; herstelmigratie 0021a voor eerdere installaties. CI-YAML stapnaam met dubbele punt gequote. Bereikbaarheid en snelheid gericht overgenomen, zonder overige News Engine-migraties. Indexen, minder prefetch en dubbele verkeersquery, parallelle paginadata en indexering van persoonlijke signalen/bundels. Logregels `[nz-perf]` bij trage context en Vandaag, zonder persoonsgegevens. Geen servermeting (host niet bereikbaar vanuit deze omgeving); volledige workflow moet met de nieuwe commit worden gestart. Herstart van een oude run bouwt oude SHA. Geen uitrol bevestigd.
