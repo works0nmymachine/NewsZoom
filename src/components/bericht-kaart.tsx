@@ -17,6 +17,7 @@ type Props = {
   ook?: Item[]; b?: Beoordeling; reden?: string | null; nieuwSinds?: Date | null;
   toonVerhaal?: boolean; compact?: boolean; tochGetoond?: boolean; toonCategorie?: boolean;
   p?: Persoonlijk; bevestiging?: Bevestiging; snel?: string[]; scherm?: string; afbeeldingen?: boolean;
+  gelezen?: boolean;
   lijnen?: { id: string; titel: string }[]; // gevolgde verhaallijnen waar dit bericht aan gekoppeld is
   pad?: Kruimel[]; // kruimelpad voor de berichtpagina (waar je vandaan kwam)
 };
@@ -35,9 +36,9 @@ function waaromOnderwerp(h: Herkomst, inhoud: Samengevoegd, item: Item): string 
 
 /** Eén bericht. De titel opent het verhaal (of het artikel); de bronnaam opent altijd het artikel; de rest zit achter ⋯. */
 export function BerichtKaart({ item, inhoud, regels, ook = [], b, reden, nieuwSinds, toonVerhaal = true, compact = false, tochGetoond = false, toonCategorie = false,
-  p, bevestiging, snel = [], scherm = 'lijst', afbeeldingen = false, lijnen, pad }: Props) {
+  p, bevestiging, snel = [], scherm = 'lijst', afbeeldingen = false, gelezen, lijnen, pad }: Props) {
   const bron = inhoud.bronnen.get(item.bron);
-  const bronNaam = bron?.naam ?? item.bron;
+  const bronNaam = item.uitgever ?? bron?.naam ?? item.bron;
   const verhaal = item.verhaal ? inhoud.verhalen.get(item.verhaal) : undefined;
   const beoordeling = b ?? beoordeel(item, regels);
   const huidig = (soort: Doel['soort'], id: string) => regels.find((r) => r.doelSoort === soort && r.doelId === id)?.actie ?? null;
@@ -46,6 +47,7 @@ export function BerichtKaart({ item, inhoud, regels, ook = [], b, reden, nieuwSi
     ...item.onderwerpen.map((o) => ({ soort: 'onderwerp' as const, id: o, naam: inhoud.onderwerpen.get(o)?.naam ?? o, huidig: huidig('onderwerp', o) })),
     { soort: 'bron' as const, id: item.bron, naam: bronNaam, huidig: huidig('bron', item.bron) },
   ];
+  const berichtUrl = item.gebeurtenis ? `/gebeurtenis/${encodeURIComponent(item.gebeurtenis)}` : `/bericht/${encodeURIComponent(item.id)}`;
   const verhaalUrl = verhaal ? `/verhaal/${verhaal.id}?bericht=${encodeURIComponent(item.id)}` : null;
   // Origineel via /a/: legt een zwak leessignaal vast en opent de uitgever.
   const origineel = item.herkomst === 'feed' ? `/a/${encodeURIComponent(item.id)}` : item.url;
@@ -56,7 +58,7 @@ export function BerichtKaart({ item, inhoud, regels, ook = [], b, reden, nieuwSi
   const lijnenHier = lijnen ?? [];
   const isNieuw = !!nieuwSinds && new Date(item.gepubliceerd) > nieuwSinds;
   const andere = ook.filter((o) => redactie(o) !== redactie(item));
-  const ookNamen = [...new Set(andere.map((o) => inhoud.bronnen.get(o.bron)?.naam ?? o.bron))];
+  const ookNamen = [...new Set(andere.map((o) => o.uitgever ?? inhoud.bronnen.get(o.bron)?.naam ?? o.bron))];
   const verborgen = !beoordeling.zichtbaar;
   const voettekst = ookNamen.length > 0
     ? <>Ook bij {ookNamen.slice(0, 3).join(', ')}{ookNamen.length > 3 ? ` en ${ookNamen.length - 3} meer` : ''}</>
@@ -163,14 +165,15 @@ export function BerichtKaart({ item, inhoud, regels, ook = [], b, reden, nieuwSi
           ) : toonVerhaal && verhaal && <p className="kaart-verhaal"><Link prefetch={false} href={`/verhaal/${verhaal.id}`}>{verhaal.titel}</Link></p>}
           <h3 className="kaart-titel">
             {/* Titel opent het bericht in de app (samenvatting en link); de bronnaam hieronder gaat direct naar de site. */}
-            <Link prefetch={false} href={pad ? metPad(`/bericht/${encodeURIComponent(item.id)}`, pad) : `/bericht/${encodeURIComponent(item.id)}`}>{item.titel}</Link>
+            <Link prefetch={false} href={pad ? metPad(berichtUrl, pad) : berichtUrl}>{item.titel}</Link>
           </h3>
           <div className="kaart-meta">
             <a className="bronlink" href={origineel} rel="noopener noreferrer" target="_blank" aria-label={`Lees bij ${bronNaam} (opent nieuw venster)`}>
               {bronNaam}<Icoon naam="extern" grootte={13} />
             </a>
             <time dateTime={item.gepubliceerd} title={wanneer(item.gepubliceerd)}>{wanneerKort(item.gepubliceerd)}</time>
-            {isNieuw && <span className="label label-nieuw">Nieuw</span>}
+            {isNieuw && gelezen !== true && <span className="label label-nieuw">Nieuw</span>}
+            {gelezen === true && <span className="label label-zacht">Gelezen</span>}
             {item.taal === 'en' && <span className="label label-zacht" title="Engelstalig">EN</span>}
             {item.soort === 'mededeling' && <span className="label label-zacht">Mededeling</span>}
             {item.breaking && <span className="label label-breaking" title={item.breaking}>Breaking</span>}

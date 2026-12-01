@@ -2,18 +2,18 @@ import Link from 'next/link';
 import { financeInteresseAanpassen, financeNieuwsVernieuwen } from '@/app/acties-finance';
 import { LokaleTijd } from '@/components/lokale-tijd';
 import { pool } from '@/lib/db';
-import { scopeSleutel } from '@/lib/finance-nieuws.mjs';
+import { scopeSleutel, relatieFinance } from '@/lib/finance-nieuws.mjs';
 import { financeArtikelen } from '../../scripts/ai/finance-nieuws.mjs';
 import { bundel } from '@/lib/rangorde';
 
 type Scope = { soort: 'algemeen' | 'index' | 'instrument' | 'fonds'; id: string; naam: string; ticker?: string };
-type Rij = { samenvatting: string | null; bijgewerkt_at: Date; samengevat_at: Date | null; artikelen: string[]; model: string | null };
-type Artikel = { id: string; titel: string; gepubliceerd: Date; uitgever: string; uitgever_id: number; url: string; samenvatting: string };
+type Rij = { inhoud_hash: string | null; samenvatting: string | null; bijgewerkt_at: Date; samengevat_at: Date | null; artikelen: string[]; model: string | null };
+type Artikel = { id: string; gebeurtenis?: string; titel: string; gepubliceerd: Date; uitgever: string; uitgever_id: number; url: string; samenvatting: string };
 
 export async function FinanceNieuws({ scope, gebruiker, terug }: { scope: Scope; gebruiker: string; terug: string }) {
   const sleutel = scopeSleutel(scope.soort, scope.id);
   const [rij, gevolgd] = await Promise.all([
-    pool().query('SELECT samenvatting, bijgewerkt_at, samengevat_at, artikelen, model FROM nz_finance_nieuws WHERE sleutel = $1', [sleutel])
+    pool().query('SELECT inhoud_hash, samenvatting, bijgewerkt_at, samengevat_at, artikelen, model FROM nz_finance_nieuws WHERE sleutel = $1', [sleutel])
       .then((r) => r.rows[0] as Rij | undefined).catch(() => undefined),
     scope.soort === 'algemeen' ? Promise.resolve(true) :
       pool().query('SELECT 1 FROM nz_finance_interesses WHERE gebruiker = $1 AND sleutel = $2', [gebruiker, sleutel])
@@ -21,16 +21,17 @@ export async function FinanceNieuws({ scope, gebruiker, terug }: { scope: Scope;
   ]);
   const ids = (rij?.artikelen ?? []).map(Number).filter(Number.isInteger).slice(0, 12);
   const artikelen: Artikel[] = ids.length ? (await pool().query(`SELECT f.id, f.titel, f.gepubliceerd, f.url,
-      coalesce(f.samenvatting, '') AS samenvatting, u.naam AS uitgever, u.id AS uitgever_id
+      coalesce(f.samenvatting, '') AS samenvatting, u.naam AS uitgever, u.id AS uitgever_id, m.gebeurtenis
       FROM nz_feeditems f JOIN nz_uitgevers u ON u.id = f.uitgever_id AND u.status = 'goedgekeurd'
+      LEFT JOIN nz_gebeurtenis_artikelen m ON m.artikel=f.id
       WHERE f.id = ANY($1::bigint[]) ORDER BY f.gepubliceerd DESC`, [ids]).catch(() => ({ rows: [] }))).rows
     : (await financeArtikelen(pool(), scope).catch(() => [])) as Artikel[];
   // Eén nieuwsfeit met bronvermeldingen, niet dezelfde gebeurtenis als losse kaarten.
   const bundels = bundel(artikelen.map((a) => ({
-    ...a, id: String(a.id), bron: String(a.uitgever_id), uitgever: a.uitgever,
+    ...a, gebeurtenis: a.gebeurtenis ?? undefined, id: String(a.id), bron: String(a.uitgever_id), uitgever: a.uitgever,
     gepubliceerd: new Date(a.gepubliceerd).toISOString(), belang: 1,
   })));
-  const taakSleutel = `finance:${sleutel}:${ids.join(',')}`.slice(0, 300);
+  const taakSleutel = `finance:${sleutel}:${rij?.inhoud_hash ?? ids.join(',')}`;
   const status = ids.length ? (await pool().query(`SELECT status FROM nz_ai_taken WHERE taak = 'samenvatting'
     AND sleutel = $1 ORDER BY aangemaakt_at DESC LIMIT 1`, [taakSleutel]).catch(() => ({ rows: [] }))).rows[0]?.status : null;
   return (
@@ -73,8 +74,8 @@ export async function FinanceNieuws({ scope, gebruiker, terug }: { scope: Scope;
         <h3>Nieuwsgebeurtenissen ({bundels.length}) · bronnen ({artikelen.length})</h3>
         <ul className="tijdlijn">
           {bundels.map((groep) => <li key={groep.hoofd.id}>
-            <Link href={`/bericht/feed-${groep.hoofd.id}`}>{groep.hoofd.titel}</Link>
-            <div className="zacht">{[groep.hoofd, ...groep.ook].map((a) => a.uitgever).join(' · ')} · <LokaleTijd iso={groep.hoofd.gepubliceerd} fallback={groep.hoofd.gepubliceerd.slice(0, 16).replace('T', ' ')}/></div>
+            <Link href={groep.hoofd.gebeurtenis ? `/gebeurtenis/${groep.hoofd.gebeurtenis}` : `/bericht/feed-${groep.hoofd.id}`}>{groep.hoofd.titel}</Link>
+            <div className="zacht">{scope.soort !== 'algemeen' && <>{({direct:'Direct',sector:'Sector',economisch:'Economisch',geopolitiek:'Geopolitiek'} as Record<string,string>)[relatieFinance(groep.hoofd,scope) ?? ''] ?? 'Mogelijk relevant'} · </>}{[groep.hoofd, ...groep.ook].map((a) => a.uitgever).join(' · ')} · <LokaleTijd iso={groep.hoofd.gepubliceerd} fallback={groep.hoofd.gepubliceerd.slice(0, 16).replace('T', ' ')}/></div>
             {groep.ook.length > 0 && <details><summary>Alle {groep.ook.length + 1} bronartikelen</summary><ul>
               {[groep.hoofd, ...groep.ook].map((a) => <li key={a.id}><Link href={`/bericht/feed-${a.id}`}>{a.uitgever}: {a.titel}</Link></li>)}
             </ul></details>}

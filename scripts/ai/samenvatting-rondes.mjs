@@ -20,8 +20,16 @@ export function geplandSlot(nu = new Date()) {
 }
 
 /** Eén ronde per tijdvak, ook bij meerdere workerprocessen of herstarts. */
+export function inhaalSlot(nu = new Date()) {
+  const p = Object.fromEntries(onderdelen.formatToParts(nu).map(x => [x.type,x.value]));
+  const h = [...TIJDVAKKEN].reverse().find(x => Number(p.hour) >= x);
+  if (h !== undefined) return `${p.year}-${p.month}-${p.day}:${String(h).padStart(2,'0')}`;
+  const gisteren = new Date(Date.UTC(Number(p.year),Number(p.month)-1,Number(p.day)-1));
+  return `${gisteren.toISOString().slice(0,10)}:18`;
+}
+
 export async function planVasteRonde(db, nu = new Date()) {
-  const slot = geplandSlot(nu);
+  const slot = geplandSlot(nu) ?? inhaalSlot(nu);
   if (!slot) return false;
   const r = await db.query(
     `INSERT INTO nz_samenvatting_rondes (soort, slot) VALUES ('gepland', $1) ON CONFLICT (slot) DO NOTHING RETURNING id`,
@@ -42,12 +50,13 @@ export async function volgendeRonde(db) {
 
 /** Korte, onderbouwde bundels. Vermijd het samenvoegen van een heel breed langdurig verhaal. */
 export async function maakBundels(db, { uren = 24, maximaal = 80 } = {}) {
-  const { rows } = await db.query(`SELECT f.id, f.titel, f.url, f.gepubliceerd, u.id AS uitgever_id
+  const { rows } = await db.query(`SELECT f.id, f.titel, f.url, f.gepubliceerd, u.id AS uitgever_id, m.gebeurtenis
     FROM nz_feeditems f JOIN nz_uitgevers u ON u.id = f.uitgever_id AND u.status = 'goedgekeurd'
+    LEFT JOIN nz_gebeurtenis_artikelen m ON m.artikel=f.id
     WHERE f.gepubliceerd > now() - make_interval(hours => $1) AND f.gepubliceerd <= now()
     ORDER BY f.gepubliceerd DESC LIMIT 2000`, [uren]);
   const artikelen = rows.map((r) => ({
-    id: String(r.id), titel: r.titel, url: r.url,
+    id: String(r.id), gebeurtenis: r.gebeurtenis ? String(r.gebeurtenis) : undefined, titel: r.titel, url: r.url,
     gepubliceerd: new Date(r.gepubliceerd).toISOString(),
     bron: String(r.uitgever_id), uitgever: String(r.uitgever_id),
     belang: 1,
@@ -70,12 +79,13 @@ export async function voerSamenvattingsRondeUit(db, ronde) {
   let nieuw = 0;
   for (const ids of groepen) {
     if (!aiAan) continue;
-    const sleutel = ids.join(',');
+    const gebeurtenis = (await db.query(`SELECT g.id,g.inhoud_hash FROM nz_gebeurtenissen g JOIN nz_gebeurtenis_artikelen m ON m.gebeurtenis=g.id WHERE m.artikel=ANY($1::bigint[]) AND g.inhoud_hash IS NOT NULL GROUP BY g.id HAVING count(*)=$2`,[ids,ids.length])).rows[0];
+    const sleutel = gebeurtenis ? `g:${gebeurtenis.id}:${gebeurtenis.inhoud_hash}` : ids.join(',');
     const { rows } = await db.query(`SELECT 1 FROM nz_bundel_samenvattingen WHERE sleutel = $1`, [sleutel]);
     if (rows.length) continue;
     const r = await zetInWachtrij(db, {
       taak: 'samenvatting', sleutel: `bundel:${sleutel}`,
-      invoer: { artikelen: ids.map((id) => `feed-${id}`), geplande_ronde: ronde.id },
+      invoer: { artikelen: ids.map((id) => `feed-${id}`), geplande_ronde: ronde.id, gebeurtenisSleutel: gebeurtenis ? sleutel : null },
       prioriteit: 3, gebruiker: ronde.gebruiker ?? null, opnieuw: true,
     });
     if (r.nieuw) nieuw++;

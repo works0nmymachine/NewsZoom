@@ -262,3 +262,19 @@ Deploy 46596277982 stopte opnieuw in 0020 door een enkel dollarteken in het DO-b
 - Bereikbaarheid: kop en Weg/OV-keuze staan buiten de trage lijstquery; tijdens het laden is een lokale status zichtbaar.
 - Marktbeeld haalt koersreeksen in één query op en leest AI-status parallel; momentopname blijft de terugval.
 - Geen wijziging van autorisatie, sortering of filters. Geen productie-deploy; typecheck, build en metingen op productie nog nodig. Dit verbetert onafhankelijk laden, maar is geen bewijs dat de totale queryduur is opgelost.
+
+## 2026-11-30: News Engine-uitbreiding na vergelijking met open-source nieuwsapps
+
+Code en migraties 0022–0026 opgeslagen op een aparte reviewbranch. Zie [NEWS_ENGINE](NEWS_ENGINE.md) voor de wijzigingen, configuratie en beperkingen. Geen serverwijziging of deploy. Volledige CI, migratietest en Androidtest nog niet uitgevoerd.
+
+## 2026-11-30: vervolg News Engine
+
+Aanvullende commits: retentie en woordindex; Finance-inhoudshash en sectoren; offline wachtrij; bridge-ontdekking; lokale kernzinnen en bronbijdragen; integratiescript voor CI. Directe controles van 20 pure functies/gevallen geslaagd, syntaxcontrole van de bekeken JavaScript-modules geslaagd. Migraties 0022–0029 en volledige build nog niet uitgevoerd. Bestaande migratie 0021 is aangepast voor gewone PostgreSQL; 0027 vervangt ook de policy op reeds gemigreerde installaties. Reviewbranch, geen productie-uitrol. Zie NEWS_ENGINE.md.
+
+## 2026-11-30: Bereikbaarheid en snelheid
+
+Weg/OV-schakelaar, wegnummer uit bronlocatievelden en opgeslagen adres, dubbele meldingen samenvoegen zonder de ruwe meldingen te wissen. Queryfilters, extra indexen (0030), geen geocoding in detailpagina, minder prefetch en dubbele verzoeken. Directe logische controles uitgevoerd; geen productiebenchmark, volledige CI of uitrol.
+
+## Integratie 2026-12-01
+
+News Engine gecombineerd met de productiehotfixes; CI en productie nog niet geverifieerd.

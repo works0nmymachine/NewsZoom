@@ -36,6 +36,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run migrate
+      - name: News Engine integratie (lege testdatabase)
+        env:
+          NZ_TEST_DB: '1'
+        run: node scripts/check-news-engine.mjs
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test

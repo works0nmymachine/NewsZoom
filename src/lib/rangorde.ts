@@ -6,7 +6,7 @@ import { zonderAccenten } from './herkenning.ts';
 export const HALFWAARDE_UUR = 18;
 
 export type Rangbaar = {
-  id: string; bron: string; uitgever?: string; verhaal?: string; titel: string; url: string; gepubliceerd: string; belang: number;
+  id: string; gebeurtenis?: string; bron: string; uitgever?: string; verhaal?: string; titel: string; url: string; gepubliceerd: string; belang: number;
 };
 
 const redactie = (x: Rangbaar) => x.uitgever ?? x.bron;
@@ -71,16 +71,16 @@ export type Bundel<T> = { hoofd: T; ook: T[] };
  */
 export function bundel<T extends Rangbaar>(items: T[]): Bundel<T>[] {
   const uit: (Bundel<T> & { k: Kenmerk; redacties: Set<string> })[] = [];
-  const urls=new Map<string,number[]>(),woorden=new Map<string,number[]>();
+  const urls=new Map<string,number[]>(),woorden=new Map<string,number[]>(),gebeurtenissen=new Map<string,number>();
   const voeg=(index:Map<string,number[]>,sleutel:string,n:number)=>{const lijst=index.get(sleutel);if(lijst)lijst.push(n);else index.set(sleutel,[n]);};
   for (const i of items) {
     const k = kenmerk(i);
     const r = redactie(i);
     const kandidaten=new Set(urls.get(k.url)??[]);
     for(const w of k.woorden)for(const n of woorden.get(w)??[])kandidaten.add(n);
-    const nr=[...kandidaten].sort((a,b)=>a-b).find(n=>!uit[n].redacties.has(r)&&gelijk(uit[n].k,k));
+    const nr=i.gebeurtenis ? gebeurtenissen.get(i.gebeurtenis) : [...kandidaten].sort((a,b)=>a-b).find(n=>!uit[n].hoofd.gebeurtenis&&!uit[n].redacties.has(r)&&gelijk(uit[n].k,k));
     if (nr!==undefined) { const b=uit[nr]; b.ook.push(i); b.redacties.add(r); }
-    else {const n=uit.length;uit.push({ hoofd:i,ook:[],k,redacties:new Set([r]) });voeg(urls,k.url,n);for(const w of k.woorden)voeg(woorden,w,n);}
+    else {const n=uit.length;uit.push({ hoofd:i,ook:[],k,redacties:new Set([r]) });if(i.gebeurtenis)gebeurtenissen.set(i.gebeurtenis,n);else {voeg(urls,k.url,n);for(const w of k.woorden)voeg(woorden,w,n);}}
   }
   return uit.map(({ hoofd, ook }) => ({ hoofd, ook }));
 }

@@ -213,11 +213,14 @@ async function VandaagNieuws({ z, gebruiker, nu }: { z: Awaited<Zoek>; gebruiker
     ]);
     return { lokaal, landelijk:landelijk.filter(v=>!lokaal.some(l=>l.id===v.id)) };
   }).catch(e=>{console.error('VandaagVerkeer',e);return null;});
-  const [instellingen, vorigBezoek, secties, snel, {regels,inhoud,profiel,opties}] = await Promise.all([
+  const [instellingen, vorigBezoek, secties, snel, {regels,inhoud,profiel,opties}, leesRijen] = await Promise.all([
     instellingenLaden, bezoek(gebruiker), sectiesVan(gebruiker), snelkoppelingenVoor(gebruiker,'vandaag'), context,
+    pool().query('SELECT gebeurtenis,versie FROM nz_gebeurtenis_leesstatus WHERE gebruiker=$1',[gebruiker]).catch(()=>({rows:[]})),
   ]);
   const contextKlaar=performance.now();
   const [meerId, meerN] = (z.meer ?? '').split(':');
+  const gelezen = new Map<string,number>(leesRijen.rows.map(r=>[String(r.gebeurtenis),Number(r.versie)]));
+  const sleutelVan=(i:Item)=>i.gebeurtenis ? `g-${i.gebeurtenis}` : i.id;
   const getoond = new Set<string>();
   const relevant = instellingen.sortering === 'relevant';
   const chronologisch = instellingen.sortering === 'nieuwste';
@@ -249,7 +252,7 @@ async function VandaagNieuws({ z, gebruiker, nu }: { z: Awaited<Zoek>; gebruiker
   const blokken = zichtbaar.map((s) => {
     const n = meerId === s.id ? Math.min(60, Number(meerN) || s.aantal) : s.aantal;
     const past = perCategorie ? (i: Item) => rubriekVan(i) === s.id.slice('rubriek-'.length) : filterVoor(s);
-    const kandidaten = kaarten(recent(inhoud.items.filter((i) => past(i) && !getoond.has(i.id)), nu, s.soort === 'volgen' ? 24 * 7 : UREN, n * 3), regels, nu, { ...opties, chronologisch });
+    const kandidaten = kaarten(recent(inhoud.items.filter((i) => past(i) && !getoond.has(sleutelVan(i))), nu, s.soort === 'volgen' ? 24 * 7 : UREN, n * 3), regels, nu, { ...opties, chronologisch });
     let lijst: Kaart[];
     let ontdekking: Kaart | null = null;
     if (relevant) {
@@ -262,13 +265,14 @@ async function VandaagNieuws({ z, gebruiker, nu }: { z: Awaited<Zoek>; gebruiker
     // In Nieuwste mogen gevolgde berichten niet de algemene nieuwssecties leegtrekken.
     // Een artikel kan dus onder Volgen én onder zijn geografische nieuwsrubriek staan.
     if (!(chronologisch && s.soort === 'volgen')) {
-      for (const k of lijst) for (const i of [k.item, ...k.ook]) getoond.add(i.id);
+      for (const k of lijst) for (const i of [k.item, ...k.ook]) getoond.add(i.gebeurtenis ? `g-${i.gebeurtenis}` : i.id);
     }
     return { s, lijst, meer: kandidaten.length > lijst.length, n, ontdekking };
   });
   const klaar=performance.now();
   if(klaar-start>500)console.info('[nz-perf] vandaag',JSON.stringify({context_ms:Math.round(contextKlaar-start),selectie_ms:Math.round(klaar-contextKlaar),totaal_ms:Math.round(klaar-start)}));
-  const nieuw = vorigBezoek ? inhoud.items.filter((i) => new Date(i.gepubliceerd) > vorigBezoek).length : 0;
+  const nieuw = vorigBezoek ? new Set(inhoud.items.filter(i=>new Date(i.gepubliceerd)>vorigBezoek&&(!i.gebeurtenis||(gelezen.get(i.gebeurtenis)??-1)<(i.gebeurtenisVersie??0))).map(sleutelVan)).size : 0;
+  const gemist = vorigBezoek ? top(kaarten(inhoud.items.filter(i=>i.gebeurtenis&&(i.belang>=2.5||i.breaking)&&new Date(i.gepubliceerd)<=vorigBezoek&&new Date(i.gepubliceerd)>new Date(nu.getTime()-7*86400000)&&!getoond.has(sleutelVan(i))&&(gelezen.get(i.gebeurtenis)??-1)<(i.gebeurtenisVersie??0)),regels,nu,opties),5) : [];
 
   return (
     <>
@@ -305,13 +309,14 @@ async function VandaagNieuws({ z, gebruiker, nu }: { z: Awaited<Zoek>; gebruiker
             {lijst.map((k) => (
               <BerichtKaart key={k.item.id} item={k.item} ook={k.ook} b={k.b} p={k.p} bevestiging={k.bevestiging} reden={k === ontdekking ? 'Ontdekking: buiten je interesses' : reden(k, inhoud)}
                 inhoud={inhoud} regels={regels} nieuwSinds={vorigBezoek} compact toonCategorie snel={snel} scherm="vandaag" afbeeldingen={instellingen.afbeeldingen}
-                lijnen={profiel.verhaallijnen.get(k.item.id)} />
+                gelezen={k.item.gebeurtenis && k.item.gebeurtenisVersie != null ? (gelezen.get(k.item.gebeurtenis) ?? -1) >= k.item.gebeurtenisVersie : undefined} lijnen={profiel.verhaallijnen.get(k.item.id)} />
             ))}
             {meer && <p className="meer-laden"><Link className="knop knop-klein knop-zacht" scroll={false} replace href={`/?${perCategorie ? 'indeling=categorie&' : ''}meer=${s.id}:${n + s.aantal}#sectie-${s.id}`}>Meer laden</Link></p>}
           </KlapSectie>
         );
       })}
       {perCategorie && blokken.every(b => b.lijst.length === 0) && <p className="leeg">Geen recente berichten beschikbaar.</p>}
+      {gemist.length>0 && <details className="sectie blok"><summary><strong>Gemist belangrijk nieuws ({gemist.length})</strong></summary>{gemist.map(k=><BerichtKaart key={k.item.id} item={k.item} ook={k.ook} inhoud={inhoud} regels={regels} compact gelezen={false}/>)}</details>}
       <p className="vandaag-alles"><Link className="knop knop-zacht" href="/zoeken">Alles van deze week <Icoon naam="verder" grootte={16} /></Link></p>
       <p className="zacht vandaag-voet"><Link prefetch={false} href="/instellingen/secties">Secties aanpassen</Link> · <Link prefetch={false} href="/volgen">Volgen</Link></p>
     </>

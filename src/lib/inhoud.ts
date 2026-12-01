@@ -10,6 +10,8 @@ export const DATA_MAP = path.join(process.cwd(), 'data', 'mvp');
 export type Item = {
   id: string;
   verhaal?: string;
+  gebeurtenis?: string;
+  gebeurtenisVersie?: number;
   titel: string;
   bron: string;
   uitgever?: string; // feeds van dezelfde redactie (NOS, NOS Sport) tellen als één bron

@@ -23,7 +23,7 @@ export async function bewaarKandidaten(db, { ontdekking: o, keuzes, gebruiker, g
     const url = String(k.config?.url ?? '');
     const homepage = o.invoer?.url && domeinVan(o.invoer.url) === domeinVan(url) ? o.invoer.url : `https://${o.organisatie?.domein ?? domeinVan(url)}`;
     const uitgever = await uitgeverVoor(db, { url: homepage, naam: o.organisatie?.naam || domeinVan(url), land: o.organisatie?.land ?? null, taal: o.organisatie?.taal ?? null, via: 'bron-toevoegen' });
-    if (uitgever && goedkeuren && uitgever.status !== 'goedgekeurd') {
+    if (uitgever && goedkeuren && !k.config?.uitgever_per_artikel && uitgever.status !== 'goedgekeurd') {
       await db.query(`UPDATE nz_uitgevers SET status = 'goedgekeurd', besluit_bron = 'beheerder', besluit_door = $2, besluit_at = now() WHERE id = $1`, [uitgever.id, gebruiker]);
     }
     const inhoudtype = PASSEND[k.inhoudtype] ? k.inhoudtype : 'nieuws';

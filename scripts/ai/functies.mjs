@@ -1,3 +1,4 @@
+import { financeInhoudHash } from '../../src/lib/finance-inhoud.mjs';
 // De tien AI-functies. Elke functie bereidt eerst voor met eigen gegevens (en regels waar dat kan) en verwerkt
 // daarna de gecontroleerde uitvoer. Alleen goedgekeurde uitgevers dienen als bewijs; links uit webzoeken gaan
 // door de bronpoort. Niets uit het model wordt opgeslagen zonder validatie.
@@ -313,7 +314,14 @@ const leesArtikel = (url) => haalArtikelTekst(url, (u, o = {}) => veiligOphalen(
 /** Eén onderwerp uit meerdere artikelen (verschillende bronnen): wat melden ze samen, en waar verschillen ze. */
 async function bundelVoorbereiden(db, taak) {
   const ids = lijst(taak.invoer?.artikelen, 6).map((x) => Number(String(x).replace('feed-', ''))).filter((n) => Number.isInteger(n) && n > 0);
-  const sleutel = [...ids].sort((a, b) => a - b).join(',');
+  let sleutel = [...ids].sort((a, b) => a - b).join(',');
+  const versieSleutel = String(taak.invoer?.gebeurtenisSleutel ?? '');
+  const match = /^g:(\d+):([a-f0-9]{64})$/.exec(versieSleutel);
+  if (match) {
+    const geldig = (await db.query(`SELECT g.id FROM nz_gebeurtenissen g JOIN nz_gebeurtenis_artikelen m ON m.gebeurtenis=g.id WHERE g.id=$1 AND g.inhoud_hash=$2 AND m.artikel=ANY($3::bigint[]) GROUP BY g.id HAVING count(*)=$4`,[match[1],match[2],ids,ids.length])).rows[0];
+    if (!geldig) return { klaar: { overgeslagen: 'gebeurtenis gewijzigd; volgende ronde gebruikt nieuwe versie' } };
+    sleutel = versieSleutel;
+  }
   const bestaand = (await db.query(`SELECT samenvatting FROM nz_bundel_samenvattingen WHERE sleutel = $1`, [sleutel])).rows[0];
   if (bestaand) return { klaar: { samenvatting: bestaand.samenvatting, cache: true } };
   const { rows } = await db.query(`${ARTIKEL_SQL} AND f.id = ANY($1) ORDER BY f.gepubliceerd`, [ids]);
@@ -334,14 +342,14 @@ async function financeSamenvattingVoorbereiden(db, taak) {
   const sleutel = String(invoer?.sleutel ?? '').slice(0, 100);
   if (!/^(algemeen|index|instrument|fonds):[a-z0-9.^=-]{1,60}$/.test(sleutel)) return { klaar: { overgeslagen: 'ongeldige finance-scope' } };
   const ids = lijst(invoer.artikelen, 12).map(Number).filter((n) => Number.isInteger(n) && n > 0);
-  const huidige = (await db.query('SELECT artikelen, samenvatting FROM nz_finance_nieuws WHERE sleutel = $1', [sleutel])).rows[0];
-  if (!huidige || huidige.artikelen.map(Number).join(',') !== ids.join(',')) return { klaar: { overgeslagen: 'achterhaalde artikelset' } };
+  const huidige = (await db.query('SELECT artikelen, samenvatting, inhoud_hash FROM nz_finance_nieuws WHERE sleutel = $1', [sleutel])).rows[0];
+  if (!huidige || !invoer.inhoudHash || huidige.inhoud_hash !== invoer.inhoudHash || huidige.artikelen.map(Number).join(',') !== ids.join(',')) return { klaar: { overgeslagen: 'achterhaalde artikelset' } };
   if (huidige.samenvatting) return { klaar: { samenvatting: huidige.samenvatting, cache: true } };
   const { rows } = await db.query(`${ARTIKEL_SQL} AND f.id = ANY($1::bigint[]) ORDER BY f.gepubliceerd DESC`, [ids]);
-  if (!rows.length) return { klaar: { overgeslagen: 'geen goedgekeurde nieuwsartikelen' } };
+  if (!rows.length || financeInhoudHash(rows)!==invoer.inhoudHash) return { klaar: { overgeslagen: 'nieuwsinhoud gewijzigd of niet meer goedgekeurd' } };
   return {
     prompt: `Financieel nieuws over ${ommuur(invoer.naam, 150)}. Vat de nieuwe, controleerbare feiten samen in 3 tot 5 zinnen. Noem waar de bronberichten uiteenlopen of slechts één bron een claim heeft. Veronderstel nooit dat een nieuwsfeit de koers heeft veroorzaakt. Citeer bronnen niet via verzonnen URL's. Als er te weinig informatie is, zeg dat.\n\n${rows.map((a, n) => artikelRegel(a, n + 1)).join('\n')}`,
-    context: { finance: sleutel, artikelen: ids },
+    context: { finance: sleutel, artikelen: ids, inhoudHash: invoer.inhoudHash },
   };
 }
 
@@ -369,7 +377,7 @@ const samenvatting = {
       const sam = tekst(json.samenvatting, 1600);
       if (!sam) throw new Error('Lege financiële samenvatting.');
       await db.query(`UPDATE nz_finance_nieuws SET samenvatting = $2, model = $3, samengevat_at = now()
-        WHERE sleutel = $1 AND artikelen = $4::bigint[]`, [context.finance, sam, config.model, context.artikelen]);
+        WHERE sleutel = $1 AND artikelen = $4::bigint[] AND inhoud_hash=$5`, [context.finance, sam, config.model, context.artikelen, context.inhoudHash]);
       return { finance: context.finance, samenvatting: sam };
     }
     if (context.bundel) {
@@ -377,7 +385,7 @@ const samenvatting = {
       if (!b) throw new Error('Lege samenvatting.');
       await db.query(
         `INSERT INTO nz_bundel_samenvattingen (sleutel, artikelen, samenvatting, basis, model) VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (sleutel) DO UPDATE SET samenvatting = EXCLUDED.samenvatting, basis = EXCLUDED.basis, model = EXCLUDED.model, aangemaakt_at = now()`,
+         ON CONFLICT (sleutel) DO UPDATE SET artikelen = EXCLUDED.artikelen, samenvatting = EXCLUDED.samenvatting, basis = EXCLUDED.basis, model = EXCLUDED.model, aangemaakt_at = now()`,
         [context.bundel, context.artikelen, b, context.basis, config.model],
       );
       return { samenvatting: b, basis: context.basis, artikelen: context.artikelen.length };

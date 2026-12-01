@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.0] – 30 november 2026: News Engine (releasekandidaat, niet uitgerold)
+
+- Permanente gebeurtenissen, lokale clustering en optionele embeddings, versies, extractieve kernzinnen, lezen/bewaren per gebeurtenis.
+- Archiefzoeken, bronplanning, bronbijdragen, OPML en optionele RSSHub/RSS-Bridge-ontdekking.
+- Finance-inhoudscache en sectorrelaties; offline leeskopie en synchronisatie van lees-/bewaaracties.
+- Migraties 0022–0029; volledige CI, database- en Androidcontrole vereist. Zie [NEWS_ENGINE](docs/NEWS_ENGINE.md).
+
+
 ## [0.5.0] – 28 november 2026: bronnen, agenda op echte data, AI Control Center
 
 Niet uitgerold. Migraties `0009_bronnen_agenda_rls.sql` en `0010_sortering_belang.sql` draaien bij de deploy. Zie [DEPLOYMENT](docs/DEPLOYMENT.md#050).

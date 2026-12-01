@@ -29,11 +29,12 @@ const lijst = (v: string | string[] | undefined) => (Array.isArray(v) ? v : v ? 
 
 export default async function Zoeken({ searchParams }: { searchParams: Zoek }) {
   const p = await searchParams;
-  const { gebruiker, regels, inhoud, opties } = await paginaContext();
+  const zoekterm = (een(p.q) ?? '').trim().slice(0, 100);
+  const { gebruiker, regels, inhoud, opties } = await paginaContext(zoekterm);
   const [vers, instellingen, vorigBezoek] = await Promise.all([versheid(), instellingenVan(gebruiker.id), bezoek(gebruiker.id)]);
   const nu = new Date();
 
-  const q = (een(p.q) ?? '').trim().slice(0, 100);
+  const q = zoekterm;
   // Zoeken is een zwak signaal voor de personalisatie (begrensd; zie src/lib/persoonlijk.ts).
   if (q.length >= 3) await pool().query(`INSERT INTO nz_signalen (gebruiker, soort, scope, doel) VALUES ($1, 'zoek', 'term', $2)`, [gebruiker.id, q.slice(0, 80)]).catch(() => {});
   const rWaarde = een(p.r);
@@ -70,7 +71,7 @@ export default async function Zoeken({ searchParams }: { searchParams: Zoek }) {
     const woorden = zonderAccenten(q).toLowerCase().split(/\s+/);
     items = items.filter((i) => {
       const t = zonderAccenten(`${i.titel} ${i.samenvatting} ${i.nieuw ?? ''} ${inhoud.verhalen.get(i.verhaal ?? '')?.titel ?? ''}`).toLowerCase();
-      return woorden.every((w) => t.includes(w));
+      return i.herkomst === 'feed' || woorden.every((w) => t.includes(w));
     });
   }
 
@@ -92,7 +93,7 @@ export default async function Zoeken({ searchParams }: { searchParams: Zoek }) {
 
   return (
     <main className="pagina met-zoekdock">
-      <Kop titel="Zoeken" sub="In al het nieuws van de afgelopen week" versheid={vers} />
+      <Kop titel="Zoeken" sub={q ? "In het bewaarde nieuwsarchief" : "In al het nieuws van de afgelopen week"} versheid={vers} />
       <nav className="segmenten" aria-label="Kies overzicht">
         {Object.entries(REIKWIJDTE).map(([k, naam]) => (
           <Link prefetch={false} key={k} href={url({ r: k, gebied: k === 'lokaal' ? gebied.id : undefined, bron: undefined, n: undefined })} aria-current={k === r ? 'page' : undefined}>{naam}</Link>

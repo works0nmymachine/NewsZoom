@@ -5,11 +5,11 @@ import { regelsVan } from './regels';
 import { vereisGebruiker } from './sessie';
 
 /** Wat bijna elke pagina nodig heeft: ingelogde gebruiker, regels, inhoud en het persoonlijke profiel. */
-export async function paginaContext() {
+export async function paginaContext(zoekterm = '') {
   const begin=performance.now();
   const gebruiker = await vereisGebruiker();
   const sessie=performance.now();
-  const [regels, inhoud] = await Promise.all([regelsVan(gebruiker.id), inhoudMetFeeds()]);
+  const [regels, inhoud] = await Promise.all([regelsVan(gebruiker.id), inhoudMetFeeds(zoekterm)]);
   const geladen=performance.now();
   const profiel = await profielVan(gebruiker.id, inhoud);
   const klaar=performance.now();

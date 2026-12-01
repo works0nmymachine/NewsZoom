@@ -14,6 +14,8 @@ import { zetInWachtrij } from '../../scripts/ai/wachtrij.mjs';
 import { veiligOphalen } from '../../scripts/veilig-ophalen.mjs';
 import { ontdekkingVan } from '@/lib/bronbeheer';
 import { pool } from '@/lib/db';
+import { ontdekBridges } from '../../scripts/bronnen/bridges.mjs';
+import { leesOpml } from '@/lib/opml.mjs';
 import { vereisBeheerder, vereisGebruiker } from '@/lib/sessie';
 
 const UA = 'Mozilla/5.0 (compatible; NewsZoom/0.5; +https://newszoom.craftstudio.work)';
@@ -90,7 +92,7 @@ export async function ontdekkingOpslaan(form: FormData) {
   const g = await vereisGebruiker();
   const id = Number(form.get('id'));
   const o = await ontdekkingVan(id);
-  if (!o) throw new Error('Onbekende ontdekking');
+  if (!o || (o.gebruiker && o.gebruiker !== g.id && g.rol !== 'beheerder')) throw new Error('Onbekende ontdekking');
   const gekozen = o.kandidaten.filter((k) => form.get(`kies_${k.id}`) === 'on' && (k.status === 'werkt' || k.status === 'leeg' || k.status === 'key-nodig'));
   if (!gekozen.length) redirect(`/bronnen/ontdekking/${id}?fout=niets`);
   const goedkeuren = g.rol === 'beheerder' && form.get('goedkeuren') === 'on';
@@ -211,7 +213,7 @@ export async function suggestieToevoegen(form: FormData) {
   const o = await pool().query(`INSERT INTO nz_bronontdekkingen (gebruiker, invoer) VALUES ($1, $2) RETURNING id`, [g.id, invoer]);
   const oid = Number(o.rows[0].id);
   try {
-    const r = await ontdek(invoer, await bronCtx());
+    const r = s.herkomst==='bridge' ? {organisatie:{naam:s.naam},kandidaten:[{id:'k1',...(await testKandidaat({naam:s.naam,connector:'rss',inhoudtype:'nieuws',config:{url:s.url,uitgever_per_artikel:true}},await bronCtx()))}],meldingen:['Uitgevers worden per oorspronkelijk artikel beoordeeld.']} : await ontdek(invoer, await bronCtx());
     await pool().query(`UPDATE nz_bronontdekkingen SET status = 'klaar', organisatie = $2, kandidaten = $3, meldingen = $4, bijgewerkt_at = now() WHERE id = $1`,
       [oid, r.organisatie, JSON.stringify(r.kandidaten), JSON.stringify(r.meldingen)]);
   } catch (e) {
@@ -230,4 +232,29 @@ export async function suggestieBesluit(form: FormData) {
   const r = await pool().query(`UPDATE nz_bronsuggesties SET status = $2, besluit_at = now() WHERE id = $1 RETURNING inhoudtype`, [id, status]);
   revalidatePath('/bronnen/voorstellen');
   redirect(`/bronnen/voorstellen?type=${r.rows[0]?.inhoudtype ?? 'evenementen'}`);
+}
+
+/** Importeer uitsluitend voorstellen; geen automatische goedkeuring, geen netwerkaanvragen. */
+export async function opmlImporteren(form: FormData) {
+  await vereisBeheerder();
+  const bestand=form.get('bestand');
+  if(!(bestand instanceof File)||bestand.size>500000) redirect('/bronnen/nieuw?soort=nieuws&opml=fout');
+  let feeds: {naam:string;url:string}[];
+  try { feeds=leesOpml(await bestand.text()); } catch { redirect('/bronnen/nieuw?soort=nieuws&opml=fout'); }
+  let n=0;
+  for(const f of feeds){
+    const r=await pool().query(`INSERT INTO nz_bronsuggesties(inhoudtype,naam,url,waarom,herkomst,test) SELECT 'nieuws',$1,$2,'Geïmporteerd via OPML; nog te testen','opml','{"status":"bekend"}'::jsonb WHERE NOT EXISTS(SELECT 1 FROM nz_feedbronnen WHERE feed_url=$2) ON CONFLICT(inhoudtype,url) DO NOTHING`,[f.naam,f.url]);
+    n+=r.rowCount??0;
+  }
+  revalidatePath('/bronnen/voorstellen');
+  redirect('/bronnen/voorstellen?type=nieuws&opml='+n);
+}
+
+export async function bridgeZoeken(form:FormData){
+ await vereisBeheerder();
+ let resultaat;
+ try{resultaat=await ontdekBridges(pool(),String(form.get('zoek')??''));}
+ catch{redirect('/bronnen/voorstellen?type=nieuws&bridge=fout');}
+ revalidatePath('/bronnen/voorstellen');
+ redirect('/bronnen/voorstellen?type=nieuws&bridge='+resultaat.nieuw+(resultaat.fouten.length?'&bridgefout=1':''));
 }

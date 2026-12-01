@@ -35,8 +35,10 @@ jobs:
       - name: Schema's zoals op de server
         run: |
           psql "$DATABASE_URL" -c "CREATE SCHEMA IF NOT EXISTS newszoom; CREATE SCHEMA IF NOT EXISTS newszoom_jobs; ALTER ROLE newszoom SET search_path = newszoom, public;"
-      - name: "Migraties (twee keer: idempotent)"
+      - name: Migraties (twee keer: idempotent)
         run: node scripts/migrate.mjs && node scripts/migrate.mjs
+      - name: News Engine integratie (lege testdatabase)
+        run: node scripts/check-news-engine.mjs
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test

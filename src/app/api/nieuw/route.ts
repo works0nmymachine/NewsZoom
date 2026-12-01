@@ -18,9 +18,10 @@ export async function GET(request: Request) {
   if(!geldig)return Response.json({nu:new Date().toISOString(),aantal:0},{headers:{'Cache-Control':'no-store'}});
   try {
     const { rows } = await pool().query(
-      `SELECT now() AS nu, count(DISTINCT coalesce(b.uitgever,b.id)||'|'||lower(i.titel)) AS aantal
+      `SELECT now() AS nu, count(DISTINCT coalesce('g:'||m.gebeurtenis::text,'a:'||coalesce(b.uitgever,b.id)||'|'||lower(i.titel))) AS aantal
        FROM nz_feeditems i JOIN nz_feedbronnen b ON b.id=i.bron AND b.actief
        JOIN nz_uitgevers u ON u.id=i.uitgever_id AND u.status='goedgekeurd'
+       LEFT JOIN nz_gebeurtenis_artikelen m ON m.artikel=i.id
        WHERE i.opgehaald_at>$1::timestamptz AND i.gepubliceerd>now()-interval '1 day'
          AND ($3::text IS NULL OR b.reikwijdte=$3)
          AND NOT EXISTS(SELECT 1 FROM nz_filterregels f WHERE f.gebruiker=$2 AND f.doel_soort='bron' AND f.doel_id=b.id AND f.actie='verbergen')`,

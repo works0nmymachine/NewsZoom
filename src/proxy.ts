@@ -29,5 +29,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!api/health|_next/|icons/|icon.png|apple-icon.png|favicon.ico|manifest.webmanifest).*)'],
+  matcher: ['/((?!api/health|offline\\.html|offline\\.js|offline-sw\\.js|offline-sync\\.js|_next/|icons/|icon.png|apple-icon.png|favicon.ico|manifest.webmanifest).*)'],
 };

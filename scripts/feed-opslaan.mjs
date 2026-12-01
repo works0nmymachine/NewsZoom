@@ -1,6 +1,7 @@
 // Slaat artikelen op uit alle adapters (RSS, GDELT, Bron toevoegen) in één genormaliseerde vorm:
 // canonieke URL, uitgever, taal, kopsleutel. Hetzelfde adres van een andere feed wordt niet nog eens opgeslagen;
 // een overgenomen kop van een andere uitgever wordt als syndicatie gemarkeerd (geen onafhankelijke bevestiging).
+import { bijnaKopie } from '../src/lib/news-engine.mjs';
 import { canoniekeUrl, titelSleutel } from './nieuws/normaliseer.mjs';
 
 /**
@@ -10,7 +11,14 @@ import { canoniekeUrl, titelSleutel } from './nieuws/normaliseer.mjs';
  * @param {{ uitgever_id?: number | null, taal?: string | null, adapter?: string }} [opties]
  * @returns {Promise<number>} aantal nieuwe artikelen
  */
-export async function slaItemsOp(db, bron, items, { uitgever_id = null, taal = null, adapter = 'rss' } = {}) {
+export async function slaItemsOp(db, bron, items, opties = {}) {
+  // Network I/O is parallel; serialize canonical identity writes across worker processes.
+  if (typeof db.totalCount !== 'number' || typeof db.connect !== 'function') return slaItemsInTransactie(db, bron, items, opties);
+  const c=await db.connect();
+  try { await c.query('BEGIN'); await c.query("SELECT pg_advisory_xact_lock(hashtext('nz_feeditems_ingest'))"); const n=await slaItemsInTransactie(c,bron,items,opties); await c.query('COMMIT'); return n; }
+  catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+}
+async function slaItemsInTransactie(db, bron, items, { uitgever_id = null, taal = null, adapter = 'rss' } = {}) {
   let nieuw = 0;
   for (const i of items) {
     const canoniek = i.canonieke_url ?? canoniekeUrl(i.url) ?? i.url;
@@ -30,6 +38,7 @@ export async function slaItemsOp(db, bron, items, { uitgever_id = null, taal = n
          categorieen = EXCLUDED.categorieen, titel_sleutel = EXCLUDED.titel_sleutel, bestemmingen = COALESCE(EXCLUDED.bestemmingen, nz_feeditems.bestemmingen), gewijzigd_at = now()
        WHERE nz_feeditems.titel IS DISTINCT FROM EXCLUDED.titel OR nz_feeditems.samenvatting IS DISTINCT FROM EXCLUDED.samenvatting
          OR nz_feeditems.afbeelding IS DISTINCT FROM EXCLUDED.afbeelding OR nz_feeditems.categorieen IS DISTINCT FROM EXCLUDED.categorieen
+         OR nz_feeditems.url IS DISTINCT FROM EXCLUDED.url OR (EXCLUDED.bestemmingen IS NOT NULL AND nz_feeditems.bestemmingen IS DISTINCT FROM EXCLUDED.bestemmingen)
        RETURNING id, (xmax = 0) AS ingevoegd`,
       [bron, String(i.guid ?? i.extern_id ?? canoniek).slice(0, 500), String(i.url).slice(0, 1000), i.titel, i.samenvatting ?? '', i.gepubliceerd,
         i.afbeelding ?? null, i.categorieen ?? [], adapter, i.extern_id ?? null, String(canoniek).slice(0, 1000), i.uitgever_id ?? uitgever_id,
@@ -47,6 +56,12 @@ export async function slaItemsOp(db, bron, items, { uitgever_id = null, taal = n
          WHERE id = $1`,
         [r.id, sleutel, i.uitgever_id ?? uitgever_id, i.gepubliceerd],
       );
+    }
+    // Alleen bijna letterlijk overgenomen langere feedtekst; geen clustering als bewijs voor syndicatie.
+    if(String(i.samenvatting??'').length>=140){
+      const kandidaten=(await db.query(`SELECT id,samenvatting FROM nz_feeditems WHERE id<>$1 AND uitgever_id IS DISTINCT FROM $2 AND syndicatie_van IS NULL AND gepubliceerd BETWEEN $3::timestamptz-interval '48 hours' AND $3::timestamptz AND length(samenvatting)>=140 ORDER BY gepubliceerd DESC LIMIT 300`,[r.id,i.uitgever_id??uitgever_id,i.gepubliceerd])).rows;
+      const kopie=kandidaten.find(k=>bijnaKopie(k.samenvatting,i.samenvatting));
+      if(kopie)await db.query('UPDATE nz_feeditems SET syndicatie_van=$2 WHERE id=$1 AND syndicatie_van IS NULL',[r.id,kopie.id]);
     }
   }
   return nieuw;

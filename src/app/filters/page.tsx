@@ -24,6 +24,7 @@ export default async function Filters({ searchParams }: { searchParams: Promise<
   const sectie: Sectie = z.sectie && z.sectie in SECTIES ? (z.sectie as Sectie) : 'nieuws';
   const { gebruiker, regels, inhoud, profiel } = await paginaContext();
   const naam = naamVoor(inhoud);
+  const norm=(s:string)=>s.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();
   // "Niet interessant" en verbergen per scope samengevat; herstellen trekt alle signalen voor die scope in.
   const afwijzingen = new Map<string, { scope: string; doel: string; n: number; soort: string }>();
   for (const s of profiel.signalen.filter((x) => (x.soort === 'niet_interessant' || x.soort === 'verbergen') && x.scope !== 'artikel')) {
@@ -81,7 +82,7 @@ export default async function Filters({ searchParams }: { searchParams: Promise<
               <li key={`${v.scope}${v.doel}`}>
                 <form action={voorkeurAanpassen} className="regelrij">
                   <input type="hidden" name="scope" value={v.scope} /><input type="hidden" name="doel" value={v.doel} />
-                  <span className="regelrij-doel">{v.scope === 'term' ? `“${v.doel}”` : naam(v.scope, v.doel)} <span className="zacht">{v.bron === 'gebruiker' ? 'door jou' : v.bron === 'ai' ? 'geleerd' : ''}{v.uitleg ? ` · ${v.uitleg}` : ''}</span></span>
+                  <span className="regelrij-doel">{v.scope === 'term' ? `“${v.doel}”` : naam(v.scope, v.doel)} <span className="zacht">{v.bron === 'gebruiker' ? 'door jou' : v.bron === 'ai' ? 'geleerd' : ''}{v.uitleg ? ` · ${v.uitleg}` : ''} · {inhoud.items.filter(i=>v.scope==="onderwerp"?i.onderwerpen.includes(v.doel):v.scope==="uitgever"?i.bron===v.doel:norm(i.titel+" "+(i.samenvatting??"")).includes(norm(v.doel))).length} passende recente berichten</span></span>
                   <span className="regelrij-knoppen">
                     <select name="gewicht" defaultValue={String(Math.round(v.gewicht * 2) / 2)} aria-label="Gewicht">
                       <option value="1">Veel meer</option><option value="0.5">Meer</option><option value="0">Neutraal</option><option value="-0.5">Minder</option><option value="-1">Veel minder</option>
