@@ -286,13 +286,14 @@ const datex2 = {
       const alle = [];
       const bbox = config.bbox ?? null;
       // Bij een test (max gezet) stopt het lezen zodra er genoeg situaties zijn bekeken.
-      await leesStroom(r.stream, (m) => { if (binnenGebied(m, bbox, config.rijkswegen !== false)) alle.push(m); }, { gzip: /\.gz($|\?)/.test(config.url), max: config.max_lezen ?? Infinity });
+      await leesStroom(r.stream, (m) => { if (binnenGebied(m, bbox, config.rijkswegen !== false)) alle.push(m); }, { max: config.max_lezen ?? Infinity });
       return datex2.verwerk(alle, { ...config, bbox: null });
     }
     const r = await ctx.ophalen(config.url, { headers: KOP, binair: true, maxBytes: 30_000_000, timeoutMs: 60_000 });
     if (r.status !== 200) throw new Error(`HTTP ${r.status}`);
     const { gunzipSync } = await import('node:zlib');
-    const tekstXml = /\.gz($|\?)/.test(config.url) ? gunzipSync(r.body).toString('utf8') : r.body.toString('utf8');
+    const bytes = Buffer.from(r.body);
+    const tekstXml = (bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes, { maxOutputLength: 256_000_000 }) : bytes).toString('utf8');
     return datex2.verwerk(parseDatex(tekstXml), config);
   },
 };
