@@ -7,7 +7,8 @@ import { pool } from '@/lib/db';
 import { bronnenoverzicht } from '@/lib/bronnenoverzicht.mjs';
 import { itemOpId } from '@/lib/feeds';
 import type { Item } from '@/lib/inhoud';
-import { paginaContext } from '@/lib/pagina';
+import { vereisGebruiker } from '@/lib/sessie';
+import { regelsVan } from '@/lib/regels';
 import { kaarten } from '@/lib/selectie';
 import { padUit } from '@/lib/kruimels';
 import { wanneer, wanneerKort } from '@/lib/weergave';
@@ -26,10 +27,10 @@ export default async function Bericht({ params, searchParams }: { params: Promis
   const [{ id: ruw }, z] = await Promise.all([params, searchParams]);
   const meegegeven = padUit(z.k);
   const id = decodeURIComponent(ruw).slice(0, 200);
-  const { regels, inhoud } = await paginaContext();
-  const r = await itemOpId(id);
+  const gebruiker=await vereisGebruiker();
+  const [regels,r]=await Promise.all([regelsVan(gebruiker.id),itemOpId(id)]);
   if (!r) notFound();
-  const { item } = r;
+  const { item,inhoud } = r;
   const naamVan = (i: Item) => inhoud.bronnen.get(i.bron)?.naam ?? i.uitgever ?? i.bron;
   const verhaal = item.verhaal ? inhoud.verhalen.get(item.verhaal) : undefined;
   const categorie = item.onderwerpen[0] ? inhoud.onderwerpen.get(item.onderwerpen[0])?.naam : undefined;
@@ -75,13 +76,15 @@ export default async function Bericht({ params, searchParams }: { params: Promis
   let taak: { status: string; fout: string | null } | null = null;
   if (meer && ids.length >= 2) {
     const sleutel = ids.map(Number).sort((a, b) => a - b).join(',');
-    const rij = (await pool().query(`SELECT samenvatting, basis FROM nz_bundel_samenvattingen WHERE sleutel = $1`, [sleutel]).catch(() => ({ rows: [] }))).rows[0];
+    const [sam,job]=await Promise.all([pool().query(`SELECT samenvatting, basis FROM nz_bundel_samenvattingen WHERE sleutel = $1`, [sleutel]).catch(() => ({ rows: [] })),pool().query(`SELECT status, fout FROM nz_ai_taken WHERE taak = 'samenvatting' AND sleutel = $1`, [`bundel:${sleutel}`]).catch(() => ({ rows: [] }))]);
+    const rij=sam.rows[0];
     if (rij) samenvatting = { tekst: rij.samenvatting, basis: rij.basis };
-    taak = (await pool().query(`SELECT status, fout FROM nz_ai_taken WHERE taak = 'samenvatting' AND sleutel = $1`, [`bundel:${sleutel}`]).catch(() => ({ rows: [] }))).rows[0] ?? null;
+    taak=job.rows[0]??null;
   } else if (feedId(id)) {
-    const rij = (await pool().query(`SELECT samenvatting, bron->'samenvatting'->>'basis' AS basis FROM nz_artikel_analyse WHERE artikel = $1`, [feedId(id)]).catch(() => ({ rows: [] }))).rows[0];
+    const [sam,job]=await Promise.all([pool().query(`SELECT samenvatting, bron->'samenvatting'->>'basis' AS basis FROM nz_artikel_analyse WHERE artikel = $1`, [feedId(id)]).catch(() => ({ rows: [] })),pool().query(`SELECT status, fout FROM nz_ai_taken WHERE taak = 'samenvatting' AND sleutel = $1`, [id]).catch(() => ({ rows: [] }))]);
+    const rij=sam.rows[0];
     if (rij?.samenvatting) samenvatting = { tekst: rij.samenvatting, basis: rij.basis };
-    taak = (await pool().query(`SELECT status, fout FROM nz_ai_taken WHERE taak = 'samenvatting' AND sleutel = $1`, [id]).catch(() => ({ rows: [] }))).rows[0] ?? null;
+    taak=job.rows[0]??null;
   }
   const bezig = !samenvatting && (taak?.status === 'wachtend' || taak?.status === 'bezig');
   const origineel = (i: Item) => (i.herkomst === 'feed' ? `/a/${encodeURIComponent(i.id)}` : i.url);

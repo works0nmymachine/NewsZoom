@@ -95,7 +95,7 @@ export default async function Zoeken({ searchParams }: { searchParams: Zoek }) {
       <Kop titel="Zoeken" sub="In al het nieuws van de afgelopen week" versheid={vers} />
       <nav className="segmenten" aria-label="Kies overzicht">
         {Object.entries(REIKWIJDTE).map(([k, naam]) => (
-          <Link key={k} href={url({ r: k, gebied: k === 'lokaal' ? gebied.id : undefined, bron: undefined, n: undefined })} aria-current={k === r ? 'page' : undefined}>{naam}</Link>
+          <Link prefetch={false} key={k} href={url({ r: k, gebied: k === 'lokaal' ? gebied.id : undefined, bron: undefined, n: undefined })} aria-current={k === r ? 'page' : undefined}>{naam}</Link>
         ))}
       </nav>
       {r === 'lokaal' && (
@@ -139,7 +139,7 @@ export default async function Zoeken({ searchParams }: { searchParams: Zoek }) {
       )}
 
       {verborgen > 0 && (
-        <p className="zacht">{verborgen} {verborgen === 1 ? 'bericht' : 'berichten'} verborgen door je filters. <Link href={url({ weergave: 'breed' })}>Toon toch</Link></p>
+        <p className="zacht">{verborgen} {verborgen === 1 ? 'bericht' : 'berichten'} verborgen door je filters. <Link prefetch={false} href={url({ weergave: 'breed' })}>Toon toch</Link></p>
       )}
       {r === 'lokaal' && gebied.ouder && alles.length > 0 && alles.length < 5 && (
         <p className="melding"><strong>Beperkte dekking voor {gebied.naam}:</strong> {alles.length} {alles.length === 1 ? 'bericht noemt' : 'berichten noemen'} dit gebied. Wijkbronnen{gebied.wijkbronnen?.length ? ` zoals ${gebied.wijkbronnen.map((b) => inhoud.bronnen.get(b)?.naam ?? b).join(', ')}` : ''} worden nog niet automatisch gevolgd. <a href="#bronnen-gebied">Bron voorstellen</a></p>
@@ -228,7 +228,7 @@ function FilterFormulier({ r, gebied, q, breed, periode, onderwerpen, bron, soor
 }
 
 function LeegOverzicht({ lokaal, gebiedNaam, zoek, gefilterd }: { lokaal: boolean; gebiedNaam: string; zoek: string; gefilterd: boolean }) {
-  if (zoek) return <p className="leeg">Niets gevonden voor “{zoek}”. Probeer minder woorden, een andere periode of <strong>Alles</strong>. Mis je een onderwerp? <Link href="/mijn-nieuws#interesse">Interesse toevoegen</Link>.</p>;
+  if (zoek) return <p className="leeg">Niets gevonden voor “{zoek}”. Probeer minder woorden, een andere periode of <strong>Alles</strong>. Mis je een onderwerp? <Link prefetch={false} href="/mijn-nieuws#interesse">Interesse toevoegen</Link>.</p>;
   if (gefilterd) return <p className="leeg">Geen berichten met deze filters. Haal een filter weg.</p>;
   if (lokaal) return (
     <div className="leeg">

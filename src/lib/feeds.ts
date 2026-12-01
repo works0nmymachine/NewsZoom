@@ -236,7 +236,7 @@ export async function itemOpId(id: string): Promise<{ item: Item; inhoud: Sameng
   if (!m) return null;
   const { rows } = await pool().query(
     `SELECT f.id, f.bron, f.url, f.titel, f.samenvatting, f.gepubliceerd, f.afbeelding, b.soort, b.reikwijdte, b.gebied, b.onderwerpen, b.taal, b.uitgever
-     FROM nz_feeditems f JOIN nz_feedbronnen b ON b.id = f.bron WHERE f.id = $1`, [m[1]],
+     FROM nz_feeditems f JOIN nz_feedbronnen b ON b.id = f.bron AND b.actief JOIN nz_uitgevers u ON u.id=f.uitgever_id AND u.status='goedgekeurd' WHERE f.id = $1`, [m[1]],
   );
   const r = rows[0];
   if (!r) return null;

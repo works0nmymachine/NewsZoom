@@ -49,7 +49,6 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
       ORDER BY r.aangevraagd_at DESC LIMIT 1`, [gebruiker.id])
       .then((r) => r.rows[0] ?? null).catch(() => null),
   ]);
-  const {regels,inhoud,profiel,opties}=await context;
   const contextKlaar=performance.now();
   const nu = new Date();
   const [meerId, meerN] = (z.meer ?? '').split(':');
@@ -60,7 +59,8 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
   // Grote verkeersverstoringen in de buurt: zichtbaar zolang ze spelen, niet alleen op de dag van de aankondiging.
   const p = plaatsVan(gebied?.id);
   const plek = { naam: p.naam, lat: p.lat, lon: p.lon, straal_km: instellingen.straal_km };
-  const [verkeer, verkeerNl] = await Promise.all([
+  const [{regels,inhoud,profiel,opties},verkeer, verkeerNl] = await Promise.all([
+    context,
     gebied ? verkeerVoorVandaag(plek,nu) : Promise.resolve([]),
     verkeerVoorVandaag(plek, nu, 'vandaag-nederland'),
   ]);
@@ -117,7 +117,7 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
       {inhoud.liveFout && <p className="fout melding" role="alert">{inhoud.liveFout}</p>}
       {!instellingen.startKlaar && regels.length === 0 && (
         <div className="melding start-melding">
-          <strong>Stel je nieuws in.</strong> Kies onderwerpen en je gebied; duurt een minuut. <Link href="/start">Instellen</Link>
+          <strong>Stel je nieuws in.</strong> Kies onderwerpen en je gebied; duurt een minuut. <Link prefetch={false} href="/start">Instellen</Link>
         </div>
       )}
       <div className="vandaag-samenvatting">
@@ -151,11 +151,11 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
               const stad = gebied.ouder ?? gebied.id;
               const wijken = GEBIEDEN.filter((x) => x.id === stad || x.ouder === stad);
               return wijken.length > 1 ? (
-                <p className="filters-rij wijk-rij">{wijken.map((w) => <Link key={w.id} className="chip" href={`/zoeken?r=lokaal&gebied=${w.id}`}>{w.ouder ? w.naam.replace(/^Amsterdam[- ]/, '') : `Heel ${w.naam}`}</Link>)}</p>
+                <p className="filters-rij wijk-rij">{wijken.map((w) => <Link prefetch={false} key={w.id} className="chip" href={`/zoeken?r=lokaal&gebied=${w.id}`}>{w.ouder ? w.naam.replace(/^Amsterdam[- ]/, '') : `Heel ${w.naam}`}</Link>)}</p>
               ) : null;
             })()}
             {s.soort === 'lokaal' && verkeer.map((v) => <VerkeerKaart key={`v${v.id}`} v={v} compact />)}
-            {s.soort === 'lokaal' && verkeer.length > 0 && <p className="zacht"><Link href="/agenda">Alle verkeersinformatie</Link></p>}
+            {s.soort === 'lokaal' && verkeer.length > 0 && <p className="zacht"><Link prefetch={false} href="/agenda">Alle verkeersinformatie</Link></p>}
             {s.soort === 'nederland' && verkeerLand.map((v) => <VerkeerKaart key={`v${v.id}`} v={v} compact />)}
             {lijst.length === 0 && !(s.soort === 'lokaal' && verkeer.length) && !(s.soort === 'nederland' && verkeerLand.length) && <LeegSectie s={s} />}
             {lijst.map((k) => (
@@ -168,14 +168,14 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
         );
       })}
       <p className="vandaag-alles"><Link className="knop knop-zacht" href="/zoeken">Alles van deze week <Icoon naam="verder" grootte={16} /></Link></p>
-      <p className="zacht vandaag-voet"><Link href="/instellingen/secties">Secties aanpassen</Link> · <Link href="/volgen">Volgen</Link></p>
+      <p className="zacht vandaag-voet"><Link prefetch={false} href="/instellingen/secties">Secties aanpassen</Link> · <Link prefetch={false} href="/volgen">Volgen</Link></p>
     </main>
   );
 }
 
 function LeegSectie({ s }: { s: Sectie }) {
-  if (s.soort === 'volgen') return <p className="leeg">Je volgt nog niets. <Link href="/volgen">Volg een verhaal of interesse</Link>.</p>;
-  if (s.soort === 'interesses') return <p className="leeg">Nog niets. Kies bij een bericht ⋯ → <strong>Meer</strong> of <strong>Interessant</strong>, of <Link href="/start">kies onderwerpen</Link>.</p>;
+  if (s.soort === 'volgen') return <p className="leeg">Je volgt nog niets. <Link prefetch={false} href="/volgen">Volg een verhaal of interesse</Link>.</p>;
+  if (s.soort === 'interesses') return <p className="leeg">Nog niets. Kies bij een bericht ⋯ → <strong>Meer</strong> of <strong>Interessant</strong>, of <Link prefetch={false} href="/start">kies onderwerpen</Link>.</p>;
   if (s.soort === 'eigen') return <p className="leeg">Geen recente berichten voor deze sectie.</p>;
   return <p className="leeg">Geen recente berichten.</p>;
 }
@@ -205,7 +205,7 @@ function SectiePaneel({ s, bekend }: { s: Sectie; bekend: string[] }) {
           <p className="zacht">Gebruikt door Persoonlijke relevantie en Scan met AI, binnen de vaste regels.</p>
         </details>
       </BewaarFormulier>
-      <p className="paneel-links"><Link href="/instellingen/secties">Alle secties</Link><Link href={`/zoeken${s.soort === 'nederland' || s.soort === 'wereld' || s.soort === 'lokaal' ? `?r=${s.soort}` : ''}`}>Alle berichten</Link></p>
+      <p className="paneel-links"><Link prefetch={false} href="/instellingen/secties">Alle secties</Link><Link prefetch={false} href={`/zoeken${s.soort === 'nederland' || s.soort === 'wereld' || s.soort === 'lokaal' ? `?r=${s.soort}` : ''}`}>Alle berichten</Link></p>
     </Paneel>
   );
 }

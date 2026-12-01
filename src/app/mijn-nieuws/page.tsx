@@ -11,6 +11,7 @@ import { beoordeel, gevolgd } from '@/lib/filters';
 import type { Item } from '@/lib/inhoud';
 import { interesseTekst as tekst, past, termen } from '@/lib/interesses';
 import { interessesVan } from '@/lib/interesses-db';
+import { vereisGebruiker } from '@/lib/sessie';
 import { paginaContext } from '@/lib/pagina';
 import { kaarten, reden } from '@/lib/selectie';
 
@@ -21,12 +22,14 @@ const nieuwsteEerst = (a: Item, b: Item) => b.gepubliceerd.localeCompare(a.gepub
 
 export default async function MijnNieuws({ searchParams }: { searchParams: Zoek }) {
   const z = await searchParams;
-  const { gebruiker, regels, inhoud, opties } = await paginaContext();
-  const [interesses, lijnen, voorstellen] = await Promise.all([
+  const gebruiker=await vereisGebruiker();
+  const [context,interesses, lijnen, voorstellen,lees] = await Promise.all([
+    paginaContext(),
     interessesVan(gebruiker.id), verhaallijnenVan(gebruiker.id),
     pool().query(`SELECT id, titel, uitleg FROM nz_interessevoorstellen WHERE gebruiker = $1 AND status = 'open' ORDER BY aangemaakt_at DESC LIMIT 3`, [gebruiker.id]).then((r) => r.rows).catch(() => []),
+    pool().query(`SELECT verhaal, gelezen_at FROM nz_leesmomenten WHERE gebruiker = $1`, [gebruiker.id]),
   ]);
-  const lees = await pool().query(`SELECT verhaal, gelezen_at FROM nz_leesmomenten WHERE gebruiker = $1`, [gebruiker.id]);
+  const {regels,inhoud,opties}=context;
   const gelezen = new Map<string, Date>(lees.rows.map((r) => [r.verhaal, r.gelezen_at]));
 
   const verhalen = [...inhoud.verhalen.values()].filter((v) => gevolgd({ verhaal: v.id, onderwerpen: v.onderwerpen, bron: '' }, regels));
@@ -94,11 +97,11 @@ export default async function MijnNieuws({ searchParams }: { searchParams: Zoek 
       )}
 
       <section className="sectie" id="verhalen">
-        <div className="sectie-kop"><h2>Mijn interesses</h2><Link href="/verhalen">Verhalen beheren</Link></div>
+        <div className="sectie-kop"><h2>Mijn interesses</h2><Link prefetch={false} href="/verhalen">Verhalen beheren</Link></div>
         {tegels.length === 0 && <p className="leeg">Je volgt nog niets. Kies hieronder een verhaal of voeg een eigen interesse toe.</p>}
         <div className="tegels interesse-tegels">
           {tegels.map((t) => (
-            <Link key={t.sleutel} className="tegel interesse-tegel" href={t.href}>
+            <Link prefetch={false} key={t.sleutel} className="tegel interesse-tegel" href={t.href}>
               <span className="interesse-naam">{t.naam}</span>
               <span className="interesse-meta">{t.meta}</span>
             </Link>
@@ -113,7 +116,7 @@ export default async function MijnNieuws({ searchParams }: { searchParams: Zoek 
               {kiesbaar.map((v) => (
                 <li key={v.id} className="bron-rij verhaal-keuze">
                   <span className="verhaal-keuze-tekst">
-                    <Link href={metPad(`/verhaal/${encodeURIComponent(v.id)}`, PAD)}>{v.titel}</Link>
+                    <Link prefetch={false} href={metPad(`/verhaal/${encodeURIComponent(v.id)}`, PAD)}>{v.titel}</Link>
                     <span className="bron-aantal">{perVerhaal.get(v.id) ?? 0} berichten deze week{verborgenVerhalen.has(v.id) ? ' · verborgen' : ''}</span>
                   </span>
                   <VerhaalVolgChip id={v.id} naam={v.titel} volgt={false} />
@@ -148,7 +151,7 @@ export default async function MijnNieuws({ searchParams }: { searchParams: Zoek 
         <summary><strong>Verborgen door je filters</strong> <span className="zacht">({verborgen.length} in twee dagen)</span></summary>
         {verborgen.length === 0 ? <p className="zacht">Je filters verbergen nu niets.</p> : <>
           <ul className="compact-lijst">{verborgen.slice(0, 8).map((i) => (
-            <li key={i.id}><Link href={`/bericht/${i.id}`}>{i.titel}</Link> <span className="zacht">· {inhoud.bronnen.get(i.bron)?.naam ?? i.bron}</span></li>
+            <li key={i.id}><Link prefetch={false} href={`/bericht/${i.id}`}>{i.titel}</Link> <span className="zacht">· {inhoud.bronnen.get(i.bron)?.naam ?? i.bron}</span></li>
           ))}</ul>
           <p className="snel-links"><Link className="chip" href="/zoeken?weergave=breed">Alles met verborgen berichten</Link><Link className="chip chip-zacht" href="/filters">Filters aanpassen</Link></p>
         </>}

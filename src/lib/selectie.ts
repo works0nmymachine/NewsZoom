@@ -3,7 +3,7 @@ import { bevestiging, type Bevestiging } from './bevestiging';
 import { beoordeel, type Beoordeling, type Regel } from './filters';
 import type { Item, Samengevoegd } from './inhoud';
 import { geschikt, persoonlijk, selectiviteit,indexSignalen, type Persoonlijk, type Profiel, type Scope } from './persoonlijk';
-import { bundel, score, spreid, uurOud } from './rangorde.ts';
+import { bundel, score, spreidIter, uurOud } from './rangorde.ts';
 
 export type Kaart = { item: Item; ook: Item[]; b: Beoordeling; score: number; nieuwst: string; p: Persoonlijk; bevestiging: Bevestiging };
 
@@ -91,7 +91,8 @@ export function sorteerKaarten(lijst: Kaart[], sortering: 'nieuwste' | 'relevant
 
 /** De beste n kaarten, met spreiding over bronnen en hoogstens één kaart per verhaal. */
 export function top(lijst: Kaart[], n: number): Kaart[] {
-  const gespreid = spreid(lijst, (k) => k.score, (k) => [redactie(k.item)]);
+  if(n<=0)return [];
+  const gespreid = spreidIter(lijst, (k) => k.score, (k) => [redactie(k.item)]);
   const verhalen = new Set<string>();
   const uit: Kaart[] = [];
   for (const k of gespreid) {

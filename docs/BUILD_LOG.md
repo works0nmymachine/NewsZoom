@@ -247,3 +247,6 @@ Opdracht: de resterende functionaliteit (bronontdekking en bestemmingen, agenda-
 ## 2026-12-01 — productiehotfix op main
 
 Deploy 46364246758 stopte tijdens migratie 0021 (`schema auth does not exist`). Policy aangepast aan bestaande beperkte NewsZoom-serverrol; herstelmigratie 0021a voor eerdere installaties. CI-YAML stapnaam met dubbele punt gequote. Bereikbaarheid en snelheid gericht overgenomen, zonder overige News Engine-migraties. Indexen, minder prefetch en dubbele verkeersquery, parallelle paginadata en indexering van persoonlijke signalen/bundels. Logregels `[nz-perf]` bij trage context en Vandaag, zonder persoonsgegevens. Geen servermeting (host niet bereikbaar vanuit deze omgeving); volledige workflow moet met de nieuwe commit worden gestart. Herstart van een oude run bouwt oude SHA. Geen uitrol bevestigd.
+
+### Tweede herstelronde 2026-12-01
+Deploy 46586678856 stopt in 0020_samenvatting_rondes.sql; eerdere 0021-fix was onvoldoende. 0020 en herstelmigratie 0020a gebruiken de eigen serverrol/RLS zonder auth.uid(). Nieuwsdetail laadt niet meer de ongebruikte persoonlijke scoregegevens; onafhankelijke queries parallel; topselectie stopt zodra voldoende unieke kaarten gekozen zijn. Route-loading geeft directe feedback; minder prefetch. Volledige CI en productie nog niet geverifieerd.

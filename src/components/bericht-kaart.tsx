@@ -142,7 +142,7 @@ export function BerichtKaart({ item, inhoud, regels, ook = [], b, reden, nieuwSi
       <p className="paneel-links">
         <a href={origineel} rel="noopener noreferrer" target="_blank">Lees bij {bronNaam} <Icoon naam="extern" grootte={14} /></a>
         {!verhaal && <GebruikLink scherm={scherm} actie="achtergrond" href={`/achtergrond/${encodeURIComponent(item.id)}`}>Achtergrond</GebruikLink>}
-        <Link href="/filters">Mijn filters</Link>
+        <Link prefetch={false} href="/filters">Mijn filters</Link>
       </p>
     </KaartMenu>
   );
@@ -158,12 +158,12 @@ export function BerichtKaart({ item, inhoud, regels, ook = [], b, reden, nieuwSi
             // Categorie (onderwerp, anders Nederland/Wereld/Lokaal), met het verhaal erachter als dat er is.
             <p className="kaart-verhaal kaart-categorie">
               <span>{(item.onderwerpen[0] && inhoud.onderwerpen.get(item.onderwerpen[0])?.naam) || ({ nederland: 'Nederland', wereld: 'Wereld', lokaal: 'Lokaal' } as Record<string, string>)[item.reikwijdte] || 'Nieuws'}</span>
-              {toonVerhaal && verhaal && <> · <Link href={`/verhaal/${verhaal.id}`}>{verhaal.titel}</Link></>}
+              {toonVerhaal && verhaal && <> · <Link prefetch={false} href={`/verhaal/${verhaal.id}`}>{verhaal.titel}</Link></>}
             </p>
-          ) : toonVerhaal && verhaal && <p className="kaart-verhaal"><Link href={`/verhaal/${verhaal.id}`}>{verhaal.titel}</Link></p>}
+          ) : toonVerhaal && verhaal && <p className="kaart-verhaal"><Link prefetch={false} href={`/verhaal/${verhaal.id}`}>{verhaal.titel}</Link></p>}
           <h3 className="kaart-titel">
             {/* Titel opent het bericht in de app (samenvatting en link); de bronnaam hieronder gaat direct naar de site. */}
-            <Link href={pad ? metPad(`/bericht/${encodeURIComponent(item.id)}`, pad) : `/bericht/${encodeURIComponent(item.id)}`}>{item.titel}</Link>
+            <Link prefetch={false} href={pad ? metPad(`/bericht/${encodeURIComponent(item.id)}`, pad) : `/bericht/${encodeURIComponent(item.id)}`}>{item.titel}</Link>
           </h3>
           <div className="kaart-meta">
             <a className="bronlink" href={origineel} rel="noopener noreferrer" target="_blank" aria-label={`Lees bij ${bronNaam} (opent nieuw venster)`}>
@@ -189,7 +189,7 @@ export function BerichtKaart({ item, inhoud, regels, ook = [], b, reden, nieuwSi
         <span className="kaart-reden">{voettekst}</span>
         <div className="kaart-knoppen">
           {verhaal && (
-            <Link className="knop-tekst" href={`${verhaalUrl}#achtergrond`}><Icoon naam="laag" grootte={16} />Achtergrond</Link>
+            <Link prefetch={false} className="knop-tekst" href={`${verhaalUrl}#achtergrond`}><Icoon naam="laag" grootte={16} />Achtergrond</Link>
           )}
           {snel.filter((a) => a in SNELACTIES).map((a) => <Snel key={a} actie={a} />)}
           {menu}

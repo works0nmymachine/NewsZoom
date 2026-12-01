@@ -89,10 +89,9 @@ export function bundel<T extends Rangbaar>(items: T[]): Bundel<T>[] {
  * Spreiding: kiest steeds het bericht met de hoogste score, waarbij elke eerdere keuze uit dezelfde
  * bron of hetzelfde verhaal de score met de factor verlaagt. Zo domineert geen enkele bron.
  */
-export function spreid<T>(lijst: T[], scoreVan: (t: T) => number, sleutels: (t: T) => string[], factor = 0.6): T[] {
+export function* spreidIter<T>(lijst: T[], scoreVan: (t: T) => number, sleutels: (t: T) => string[], factor = 0.6): Generator<T> {
   const rest = lijst.map((t) => ({ t, s: scoreVan(t), k: sleutels(t) }));
   const gekozen = new Map<string, number>();
-  const uit: T[] = [];
   while (rest.length) {
     let beste = 0;
     let besteScore = -Infinity;
@@ -102,7 +101,8 @@ export function spreid<T>(lijst: T[], scoreVan: (t: T) => number, sleutels: (t: 
     });
     const [x] = rest.splice(beste, 1);
     for (const k of x.k) gekozen.set(k, (gekozen.get(k) ?? 0) + 1);
-    uit.push(x.t);
+    yield x.t;
   }
-  return uit;
 }
+
+export function spreid<T>(lijst:T[],scoreVan:(t:T)=>number,sleutels:(t:T)=>string[],factor=0.6):T[]{return [...spreidIter(lijst,scoreVan,sleutels,factor)];}
