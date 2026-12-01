@@ -201,6 +201,7 @@ async function SamenvattingStatus({ gebruiker, z }: { gebruiker: string; z: Awai
 }
 
 async function VandaagNieuws({ z, gebruiker, nu }: { z: Awaited<Zoek>; gebruiker: string; nu: Date }) {
+  // eslint-disable-next-line react-hooks/purity -- Server-side latency diagnostic only; not used in rendered output.
   const start=performance.now();
   const context=paginaContext();
   const instellingenLaden=instellingenVan(gebruiker);
@@ -217,6 +218,7 @@ async function VandaagNieuws({ z, gebruiker, nu }: { z: Awaited<Zoek>; gebruiker
     instellingenLaden, bezoek(gebruiker), sectiesVan(gebruiker), snelkoppelingenVoor(gebruiker,'vandaag'), context,
     pool().query('SELECT gebeurtenis,versie FROM nz_gebeurtenis_leesstatus WHERE gebruiker=$1',[gebruiker]).catch(()=>({rows:[]})),
   ]);
+  // eslint-disable-next-line react-hooks/purity -- Server-side latency diagnostic only; not used in rendered output.
   const contextKlaar=performance.now();
   const [meerId, meerN] = (z.meer ?? '').split(':');
   const gelezen = new Map<string,number>(leesRijen.rows.map(r=>[String(r.gebeurtenis),Number(r.versie)]));
@@ -269,6 +271,7 @@ async function VandaagNieuws({ z, gebruiker, nu }: { z: Awaited<Zoek>; gebruiker
     }
     return { s, lijst, meer: kandidaten.length > lijst.length, n, ontdekking };
   });
+  // eslint-disable-next-line react-hooks/purity -- Server-side latency diagnostic only; not used in rendered output.
   const klaar=performance.now();
   if(klaar-start>500)console.info('[nz-perf] vandaag',JSON.stringify({context_ms:Math.round(contextKlaar-start),selectie_ms:Math.round(klaar-contextKlaar),totaal_ms:Math.round(klaar-start)}));
   const nieuw = vorigBezoek ? new Set(inhoud.items.filter(i=>new Date(i.gepubliceerd)>vorigBezoek&&(!i.gebeurtenis||(gelezen.get(i.gebeurtenis)??-1)<(i.gebeurtenisVersie??0))).map(sleutelVan)).size : 0;

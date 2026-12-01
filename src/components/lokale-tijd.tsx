@@ -1,16 +1,16 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 
-/** Absolute tijd volgens de taalinstelling en tijdzone van het apparaat.
- * SSR toont een veilige placeholder; hydratatie vervangt deze door de lokale weergave.
- */
+// Hydration uses the server fallback, then React reads the client snapshot in the device locale.
+const subscribe = () => () => {};
+
 export function LokaleTijd({ iso, fallback }: { iso: string; fallback: string }) {
-  const [tekst, zetTekst] = useState(fallback);
-  useEffect(() => {
+  const tekst = useSyncExternalStore(subscribe, () => {
     const datum = new Date(iso);
-    if (!Number.isFinite(datum.getTime())) return;
-    zetTekst(new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(datum));
-  }, [iso]);
+    return Number.isFinite(datum.getTime())
+      ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(datum)
+      : fallback;
+  }, () => fallback);
   return <time dateTime={iso}>{tekst}</time>;
 }

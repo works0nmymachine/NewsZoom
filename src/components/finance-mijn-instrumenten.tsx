@@ -91,12 +91,14 @@ export async function FinanceMijnInstrumenten({ gebruiker }: { gebruiker: string
 }
 
 async function InstrumentKoers({id}:{id:string}) {
+  let tekst: string;
   try {
     const reeks=REEKS_VAN[id]??id;
     const punten=(await koersen(reeks)).koersen;
     const laatste=punten.at(-1);
     if(!laatste)return null;
     const week=rendement(punten,new Date(new Date(laatste.datum).getTime()-6*86400000).toISOString().slice(0,10),laatste.datum);
-    return <span className="zacht">Laatste slotkoers: {Number(laatste.slot).toLocaleString('nl-NL',{maximumFractionDigits:2})}{week==null?'':` · ${procent(week)} (7d)`}</span>;
+    tekst = `Laatste slotkoers: ${Number(laatste.slot).toLocaleString('nl-NL',{maximumFractionDigits:2})}${week==null?'':` · ${procent(week)} (7d)`}`;
   } catch {return null;}
+  return <span className="zacht">{tekst}</span>;
 }

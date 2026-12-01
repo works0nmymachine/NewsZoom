@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { geplandSlot, inhaalSlot, maakBundels, planVasteRonde, voerSamenvattingsRondeUit } from '../../scripts/ai/samenvatting-rondes.mjs';
+import { geplandSlot, inhaalSlot, maakBundels, planVasteRonde } from '../../scripts/ai/samenvatting-rondes.mjs';
 
 describe('Samenvattingen drie keer per dag (Europe/Amsterdam)', () => {
   it('draait om 06:00, 12:00 en 18:00 Nederlandse tijd en nooit ieder uur', () => {

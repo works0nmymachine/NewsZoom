@@ -281,3 +281,5 @@ News Engine gecombineerd met de productiehotfixes; CI en productie nog niet geve
 
 ### Infrastructuurmerge
 Ook de storage/security-guardrails zijn geïntegreerd: atomische pre-deployback-up, begrensde automatische back-upretentie, audit-scripts en runbooks. Herstel CI-stapnaam met dubbele punt; workflows blijven handmatig. Geen serveraudit, migratie of uitrol uitgevoerd.
+### Deploy-herstel 2026-12-01
+Run 46630724116: installatie, migraties en News Engine-integratietest geslaagd. Lint stopte bij server-timing, Finance JSX in try/catch, lokale-tijd-hydratatie en verkeerd geplaatste tests. Alle negen meldingen gericht aangepakt; geen testcontrole globaal uitgeschakeld. Typecheck, volledige tests en build in die run nog niet gestart.

@@ -59,6 +59,7 @@ async function BereikbaarheidInhoud({z,gebruiker}:{z:Awaited<Zoek>;gebruiker:str
   const nu = new Date();
   const modus=z.modus==='ov'?'ov':'weg';
   const ov=modus==='ov';
+  // eslint-disable-next-line react-hooks/purity -- Server-side latency diagnostic only; not used in rendered output.
   const begin=performance.now();
   const bronnenLaden=agendaBronnen('verkeer');
   const [wegen, inst] = await Promise.all([gevolgdeWegen(gebruiker), instellingenVan(gebruiker)]);
@@ -71,6 +72,7 @@ async function BereikbaarheidInhoud({z,gebruiker}:{z:Awaited<Zoek>;gebruiker:str
   const soorten = (z.soort ?? '').split(',').filter((s) => soortenVoorModus.includes(s));
   const weg=ov?undefined:z.weg;
   const [alles,alleBronnen]=await Promise.all([verkeerItems(nu,{strict:true,metOpgeheven:z.status==='alle',modus,gebied:weg?undefined:{...plaats,straal},wegen:ov?[]:wegen,weg,tot:b.tot}),bronnenLaden]);
+  // eslint-disable-next-line react-hooks/purity -- Server-side latency diagnostic only; not used in rendered output.
   if(performance.now()-begin>250)console.info('[nz-perf] agenda',JSON.stringify({data_ms:Math.round(performance.now()-begin),meldingen:alles.length}));
   const ovBron=(b:typeof alleBronnen[number])=>b.connector==='ns'||/\b(ov|ns|gvb|htm|ret|arriva|connexxion|keolis|trein|tram|metro|bus)\b/i.test(b.naam);
   const bronIds=new Set(alles.flatMap(v=>v.bronIds??[v.bron]));

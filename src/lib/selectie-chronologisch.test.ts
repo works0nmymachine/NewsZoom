@@ -9,18 +9,6 @@ const artikel = (id: string, minuten: number, onderwerp = 'algemeen', verhaal?: 
   gepubliceerd: new Date(nu.getTime() - minuten * 60_000).toISOString(),
   samenvatting: 'Samenvatting', soort: 'journalistiek', belang: 1,
   reikwijdte: 'nederland', onderwerpen: [onderwerp], herkomst: 'feed', taal: 'nl', verhaal,
-  it('geeft Meer hiervan voorrang bij bijna gelijktijdige berichten, maar niet op een veel ouder artikel', () => {
-    const items = [artikel('algemeen', 5), artikel('favoriet', 9, 'databricks'), artikel('favoriet-oud', 70, 'databricks')];
-    const regels = [{ id: 2, doelSoort: 'onderwerp' as const, doelId: 'databricks', actie: 'meer' as const }];
-    const nieuws = sorteerKaarten(kaarten(items, regels, nu, { chronologisch: true }), 'nieuwste');
-    expect(nieuws.map((k) => k.item.id)).toEqual(['favoriet', 'algemeen', 'favoriet-oud']);
-  });
-
-  it('geeft de daadwerkelijke recentheid de doorslag boven een sterke voorkeur voor oud nieuws', () => {
-    const items = [artikel('recent', 2), artikel('favoriet-oud', 45, 'databricks')];
-    const nieuws = sorteerKaarten(kaarten(items, [{ id: 3, doelSoort: 'onderwerp', doelId: 'databricks', actie: 'meer' }], nu, { profiel, chronologisch: true }), 'nieuwste');
-    expect(nieuws.map((k) => k.item.id)).toEqual(['recent', 'favoriet-oud']);
-  });
 
 });
 
@@ -34,6 +22,19 @@ const profiel: Profiel = {
 };
 
 describe('Vandaag: Nieuwste', () => {
+  it('geeft Meer hiervan voorrang bij bijna gelijktijdige berichten, maar niet op een veel ouder artikel', () => {
+    const items = [artikel('algemeen', 5), artikel('favoriet', 9, 'databricks'), artikel('favoriet-oud', 70, 'databricks')];
+    const regels = [{ id: 2, doelSoort: 'onderwerp' as const, doelId: 'databricks', actie: 'meer' as const }];
+    const nieuws = sorteerKaarten(kaarten(items, regels, nu, { chronologisch: true }), 'nieuwste');
+    expect(nieuws.map((k) => k.item.id)).toEqual(['favoriet', 'algemeen', 'favoriet-oud']);
+  });
+
+  it('geeft de daadwerkelijke recentheid de doorslag boven een sterke voorkeur voor oud nieuws', () => {
+    const items = [artikel('recent', 2), artikel('favoriet-oud', 45, 'databricks')];
+    const nieuws = sorteerKaarten(kaarten(items, [{ id: 3, doelSoort: 'onderwerp', doelId: 'databricks', actie: 'meer' }], nu, { profiel, chronologisch: true }), 'nieuwste');
+    expect(nieuws.map((k) => k.item.id)).toEqual(['recent', 'favoriet-oud']);
+  });
+
   it('toont recent nieuws ook wanneer persoonlijke selectie het zou onderdrukken', () => {
     const items = [artikel('databricks-oud', 90, 'databricks'), artikel('algemeen-nieuw', 1)];
     const standaard = kaarten(items, [], nu, { profiel });
