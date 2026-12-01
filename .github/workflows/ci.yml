@@ -27,15 +27,19 @@ jobs:
       NZ_TEST_DB: "1"
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+      - name: Validate infrastructure shell scripts
+        run: bash -n scripts/deploy.sh && bash -n scripts/supabase-host-audit.sh && bash -n scripts/supabase-security-audit.sh
       - run: npm ci
       - name: Schema's zoals op de server
         run: |
           psql "$DATABASE_URL" -c "CREATE SCHEMA IF NOT EXISTS newszoom; CREATE SCHEMA IF NOT EXISTS newszoom_jobs; ALTER ROLE newszoom SET search_path = newszoom, public;"
-      - name: Migraties (twee keer: idempotent)
+      - name: "Migraties (twee keer: idempotent)"
         run: node scripts/migrate.mjs && node scripts/migrate.mjs
       - name: News Engine integratie (lege testdatabase)
         run: node scripts/check-news-engine.mjs

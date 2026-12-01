@@ -278,3 +278,6 @@ Weg/OV-schakelaar, wegnummer uit bronlocatievelden en opgeslagen adres, dubbele 
 ## Integratie 2026-12-01
 
 News Engine gecombineerd met de productiehotfixes; CI en productie nog niet geverifieerd.
+
+### Infrastructuurmerge
+Ook de storage/security-guardrails zijn geïntegreerd: atomische pre-deployback-up, begrensde automatische back-upretentie, audit-scripts en runbooks. Herstel CI-stapnaam met dubbele punt; workflows blijven handmatig. Geen serveraudit, migratie of uitrol uitgevoerd.
