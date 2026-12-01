@@ -220,6 +220,12 @@ details > summary::-webkit-details-marker { display: none; }
 .segmenten a { flex: 1 0 auto; text-align: center; text-decoration: none; padding: 0.45rem 0.85rem; border-radius: 999px; font-weight: 600; font-size: 0.9rem; color: var(--zacht); white-space: nowrap; }
 .segmenten a[aria-current="page"] { background: var(--vlak); color: var(--tekst); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
 .segmenten-klein a { font-size: 0.84rem; padding: 0.35rem 0.75rem; flex: 0 0 auto; }
+.bereikbaarheid-modi { margin: 0.75rem 0 1rem; }
+.bereikbaarheid-modi a { padding: 0.7rem 1rem; font-size: 1rem; }
+.verkeer-typegroep { margin: 0.55rem 0; }
+.verkeer-typegroep > summary { cursor: pointer; padding: 0.35rem 0; }
+.verkeer-gebied > h3 { margin: 0.75rem 0 0.2rem; font-size: 0.95rem; }
+.verkeer-buiten { margin-top: 1.1rem; border-top: 1px solid var(--lijn); padding-top: 0.2rem; }
 .werkbalk { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; margin: 0.5rem 0; }
 .schakel { display: inline-flex; border: 1px solid var(--lijn); border-radius: 999px; overflow: hidden; background: var(--vlak); }
 .schakel a { padding: 0.4rem 0.85rem; text-decoration: none; font-size: 0.85rem; color: var(--zacht); min-height: 36px; display: inline-flex; align-items: center; }

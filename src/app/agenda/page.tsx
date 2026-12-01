@@ -17,6 +17,7 @@ import { agenda, agendaKeuzes } from '@/lib/agenda-data';
 import { instellingenVan } from '@/lib/instellingen';
 import { vereisGebruiker } from '@/lib/sessie';
 import { isOv,OV_SOORTEN } from '@/lib/verkeer-groepen.mjs';
+import { groepeerVerkeerOpType, rangschikVerkeer } from '@/lib/verkeer-presentatie';
 import { SOORT_NAAM } from '../../../scripts/connectors/datex2.mjs';
 
 type Zoek = Promise<{ periode?: string; van?: string; tot?: string; status?: string; soort?: string; weg?: string; plaats?: string; straal?: string; weergave?: string; modus?: string; meer?:string }>;
@@ -37,7 +38,7 @@ export default async function Bereikbaarheid({ searchParams }: { searchParams: Z
     <Suspense fallback={<Kop titel="Bereikbaarheid" />}>
       <BereikbaarheidKop z={z} gebruiker={g.id} />
     </Suspense>
-      <nav className="segmenten" aria-label="Vervoer"><Link prefetch={false} href={wissel('weg')} aria-current={!ov?'page':undefined}>Weg</Link><Link prefetch={false} href={wissel('ov')} aria-current={ov?'page':undefined}>OV</Link></nav>
+      <nav className="segmenten bereikbaarheid-modi" aria-label="Vervoer"><Link prefetch={false} href={wissel('weg')} aria-current={!ov?'page':undefined}>Auto / weg</Link><Link prefetch={false} href={wissel('ov')} aria-current={ov?'page':undefined}>OV</Link></nav>
       {ov&&<p className="zacht">Trein, tram, metro en bus. Meldingen zonder locatie worden landelijk getoond; alleen gekoppelde bronnen leveren meldingen.</p>}
     <Suspense key={JSON.stringify(z)} fallback={<SectieLaden tekst={ov?'OV-meldingen laden…':'Wegmeldingen laden…'} />}>
       <BereikbaarheidInhoud z={z} gebruiker={g.id} />
@@ -83,16 +84,10 @@ async function BereikbaarheidInhoud({z,gebruiker}:{z:Awaited<Zoek>;gebruiker:str
     .filter((v) => status === 'alle' || (status === 'actueel' ? v.status === 'actief' || v.status === 'gepland' : v.status === status))
     .filter((v) => v.status !== 'actief' ? inBereik({ start: v.start, eind: v.eind }, b, nu) || (status === 'alle' && v.status !== 'gepland') : true)
     .filter((v) => !soorten.length || soorten.includes(v.type))
-    // Actief: gevolgde wegen en snelwegen eerst, dan ernst, dan het meest recent begonnen (langlopende werken zakken).
-    // Gepland: eerstvolgende eerst.
-    .sort((a, c) => (a.status === 'actief' ? 0 : 1) - (c.status === 'actief' ? 0 : 1)
-      || (c.wegen.some((w) => wegen.includes(w)) ? 1 : 0) - (a.wegen.some((w) => wegen.includes(w)) ? 1 : 0)
-      || (c.wegen.some((w) => /^A/.test(w)) ? 1 : 0) - (a.wegen.some((w) => /^A/.test(w)) ? 1 : 0)
-      || (c.ernst === 'hoog' ? 1 : 0) - (a.ernst === 'hoog' ? 1 : 0)
-      || (a.status === 'actief' ? String(c.start).localeCompare(String(a.start)) : String(a.start).localeCompare(String(c.start))));
-  const actief = lijst.filter((v) => v.status === 'actief');
-  const gepland = lijst.filter((v) => v.status === 'gepland');
-  const voorbij = lijst.filter((v) => v.status === 'opgeheven' || v.status === 'geannuleerd');
+  const gebied={...plaats,straal};
+  const actief = rangschikVerkeer(lijst.filter((v) => v.status === 'actief'), gebied, wegen);
+  const gepland = rangschikVerkeer(lijst.filter((v) => v.status === 'gepland'), gebied, wegen);
+  const voorbij = rangschikVerkeer(lijst.filter((v) => v.status === 'opgeheven' || v.status === 'geannuleerd'), gebied, wegen);
   const geenBronnen = bronnen.length === 0;
   const voorbeeld = geenBronnen && !ov ? agenda().evenementen.filter((e) => e.categorie === 'verstoring') : [];
   const keuzes = geenBronnen && !ov ? await agendaKeuzes(gebruiker) : [];
@@ -125,9 +120,9 @@ async function BereikbaarheidInhoud({z,gebruiker}:{z:Awaited<Zoek>;gebruiker:str
         }))} />
         <p className="zacht kaart-legenda"><span style={{ color: STATUS_KLEUR.actief }}>●</span> Nu actief <span style={{ color: STATUS_KLEUR.gepland }}>●</span> Gepland <span style={{ color: STATUS_KLEUR.opgeheven }}>●</span> Opgeheven · {lijst.filter((v) => v.lat != null).length} meldingen</p>
       </>}
-      {!opKaart && actief.length > 0 && <section className="sectie"><h2>Nu actief <span className="zacht">({actief.length})</span></h2>{actief.slice(0, limiet).map((v) => <VerkeerKaart key={v.id} v={v} gevolgd={wegen} />)}</section>}
-      {!opKaart && gepland.length > 0 && <details className="sectie blok" open={actief.length === 0}><summary><strong>Gepland</strong> <span className="zacht">({gepland.length})</span></summary>{gepland.slice(0, limiet).map((v) => <VerkeerKaart key={v.id} v={v} gevolgd={wegen} />)}</details>}
-      {!opKaart && voorbij.length > 0 && <details className="sectie blok"><summary><strong>Opgeheven of geannuleerd</strong> <span className="zacht">({voorbij.length})</span></summary>{voorbij.slice(0, limiet).map((v) => <VerkeerKaart key={v.id} v={v} gevolgd={wegen} />)}</details>}
+      {!opKaart && actief.length > 0 && <section className="sectie"><h2>Nu actief <span className="zacht">({actief.length})</span></h2><VerkeerTypeGroepen items={actief} limiet={limiet} gevolgd={wegen} gebied={gebied}/></section>}
+      {!opKaart && gepland.length > 0 && <details className="sectie blok" open={actief.length === 0}><summary><strong>Gepland</strong> <span className="zacht">({gepland.length})</span></summary><VerkeerTypeGroepen items={gepland} limiet={limiet} gevolgd={wegen} gebied={gebied}/></details>}
+      {!opKaart && voorbij.length > 0 && <details className="sectie blok"><summary><strong>Opgeheven of geannuleerd</strong> <span className="zacht">({voorbij.length})</span></summary><VerkeerTypeGroepen items={voorbij} limiet={limiet} gevolgd={wegen} gebied={gebied}/></details>}
       {!opKaart && [actief,gepland,voorbij].some(a=>a.length>limiet)&&limiet<150&&<p><Link className="chip" prefetch={false} href={url({meer:String(limiet+25)})}>Meer meldingen tonen</Link></p>}
       {!geenBronnen && <AgendaBronStatus bronnen={bronnen} type="verkeer" />}
 
@@ -168,4 +163,25 @@ async function BereikbaarheidInhoud({z,gebruiker}:{z:Awaited<Zoek>;gebruiker:str
       </AgendaDock>
     </>
   );
+}
+
+function VerkeerTypeGroepen({items,limiet,gevolgd,gebied}:{items:import('@/lib/agenda-db').VerkeerItem[];limiet:number;gevolgd:string[];gebied:{lat:number;lon:number;naam:string;straal:number}}) {
+  const zichtbaar=new Set(items.slice(0,limiet).map(v=>v.id));
+  const binnen=items.filter(v=>binnenStraal(v,gebied,gebied.straal));
+  const buiten=items.filter(v=>!binnenStraal(v,gebied,gebied.straal));
+  const binnenZichtbaar=binnen.some(v=>zichtbaar.has(v.id));
+  const buitenZichtbaar=buiten.some(v=>zichtbaar.has(v.id));
+  const buitenGevolgd=buiten.some(v=>v.wegen.some(w=>gevolgd.includes(w)));
+  const groepen=(deel:typeof items)=>groepeerVerkeerOpType(deel).map(g=>{
+    const kaarten=g.items.filter(v=>zichtbaar.has(v.id));
+    if(!kaarten.length)return null;
+    return <details className="verkeer-typegroep" key={g.type} open={g.type!=='obstakel'}>
+      <summary><strong>{SOORT_NAAM[g.type]??g.type}</strong> <span className="zacht">({g.items.length})</span></summary>
+      {kaarten.map(v=><VerkeerKaart key={v.id} v={v} gevolgd={gevolgd}/>)}
+    </details>;
+  });
+  return <>
+    {binnenZichtbaar&&<div className="verkeer-gebied"><h3>{gebied.naam} +{gebied.straal} km <span className="zacht">({binnen.length})</span></h3>{groepen(binnen)}</div>}
+    {buitenZichtbaar&&<div className="verkeer-gebied verkeer-buiten"><h3>{buitenGevolgd?'Gevolgde wegen buiten het gebied':'Overige meldingen'} <span className="zacht">({buiten.length})</span></h3>{groepen(buiten)}</div>}
+  </>;
 }

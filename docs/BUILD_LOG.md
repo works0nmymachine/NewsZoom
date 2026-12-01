@@ -1,5 +1,12 @@
 # Build log
 
+## 2026-12-01: Bereikbaarheid gegroepeerd en lokaal geprioriteerd
+
+- Prominente tabbladen **Auto / weg** en **OV**.
+- Meldingen binnen het ingestelde gebied en de straal staan vóór gevolgde wegen erbuiten.
+- Meldingen zijn per verstoringstype gegroepeerd met aantallen; obstakels zijn standaard ingeklapt.
+- Bestaande filters, ontdubbeling en de limiet voor Meer meldingen zijn behouden. Geen deploy uitgevoerd.
+
 ## 2026-11-27: repo-basis en serverdraaiboek
 
 - helpout en todoist-lite bekeken als voorbeeld voor server, GitHub en docs.
