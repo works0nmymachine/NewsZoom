@@ -15,7 +15,7 @@ import { aanbevelingen, routeer, STANDAARD_GEBIED } from '../../scripts/bronnen/
 import { bronnenAanDeBeurt, syncBron, wachtMinuten } from '../../scripts/bronnen/sync.mjs';
 import { registerSuggesties, slaAiSuggestiesOp } from '../../scripts/bronnen/suggesties.mjs';
 import { parseDatex, verkeerStatus, wegenUit } from '../../scripts/connectors/datex2.mjs';
-import { geblokkeerd, parseIcs } from '../../scripts/connectors/index.mjs';
+import { CONNECTOREN, geblokkeerd, parseIcs } from '../../scripts/connectors/index.mjs';
 import { meldBeheerders } from '../../scripts/nieuws/poort.mjs';
 import { bereik, binnenStraal, inBereik } from './agenda-filter';
 
@@ -56,6 +56,22 @@ function nepNet(xml = FIXTURE, extra: Record<string, string> = {}) {
 // ---------- puur ----------
 
 describe('DATEX II (NDW)', () => {
+  it('herkent gzip en reeds uitgepakte XML onafhankelijk van bestandsextensie, ook bij streaming', async () => {
+    const xml = Buffer.from(FIXTURE);
+    const verwacht = datex(FIXTURE).find((x) => x.extern_id === A10_ID);
+    for (const body of [xml, gzipSync(xml)]) {
+      for (const stroom of [false, true]) {
+        const resultaat = await CONNECTOREN.datex2.haal(
+          { url: 'https://example.org/planning.xml.gz', stroom, max_dagen_vooruit: 10000 },
+          {
+            ophalen: async () => ({ status: 200, body }),
+            ophalenStroom: async () => ({ status: 200, stream: Readable.from([body.subarray(0, 1), body.subarray(1)]) }),
+          },
+        );
+        expect(resultaat.items).toContainEqual(verwacht);
+      }
+    }
+  });
   it('leest een echte A10-afsluiting: soort, wegen, ernst, tijden, plek', () => {
     const m = datex(FIXTURE);
     const a10 = m.find((x) => x.extern_id === A10_ID)!;
