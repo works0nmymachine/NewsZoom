@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { watchlistActie } from '@/app/acties';
 import { financeInteresseAanpassen } from '@/app/acties-finance';
@@ -10,7 +11,6 @@ type InteresseRij = { sleutel: string; soort: 'index' | 'instrument' | 'fonds'; 
 type InstrumentRij = {
   sleutel: string; titel: string; ticker: string | null; href: string;
   watchId: string | null; interesse: InteresseRij | null;
-  koers?: string;
 };
 function pad(i: InteresseRij): string {
   const id = i.sleutel.slice(i.soort.length + 1);
@@ -51,17 +51,6 @@ export async function FinanceMijnInstrumenten({ gebruiker }: { gebruiker: string
       href: pad(interesse), watchId: null, interesse,
     });
   }
-  // Alleen daadwerkelijk bewaarde instrumenten laden; geen onnodige calls voor de volledige voorbeeldset.
-  await Promise.all([...items.values()].filter((i) => i.watchId).map(async (i) => {
-    try {
-      const reeks = REEKS_VAN[i.watchId!] ?? i.watchId!;
-      const punten = (await koersen(reeks)).koersen;
-      const laatste = punten.at(-1);
-      if (!laatste) return;
-      const week = rendement(punten, new Date(new Date(laatste.datum).getTime() - 6 * 86400000).toISOString().slice(0, 10), laatste.datum);
-      i.koers = `${Number(laatste.slot).toLocaleString('nl-NL', { maximumFractionDigits: 2 })}${week == null ? '' : ` · ${procent(week)} (7d)`}`;
-    } catch { /* geen koers? houd opgeslagen instrument gewoon zichtbaar */ }
-  }));
   const lijst = [...items.values()].sort((a, b) => Number(!!b.interesse) - Number(!!a.interesse) || a.titel.localeCompare(b.titel, 'nl'));
   return (
     <section className="sectie" id="mijn-instrumenten">
@@ -77,7 +66,7 @@ export async function FinanceMijnInstrumenten({ gebruiker }: { gebruiker: string
               <strong>{i.titel}</strong>
               {i.ticker && <span className="zacht">{i.ticker}</span>}
               <span className="zacht">{i.watchId ? 'Koersen' : ''}{i.watchId && i.interesse ? ' · ' : ''}{i.interesse ? 'Nieuws 3× per dag' : ''}</span>
-              {i.koers && <span className="zacht">Laatste slotkoers: {i.koers}</span>}
+              {i.watchId && <Suspense fallback={<span className="zacht">Koers laden…</span>}><InstrumentKoers id={i.watchId} /></Suspense>}
             </Link>
             <div className="finance-mijn-acties">
               {i.interesse && <form action={financeInteresseAanpassen}>
@@ -99,4 +88,15 @@ export async function FinanceMijnInstrumenten({ gebruiker }: { gebruiker: string
       )}
     </section>
   );
+}
+
+async function InstrumentKoers({id}:{id:string}) {
+  try {
+    const reeks=REEKS_VAN[id]??id;
+    const punten=(await koersen(reeks)).koersen;
+    const laatste=punten.at(-1);
+    if(!laatste)return null;
+    const week=rendement(punten,new Date(new Date(laatste.datum).getTime()-6*86400000).toISOString().slice(0,10),laatste.datum);
+    return <span className="zacht">Laatste slotkoers: {Number(laatste.slot).toLocaleString('nl-NL',{maximumFractionDigits:2})}{week==null?'':` · ${procent(week)} (7d)`}</span>;
+  } catch {return null;}
 }

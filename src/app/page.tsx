@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+import { SectieLaden } from '@/components/sectie-laden';
 import Link from 'next/link';
 import { scanStarten, sectieInstellen, samenvattingenVernieuwen } from '@/app/acties-lezer';
 import { BerichtKaart } from '@/components/bericht-kaart';
@@ -36,37 +38,74 @@ type Zoek = Promise<{ meer?: string; samenvatting?: string }>;
  * deze pagina. Elk bericht staat maar in één sectie.
  */
 export default async function Vandaag({ searchParams }: { searchParams: Zoek }) {
-  const start=performance.now();
-  const z = await searchParams;
-  const gebruiker=await vereisGebruiker();
-  const context=paginaContext();
-  const [vers, instellingen, vorigBezoek, secties, snel, samenvattingRonde] = await Promise.all([
-    versheid(), instellingenVan(gebruiker.id), bezoek(gebruiker.id), sectiesVan(gebruiker.id), snelkoppelingenVoor(gebruiker.id, 'vandaag'),
-    pool().query(`SELECT r.soort, r.status, r.aangevraagd_at, r.gestart_at, r.klaar_at, r.nieuw, r.fout,
+  const [z, gebruiker] = await Promise.all([searchParams, vereisGebruiker()]);
+  const nu = new Date();
+  return <main className="pagina vandaag">
+    <ScrollHerstel sleutel="vandaag" />
+    <Suspense fallback={<Kop titel="Vandaag" sub={datumLang(nu)} />}>
+      <VandaagKop nu={nu} />
+    </Suspense>
+    <Suspense fallback={<SectieLaden tekst="Status samenvattingen laden…" />}>
+      <SamenvattingStatus gebruiker={gebruiker.id} z={z} />
+    </Suspense>
+    <Suspense fallback={<SectieLaden tekst="Nieuws laden…" />}>
+      <VandaagNieuws z={z} gebruiker={gebruiker.id} nu={nu} />
+    </Suspense>
+  </main>;
+}
+
+async function VandaagKop({ nu }: { nu: Date }) {
+  return <Kop titel="Vandaag" sub={datumLang(nu)} versheid={await versheid()} />;
+}
+
+async function SamenvattingStatus({ gebruiker, z }: { gebruiker: string; z: Awaited<Zoek> }) {
+  const samenvattingRonde = await pool().query(`SELECT r.soort, r.status, r.aangevraagd_at, r.gestart_at, r.klaar_at, r.nieuw, r.fout,
       (SELECT count(*)::int FROM nz_ai_taken t WHERE t.taak = 'samenvatting'
          AND t.invoer->>'geplande_ronde' = r.id::text AND t.status <> 'klaar') AS resterend
       FROM nz_samenvatting_rondes r WHERE r.soort = 'gepland' OR r.gebruiker = $1
-      ORDER BY r.aangevraagd_at DESC LIMIT 1`, [gebruiker.id])
-      .then((r) => r.rows[0] ?? null).catch(() => null),
+      ORDER BY r.aangevraagd_at DESC LIMIT 1`, [gebruiker])
+      .then((r) => r.rows[0] ?? null).catch(() => null);
+  return <>
+      <div className="vandaag-samenvatting">
+        <span className="zacht">
+          Rondes 06:00 · 12:00 · 18:00
+          {samenvattingRonde?.klaar_at && <> · Laatste update <LokaleTijd iso={new Date(samenvattingRonde.klaar_at).toISOString()} fallback={`${datumLang(new Date(samenvattingRonde.klaar_at))} ${tijd(new Date(samenvattingRonde.klaar_at))}`} /></>}
+          {samenvattingRonde?.status === 'wachtend' || samenvattingRonde?.status === 'bezig' ? ' · Wordt verwerkt' : ''}
+          {samenvattingRonde?.status === 'klaar' && Number(samenvattingRonde.resterend) > 0 ? ` · ${samenvattingRonde.resterend} samenvattingen nog in verwerking` : ''}
+          {samenvattingRonde?.status === 'klaar' && samenvattingRonde.fout ? ' · Bronnen gebundeld; AI-samenvattingen niet beschikbaar' : ''}
+          {samenvattingRonde?.status === 'mislukt' ? ' · Laatste ronde mislukt' : ''}
+        </span>
+        <form action={samenvattingenVernieuwen}>
+          <button type="submit" className="knop knop-klein knop-zacht">Samenvattingen vernieuwen</button>
+        </form>
+      </div>
+      {z.samenvatting === 'ingepland' && <p className="zacht" role="status">Handmatige samenvattingsronde aangevraagd. De worker verwerkt nieuwe artikelgroepen op de achtergrond.</p>}
+      {z.samenvatting === 'recent' && <p className="zacht" role="status">Er is onlangs al een handmatige ronde aangevraagd. Probeer over enkele minuten opnieuw.</p>}
+  </>;
+}
+
+async function VandaagNieuws({ z, gebruiker, nu }: { z: Awaited<Zoek>; gebruiker: string; nu: Date }) {
+  const start=performance.now();
+  const context=paginaContext();
+  const instellingenLaden=instellingenVan(gebruiker);
+  const verkeerLaden=instellingenLaden.then(async instellingen=>{
+    const p=plaatsVan(instellingen.gebied?.id);
+    const plek={naam:p.naam,lat:p.lat,lon:p.lon,straal_km:instellingen.straal_km};
+    const [lokaal, landelijk]=await Promise.all([
+      instellingen.gebied ? verkeerVoorVandaag(plek,nu) : Promise.resolve([]),
+      verkeerVoorVandaag(plek,nu,'vandaag-nederland'),
+    ]);
+    return { lokaal, landelijk:landelijk.filter(v=>!lokaal.some(l=>l.id===v.id)) };
+  }).catch(e=>{console.error('VandaagVerkeer',e);return null;});
+  const [instellingen, vorigBezoek, secties, snel, {regels,inhoud,profiel,opties}] = await Promise.all([
+    instellingenLaden, bezoek(gebruiker), sectiesVan(gebruiker), snelkoppelingenVoor(gebruiker,'vandaag'), context,
   ]);
   const contextKlaar=performance.now();
-  const nu = new Date();
   const [meerId, meerN] = (z.meer ?? '').split(':');
   const getoond = new Set<string>();
   const relevant = instellingen.sortering === 'relevant';
   const chronologisch = instellingen.sortering === 'nieuwste';
   const gebied = instellingen.gebied;
-  // Grote verkeersverstoringen in de buurt: zichtbaar zolang ze spelen, niet alleen op de dag van de aankondiging.
-  const p = plaatsVan(gebied?.id);
-  const plek = { naam: p.naam, lat: p.lat, lon: p.lon, straal_km: instellingen.straal_km };
-  const [{regels,inhoud,profiel,opties},verkeer, verkeerNl] = await Promise.all([
-    context,
-    gebied ? verkeerVoorVandaag(plek,nu) : Promise.resolve([]),
-    verkeerVoorVandaag(plek, nu, 'vandaag-nederland'),
-  ]);
-  const verkeerKlaar=performance.now();
-  // Wat al bij Lokaal staat, niet nog eens bij Nederland.
-  const verkeerLand = verkeerNl.filter((v) => !verkeer.some((l) => l.id === v.id));
   const gevolgdeLijn = (i: Item) => (profiel.verhaallijnen.get(i.id)?.length ?? 0) > 0;
 
   const filterVoor = (s: Sectie): ((i: Item) => boolean) => {
@@ -107,34 +146,17 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
     return { s, lijst, meer: kandidaten.length > lijst.length, n, ontdekking };
   });
   const klaar=performance.now();
-  if(klaar-start>500)console.info('[nz-perf] vandaag',JSON.stringify({context_ms:Math.round(contextKlaar-start),verkeer_ms:Math.round(verkeerKlaar-contextKlaar),selectie_ms:Math.round(klaar-verkeerKlaar),totaal_ms:Math.round(klaar-start)}));
+  if(klaar-start>500)console.info('[nz-perf] vandaag',JSON.stringify({context_ms:Math.round(contextKlaar-start),selectie_ms:Math.round(klaar-contextKlaar),totaal_ms:Math.round(klaar-start)}));
   const nieuw = vorigBezoek ? inhoud.items.filter((i) => new Date(i.gepubliceerd) > vorigBezoek).length : 0;
 
   return (
-    <main className="pagina vandaag">
-      <ScrollHerstel sleutel="vandaag" />
-      <Kop titel="Vandaag" sub={datumLang(nu)} versheid={vers} />
+    <>
       {inhoud.liveFout && <p className="fout melding" role="alert">{inhoud.liveFout}</p>}
       {!instellingen.startKlaar && regels.length === 0 && (
         <div className="melding start-melding">
           <strong>Stel je nieuws in.</strong> Kies onderwerpen en je gebied; duurt een minuut. <Link prefetch={false} href="/start">Instellen</Link>
         </div>
       )}
-      <div className="vandaag-samenvatting">
-        <span className="zacht">
-          Rondes 06:00 · 12:00 · 18:00
-          {samenvattingRonde?.klaar_at && <> · Laatste update <LokaleTijd iso={new Date(samenvattingRonde.klaar_at).toISOString()} fallback={`${datumLang(new Date(samenvattingRonde.klaar_at))} ${tijd(new Date(samenvattingRonde.klaar_at))}`} /></>}
-          {samenvattingRonde?.status === 'wachtend' || samenvattingRonde?.status === 'bezig' ? ' · Wordt verwerkt' : ''}
-          {samenvattingRonde?.status === 'klaar' && Number(samenvattingRonde.resterend) > 0 ? ` · ${samenvattingRonde.resterend} samenvattingen nog in verwerking` : ''}
-          {samenvattingRonde?.status === 'klaar' && samenvattingRonde.fout ? ' · Bronnen gebundeld; AI-samenvattingen niet beschikbaar' : ''}
-          {samenvattingRonde?.status === 'mislukt' ? ' · Laatste ronde mislukt' : ''}
-        </span>
-        <form action={samenvattingenVernieuwen}>
-          <button type="submit" className="knop knop-klein knop-zacht">Samenvattingen vernieuwen</button>
-        </form>
-      </div>
-      {z.samenvatting === 'ingepland' && <p className="zacht" role="status">Handmatige samenvattingsronde aangevraagd. De worker verwerkt nieuwe artikelgroepen op de achtergrond.</p>}
-      {z.samenvatting === 'recent' && <p className="zacht" role="status">Er is onlangs al een handmatige ronde aangevraagd. Probeer over enkele minuten opnieuw.</p>}
       <div className="vandaag-balk">
         {vorigBezoek && nieuw > 0 ? <span className="zacht"><span className="label label-nieuw">Nieuw</span> {nieuw} sinds {tijd(vorigBezoek)}</span> : <span />}
         <VandaagSortering waarde={instellingen.sortering} />
@@ -154,10 +176,11 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
                 <p className="filters-rij wijk-rij">{wijken.map((w) => <Link prefetch={false} key={w.id} className="chip" href={`/zoeken?r=lokaal&gebied=${w.id}`}>{w.ouder ? w.naam.replace(/^Amsterdam[- ]/, '') : `Heel ${w.naam}`}</Link>)}</p>
               ) : null;
             })()}
-            {s.soort === 'lokaal' && verkeer.map((v) => <VerkeerKaart key={`v${v.id}`} v={v} compact />)}
-            {s.soort === 'lokaal' && verkeer.length > 0 && <p className="zacht"><Link prefetch={false} href="/agenda">Alle verkeersinformatie</Link></p>}
-            {s.soort === 'nederland' && verkeerLand.map((v) => <VerkeerKaart key={`v${v.id}`} v={v} compact />)}
-            {lijst.length === 0 && !(s.soort === 'lokaal' && verkeer.length) && !(s.soort === 'nederland' && verkeerLand.length) && <LeegSectie s={s} />}
+            {(s.soort === 'lokaal' || s.soort === 'nederland') ? (
+              <Suspense fallback={<SectieLaden tekst="Verkeersinformatie laden…" />}>
+                <VandaagVerkeer laden={verkeerLaden} s={s} leeg={lijst.length===0} />
+              </Suspense>
+            ) : lijst.length===0 && <LeegSectie s={s} />}
             {lijst.map((k) => (
               <BerichtKaart key={k.item.id} item={k.item} ook={k.ook} b={k.b} p={k.p} bevestiging={k.bevestiging} reden={k === ontdekking ? 'Ontdekking: buiten je interesses' : reden(k, inhoud)}
                 inhoud={inhoud} regels={regels} nieuwSinds={vorigBezoek} compact snel={snel} scherm="vandaag" afbeeldingen={instellingen.afbeeldingen}
@@ -169,8 +192,19 @@ export default async function Vandaag({ searchParams }: { searchParams: Zoek }) 
       })}
       <p className="vandaag-alles"><Link className="knop knop-zacht" href="/zoeken">Alles van deze week <Icoon naam="verder" grootte={16} /></Link></p>
       <p className="zacht vandaag-voet"><Link prefetch={false} href="/instellingen/secties">Secties aanpassen</Link> · <Link prefetch={false} href="/volgen">Volgen</Link></p>
-    </main>
+    </>
   );
+}
+
+async function VandaagVerkeer({ laden, s, leeg }: { laden: Promise<{ lokaal: Awaited<ReturnType<typeof verkeerVoorVandaag>>; landelijk: Awaited<ReturnType<typeof verkeerVoorVandaag>> } | null>; s: Sectie; leeg: boolean }) {
+  const data=await laden;
+  if(!data)return <p className="zacht" role="status">Verkeersinformatie tijdelijk niet beschikbaar.</p>;
+  const verkeer=s.soort==='lokaal'?data.lokaal:data.landelijk;
+  return <>
+    {verkeer.map(v=><VerkeerKaart key={`v${v.id}`} v={v} compact />)}
+    {s.soort==='lokaal'&&verkeer.length>0&&<p className="zacht"><Link prefetch={false} href="/agenda">Alle verkeersinformatie</Link></p>}
+    {leeg&&verkeer.length===0&&<LeegSectie s={s} />}
+  </>;
 }
 
 function LeegSectie({ s }: { s: Sectie }) {

@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+import { SectieLaden } from '@/components/sectie-laden';
 import Link from 'next/link';
 import { wegVolgen } from '@/app/acties-lezer';
 import { AgendaDock, DockKnop } from '@/components/agenda-dock';
@@ -27,14 +29,39 @@ const SOORTEN = ['afsluiting', 'wegwerkzaamheden', 'ongeval', 'omleiding', 'brug
  * Gefilterd op periode, plek en straal, gevolgde wegen, status en soort. Status is altijd die van nu.
  */
 export default async function Bereikbaarheid({ searchParams }: { searchParams: Zoek }) {
-  const z = await searchParams;
-  const g = await vereisGebruiker();
+  const [z,g]=await Promise.all([searchParams,vereisGebruiker()]);
+  const modus=z.modus==='ov'?'ov':'weg';
+  const ov=modus==='ov';
+  const wissel=(m:string)=>'/agenda?'+new URLSearchParams(Object.entries({...z,modus:m,weg:undefined,soort:undefined,weergave:undefined,meer:undefined}).filter(([,v])=>v) as [string,string][]);
+  return <main className="pagina met-agendadock">
+    <Suspense fallback={<Kop titel="Bereikbaarheid" />}>
+      <BereikbaarheidKop z={z} gebruiker={g.id} />
+    </Suspense>
+      <nav className="segmenten" aria-label="Vervoer"><Link prefetch={false} href={wissel('weg')} aria-current={!ov?'page':undefined}>Weg</Link><Link prefetch={false} href={wissel('ov')} aria-current={ov?'page':undefined}>OV</Link></nav>
+      {ov&&<p className="zacht">Trein, tram, metro en bus. Meldingen zonder locatie worden landelijk getoond; alleen gekoppelde bronnen leveren meldingen.</p>}
+    <Suspense key={JSON.stringify(z)} fallback={<SectieLaden tekst={ov?'OV-meldingen laden…':'Wegmeldingen laden…'} />}>
+      <BereikbaarheidInhoud z={z} gebruiker={g.id} />
+    </Suspense>
+  </main>;
+}
+
+async function BereikbaarheidKop({z,gebruiker}:{z:Awaited<Zoek>;gebruiker:string}) {
+  const inst=await instellingenVan(gebruiker);
+  const preset=(PRESETS.find(p=>p.id===z.periode)?.id??'week') as Preset;
+  const ov=z.modus==='ov';
+  const weg=ov?undefined:z.weg;
+  const plaats=plaatsVan(z.plaats??inst.gebied?.id);
+  const straal=Math.max(1,Math.min(300,Number(z.straal)||inst.straal_km||25));
+  return <Kop titel="Bereikbaarheid" sub={`${PRESETS.find((p) => p.id === preset)?.naam} · ${ov?'OV · ook landelijke meldingen zonder locatie':weg === 'gevolgd' ? 'gevolgde wegen' : weg ?? `${plaats.naam} +${straal} km`}`} />;
+}
+
+async function BereikbaarheidInhoud({z,gebruiker}:{z:Awaited<Zoek>;gebruiker:string}) {
   const nu = new Date();
   const modus=z.modus==='ov'?'ov':'weg';
   const ov=modus==='ov';
   const begin=performance.now();
   const bronnenLaden=agendaBronnen('verkeer');
-  const [wegen, inst] = await Promise.all([gevolgdeWegen(g.id), instellingenVan(g.id)]);
+  const [wegen, inst] = await Promise.all([gevolgdeWegen(gebruiker), instellingenVan(gebruiker)]);
   const preset = (PRESETS.find((p) => p.id === z.periode)?.id ?? 'week') as Preset;
   const b = bereik(preset, nu, z.van, z.tot);
   const plaats = plaatsVan(z.plaats ?? inst.gebied?.id);
@@ -66,22 +93,18 @@ export default async function Bereikbaarheid({ searchParams }: { searchParams: Z
   const voorbij = lijst.filter((v) => v.status === 'opgeheven' || v.status === 'geannuleerd');
   const geenBronnen = bronnen.length === 0;
   const voorbeeld = geenBronnen && !ov ? agenda().evenementen.filter((e) => e.categorie === 'verstoring') : [];
-  const keuzes = geenBronnen && !ov ? await agendaKeuzes(g.id) : [];
+  const keuzes = geenBronnen && !ov ? await agendaKeuzes(gebruiker) : [];
   const hier = `/agenda?${new URLSearchParams(Object.entries(z).filter(([, v]) => v) as [string, string][])}`;
   const metWeergave = (w?: string) => `/agenda?${new URLSearchParams(Object.entries({ ...z, weergave: w }).filter(([, v]) => v) as [string, string][])}`;
   const opKaart = !ov && z.weergave === 'kaart';
   const limiet=Math.max(25,Math.min(150,Number(z.meer)||25));
   const url=(extra:Record<string,string|undefined>)=>'/agenda?'+new URLSearchParams(Object.entries({...z,modus,...extra}).filter(([,v])=>v) as [string,string][]);
-  const wissel=(m:string)=>url({modus:m,weg:undefined,soort:undefined,weergave:undefined,meer:undefined});
   const dFmtK = new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Amsterdam', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const filterActief = !!(z.soort || z.status || z.straal || z.periode || z.plaats || weg);
   const wegKeuzes=[...new Set([...wegen,...alles.flatMap(v=>v.wegen)])].sort((a,b)=>a.localeCompare(b,'nl',{numeric:true}));
 
   return (
-    <main className="pagina met-agendadock">
-      <Kop titel="Bereikbaarheid" sub={`${PRESETS.find((p) => p.id === preset)?.naam} · ${ov?'OV · ook landelijke meldingen zonder locatie':weg === 'gevolgd' ? 'gevolgde wegen' : weg ?? `${plaats.naam} +${straal} km`}`} />
-      <nav className="segmenten" aria-label="Vervoer"><Link prefetch={false} href={wissel('weg')} aria-current={!ov?'page':undefined}>Weg</Link><Link prefetch={false} href={wissel('ov')} aria-current={ov?'page':undefined}>OV</Link></nav>
-      {ov&&<p className="zacht">Trein, tram, metro en bus. Meldingen zonder locatie worden landelijk getoond; alleen gekoppelde bronnen leveren meldingen.</p>}
+    <>
       {!ov&&wegen.length > 0 && <p className="snel-links">{wegen.map((w) => <Link key={w} className={`weg${z.weg === w ? ' weg-gevolgd' : ''}`} href={url({weg:w,meer:undefined})}>{w}</Link>)}<Link className="chip" href={url({weg:"gevolgd",meer:undefined})}>Alle gevolgde wegen</Link></p>}
 
       {geenBronnen && voorbeeld.length > 0 && <>
@@ -141,6 +164,6 @@ export default async function Bereikbaarheid({ searchParams }: { searchParams: Z
           </Paneel>
         </DockKnop>
       </AgendaDock>
-    </main>
+    </>
   );
 }

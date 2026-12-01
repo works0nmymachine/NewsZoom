@@ -253,3 +253,12 @@ Deploy 46586678856 stopt in 0020_samenvatting_rondes.sql; eerdere 0021-fix was o
 
 ### 2026-12-01 — derde herstelronde
 Deploy 46596277982 stopte opnieuw in 0020 door een enkel dollarteken in het DO-blok; gecorrigeerd naar dubbele begrenzers. Webpool begrensd (6 connecties, 3s verbinden, 5s statement, 1,5s lock); ingest en andere apps ongewijzigd. Agenda vraagt alleen bronstatus op, niet alle brontellingen, en laat een queryfout zichtbaar worden met herladen. Extra timings voor SQL en groepering. Geen productie- of volledige CI-validatie beschikbaar.
+
+
+## 2026-12-01: schermen stapsgewijs laden
+
+- Vandaag: nieuws hoeft niet meer te wachten op verkeersgegevens of de status van samenvattingsrondes; verkeerskaarten en status streamen apart.
+- Finance: financieel nieuws, marktbeeld, persoonlijke instrumenten, individuele koersen en nieuws uit feeds hebben eigen Suspense-grenzen. Marktbeeld wacht niet op algemene nieuwsfeeds.
+- Bereikbaarheid: kop en Weg/OV-keuze staan buiten de trage lijstquery; tijdens het laden is een lokale status zichtbaar.
+- Marktbeeld haalt koersreeksen in één query op en leest AI-status parallel; momentopname blijft de terugval.
+- Geen wijziging van autorisatie, sortering of filters. Geen productie-deploy; typecheck, build en metingen op productie nog nodig. Dit verbetert onafhankelijk laden, maar is geen bewijs dat de totale queryduur is opgelost.

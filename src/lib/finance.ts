@@ -46,19 +46,34 @@ export type MarktToelichting = { tekst: string; bijdragers: { naam: string; toel
 export async function marktbeeld(nu = new Date()): Promise<{ week: WeekBeeld | null; toelichting: MarktToelichting | null; taak: { status: string; fout: string | null } | null; bijgewerkt: string | null }> {
   const reeksen: Record<string, Koers[]> = {};
   let bijgewerkt: string | null = null;
-  for (const m of MARKT) {
-    const r = await koersen(m.reeks);
-    reeksen[m.reeks] = r.koersen;
-    if (r.bijgewerkt && (!bijgewerkt || r.bijgewerkt > bijgewerkt)) bijgewerkt = r.bijgewerkt;
+  // Eén databasequery voor alle marktindices; geen serie van afzonderlijke koers- en bronqueries.
+  const reeksenIds=MARKT.map(m=>m.reeks);
+  const live=await pool().query(`SELECT k.reeks, to_char(k.datum, 'YYYY-MM-DD') AS datum,
+      k.slot::float8 AS slot, b.laatste_controle
+    FROM nz_koersen k LEFT JOIN nz_koersbronnen b ON b.reeks=k.reeks
+    WHERE k.reeks=ANY($1::text[]) ORDER BY k.reeks,k.datum`,[reeksenIds])
+    .then(r=>r.rows).catch(()=>[]);
+  const datums=new Map<string,string>();
+  for(const rij of live){
+    (reeksen[rij.reeks]??=[]).push({datum:rij.datum,slot:rij.slot});
+    if(rij.laatste_controle)datums.set(rij.reeks,rij.laatste_controle.toISOString());
+  }
+  const bestand=leesDataBestand<KoersBestand>('koersen.json');
+  for(const reeks of reeksenIds){
+    const heeftLive=!!reeksen[reeks]?.length;
+    if(!heeftLive)reeksen[reeks]=bestand?.reeksen[reeks]?.koersen??[];
+    const d=heeftLive?datums.get(reeks):bestand?.opgehaald;
+    if(d&&(!bijgewerkt||d>bijgewerkt))bijgewerkt=d;
   }
   const week = weekBeeld(reeksen, nu);
   if (!week) return { week: null, toelichting: null, taak: null, bijgewerkt };
   const sleutel = `${week.van}:${week.laatste}`;
   const db = pool();
-  const t = (await db.query(`SELECT tekst, bijdragers, model, bijgewerkt_at FROM nz_marktbeelden WHERE week_van = $1 ORDER BY (sleutel = $2) DESC, bijgewerkt_at DESC LIMIT 1`, [week.van, sleutel]).catch(() => ({ rows: [] }))).rows[0] ?? null;
-  // Lezen mag nooit automatisch nieuw AI-werk starten. Een samenvatting komt van de
-  // geplande rondes of van een bewuste analyseactie; bestaande weekduiding blijft zichtbaar.
-  const taak = (await db.query(`SELECT status, fout FROM nz_ai_taken WHERE taak = 'onderzoek' AND sleutel = $1`, [`marktbeeld:${sleutel}`]).catch(() => ({ rows: [] }))).rows[0] ?? null;
+  // Lezen start nooit automatisch nieuw AI-werk. Beide bestaande statussen kunnen parallel worden geladen.
+  const [t,taak]=await Promise.all([
+    db.query(`SELECT tekst, bijdragers, model, bijgewerkt_at FROM nz_marktbeelden WHERE week_van = $1 ORDER BY (sleutel = $2) DESC, bijgewerkt_at DESC LIMIT 1`,[week.van,sleutel]).then(r=>r.rows[0]??null).catch(()=>null),
+    db.query(`SELECT status, fout FROM nz_ai_taken WHERE taak = 'onderzoek' AND sleutel = $1`,[`marktbeeld:${sleutel}`]).then(r=>r.rows[0]??null).catch(()=>null),
+  ]);
   return { week, toelichting: t, taak, bijgewerkt };
 }
 

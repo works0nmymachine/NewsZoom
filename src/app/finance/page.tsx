@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+import { SectieLaden } from '@/components/sectie-laden';
 import Link from 'next/link';
 import { FinanceNieuws } from '@/components/finance-nieuws';
 import { FinanceMijnInstrumenten } from '@/components/finance-mijn-instrumenten';
@@ -13,29 +15,35 @@ import { datumKort, wanneer, wanneerKort } from '@/lib/weergave';
 const TERMEN: Record<string, string[]> = { nvda: ['Nvidia', 'Jensen Huang'], btc: ['Bitcoin', 'crypto', 'cryptomunt'], databricks: ['Databricks'] };
 
 export default async function FinancePagina() {
-  const g = await vereisGebruiker();
-  const f = finance();
-  const [watch, inhoud, vers, mb, eigen] = await Promise.all([watchlistVan(g.id), inhoudMetFeeds(), versheid(), marktbeeld(), eigenInstrumenten()]);
-  // Zelf toegevoegde instrumenten die je volgt, naast de vaste uit de voorbeeldset.
-  const mijnEigen = eigen.filter((e) => watch.has(e.id));
-  const instrumenten = [...f.instrumenten, ...mijnEigen.map((e) => ({ id: e.id, naam: e.kortenaam, ticker: e.ticker ?? undefined, soort: e.soort === 'crypto' ? 'crypto' as const : 'aandeel' as const, valuta: e.valuta }))];
-  const feedNieuws = instrumenten.map((i) => {
-    const r = (TERMEN[i.id] ?? [i.naam]).map(patroon);
-    const items = inhoud.items.filter((x) => x.herkomst === 'feed' && r.some((p) => p.test(x.titel)))
-      .sort((a, b) => b.gepubliceerd.localeCompare(a.gepubliceerd)).slice(0, 4);
-    return { i, items };
-  }).filter((x) => x.items.length);
-  const r = f.recap;
-  // Marktnieuws uit de opgeslagen feeds in de week van het marktbeeld (ook zonder AI zichtbaar).
-  const MARKT_RE = /(^|[^\p{L}])(beurs\p{L}*|\p{L}*aandel\p{L}*|wall street|nasdaq|s&p 500|dow jones|stocks?|shares|markets?|chip\p{L}*|halfgeleider\p{L}*|semiconductors?|nvidia|rente\p{L}*|inflatie|inflation|bitcoin|crypto\p{L}*|damrak|aex)($|[^\p{L}])/iu;
-  const marktNieuws = mb.week ? inhoud.items.filter((x) => x.herkomst === 'feed' && x.gepubliceerd.slice(0, 10) >= mb.week!.van && x.gepubliceerd.slice(0, 10) <= mb.week!.tot && MARKT_RE.test(x.titel))
-    .sort((a, b) => b.gepubliceerd.localeCompare(a.gepubliceerd)).slice(0, 5) : [];
+  const g=await vereisGebruiker();
+  return <main className="pagina">
+    <Suspense fallback={<Kop titel="Finance" sub="Koersen met het nieuws eromheen" />}>
+      <FinanceKop />
+    </Suspense>
+    <Suspense fallback={<SectieLaden tekst="Financieel nieuws laden…" />}>
+      <FinanceNieuws scope={{ soort:'algemeen',id:'algemeen',naam:'Financieel nieuws' }} gebruiker={g.id} terug="/finance" />
+    </Suspense>
+    <Suspense fallback={<SectieLaden tekst="Marktbeeld laden…" />}>
+      <FinanceMarkt />
+    </Suspense>
+    <Suspense fallback={<SectieLaden tekst="Mijn instrumenten laden…" />}>
+      <FinanceMijnInstrumenten gebruiker={g.id} />
+    </Suspense>
+    <Suspense fallback={<SectieLaden tekst="Nieuws uit de feeds laden…" />}>
+      <FinanceFeedNieuws gebruiker={g.id} />
+    </Suspense>
+    <FinanceVoorbeeld />
+  </main>;
+}
 
-  return (
-    <main className="pagina">
-      <Kop titel="Finance" sub="Koersen met het nieuws eromheen" versheid={vers} />
-      <FinanceNieuws scope={{ soort: 'algemeen', id: 'algemeen', naam: 'Financieel nieuws' }} gebruiker={g.id} terug="/finance" />
+async function FinanceKop() {
+  return <Kop titel="Finance" sub="Koersen met het nieuws eromheen" versheid={await versheid()} />;
+}
 
+async function FinanceMarkt() {
+  const mb=await marktbeeld();
+  const r=finance().recap;
+  return <>
       {mb.week ? (
         <section className="sectie blok">
           <h2>Marktbeeld {datumKort(mb.week.van)} – {datumKort(mb.week.lopend ? mb.week.laatste : mb.week.tot)}{mb.week.lopend && <> <span className="label label-zacht">Week loopt nog</span></>}</h2>
@@ -57,10 +65,7 @@ export default async function FinancePagina() {
             </>}
             <p className="zacht">Toelichting door AI uit opgeslagen nieuws{mb.toelichting.model ? ` (${mb.toelichting.model})` : ''}, {wanneer(new Date(mb.toelichting.bijgewerkt_at).toISOString())}. Niet gecontroleerd door een redactie.</p>
           </> : mb.taak && (mb.taak.status === 'wachtend' || mb.taak.status === 'bezig') ? <p className="zacht">Toelichting wordt geschreven…</p> : null}
-          {!mb.toelichting?.tekst && marktNieuws.length > 0 && <>
-            <h3>Marktnieuws deze week</h3>
-            <ul className="tijdlijn">{marktNieuws.map((x) => <li key={x.id}><Link href={`/bericht/${x.id}`}>{x.titel}</Link> <span className="zacht">{inhoud.bronnen.get(x.bron)?.naam ?? x.bron} · {wanneerKort(x.gepubliceerd)}</span></li>)}</ul>
-          </>}
+          {!mb.toelichting?.tekst && <Suspense fallback={<SectieLaden tekst="Marktnieuws laden…" />}><MarktNieuws week={mb.week} /></Suspense>}
           <p className="zacht">Koersrendement van maandag tot en met {mb.week.lopend ? 'de laatste handelsdag' : 'vrijdag'}, ten opzichte van het slot van de week ervoor. Slotkoersen via Nasdaq en Yahoo Finance{mb.bijgewerkt ? `, opgehaald ${wanneer(mb.bijgewerkt)}` : ''}.</p>
         </section>
       ) : r && (
@@ -78,8 +83,37 @@ export default async function FinancePagina() {
         </section>
       )}
 
-      <FinanceMijnInstrumenten gebruiker={g.id} />
+  </>;
+}
 
+async function MarktNieuws({ week }: { week: NonNullable<Awaited<ReturnType<typeof marktbeeld>>['week']> }) {
+  const inhoud=await inhoudMetFeeds();
+  // Marktnieuws uit de opgeslagen feeds in de week van het marktbeeld (ook zonder AI zichtbaar).
+  const MARKT_RE = /(^|[^\p{L}])(beurs\p{L}*|\p{L}*aandel\p{L}*|wall street|nasdaq|s&p 500|dow jones|stocks?|shares|markets?|chip\p{L}*|halfgeleider\p{L}*|semiconductors?|nvidia|rente\p{L}*|inflatie|inflation|bitcoin|crypto\p{L}*|damrak|aex)($|[^\p{L}])/iu;
+  const marktNieuws = week ? inhoud.items.filter((x) => x.herkomst === 'feed' && x.gepubliceerd.slice(0, 10) >= week.van && x.gepubliceerd.slice(0, 10) <= week.tot && MARKT_RE.test(x.titel))
+    .sort((a, b) => b.gepubliceerd.localeCompare(a.gepubliceerd)).slice(0, 5) : [];
+
+  return <>
+          {marktNieuws.length > 0 && <>
+            <h3>Marktnieuws deze week</h3>
+            <ul className="tijdlijn">{marktNieuws.map((x) => <li key={x.id}><Link href={`/bericht/${x.id}`}>{x.titel}</Link> <span className="zacht">{inhoud.bronnen.get(x.bron)?.naam ?? x.bron} · {wanneerKort(x.gepubliceerd)}</span></li>)}</ul>
+          </>}
+  </>;
+}
+
+async function FinanceFeedNieuws({ gebruiker }: { gebruiker: string }) {
+  const f=finance();
+  const [watch,inhoud,eigen]=await Promise.all([watchlistVan(gebruiker),inhoudMetFeeds(),eigenInstrumenten()]);
+  // Zelf toegevoegde instrumenten die je volgt, naast de vaste uit de voorbeeldset.
+  const mijnEigen = eigen.filter((e) => watch.has(e.id));
+  const instrumenten = [...f.instrumenten, ...mijnEigen.map((e) => ({ id: e.id, naam: e.kortenaam, ticker: e.ticker ?? undefined, soort: e.soort === 'crypto' ? 'crypto' as const : 'aandeel' as const, valuta: e.valuta }))];
+  const feedNieuws = instrumenten.map((i) => {
+    const r = (TERMEN[i.id] ?? [i.naam]).map(patroon);
+    const items = inhoud.items.filter((x) => x.herkomst === 'feed' && r.some((p) => p.test(x.titel)))
+      .sort((a, b) => b.gepubliceerd.localeCompare(a.gepubliceerd)).slice(0, 4);
+    return { i, items };
+  }).filter((x) => x.items.length);
+  return <>
       {feedNieuws.length > 0 && (
         <section className="sectie">
           <h2>Nieuws uit de feeds</h2>
@@ -97,6 +131,12 @@ export default async function FinancePagina() {
         </section>
       )}
 
+  </>;
+}
+
+function FinanceVoorbeeld() {
+  const f=finance();
+  return <>
       <section className="sectie">
         <h2>Duiding uit de voorbeeldset <span className="label label-zacht">Voorbeeld</span></h2>
         <ul className="tijdlijn">
@@ -106,6 +146,5 @@ export default async function FinancePagina() {
           ))}
         </ul>
       </section>
-    </main>
-  );
+  </>;
 }
