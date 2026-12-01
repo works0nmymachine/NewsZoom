@@ -9,3 +9,18 @@ coverage
 docs
 android
 ios
+
+# Never send private credentials, backup files or Git metadata to Docker builds.
+**/.env*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.keystore
+**/*.jks
+**/id_ed25519*
+**/id_rsa*
+**/*.dump
+**/*.sql.gz
+**/.git
+**/.ssh
