@@ -70,10 +70,13 @@ type Rij = {
  * goedgekeurde uitgevers (bronpoort). Lukt het laden niet, dan staat dat in liveFout: geen stille terugval.
  */
 export const inhoudMetFeeds = cache(async (): Promise<Samengevoegd> => {
+  const start = performance.now();
   const basisLaden = verhalenAangepast(inhoud());
   let bronnen: FeedBron[];
   let rows: Rij[];
+  let queryMs = 0;
   try {
+    const queryStart = performance.now();
     const [bronRijen, artikelRijen] = await Promise.all([feedBronnen(),pool().query(
       `SELECT f.id, f.bron, f.url, f.titel, f.samenvatting, f.gepubliceerd, f.opgehaald_at, f.afbeelding, f.categorieen, f.taal, f.land,
          f.syndicatie_van, u.id AS uitgever_id, u.naam AS uitgever_naam, u.domein AS uitgever_domein, u.vertrouwen,
@@ -84,12 +87,15 @@ export const inhoudMetFeeds = cache(async (): Promise<Samengevoegd> => {
        WHERE f.gepubliceerd > now() - interval '7 days' AND f.gepubliceerd < now() + interval '1 hour'
        ORDER BY f.gepubliceerd DESC LIMIT 2500`,
     )]);
+    queryMs = performance.now() - queryStart;
     bronnen=bronRijen; rows=artikelRijen.rows;
   } catch (e) {
     const basis=await basisLaden;
     return { ...basis, liveFout: `Live nieuws kon niet worden geladen (${String((e as Error)?.message ?? e).slice(0, 120)}). Je ziet alleen de voorbeeldset.` };
   }
   const basis=await basisLaden;
+  const verwerkingStart = performance.now();
+  let cacheMisses = 0;
   const config = feedConfig();
   const perBron = new Map(bronnen.map((b) => [b.id, { ...b, uitgever: config.get(b.id)?.uitgever ?? b.uitgever }]));
   const koppelbaar = [...basis.verhalen.values()].filter((v) => v.koppel?.length);
@@ -123,6 +129,7 @@ export const inhoudMetFeeds = cache(async (): Promise<Samengevoegd> => {
     const cacheSleutel = [r.id, r.titel, r.samenvatting, (r.categorieen ?? []).join(','), b.reikwijdte, b.taal, b.onderwerpen.join(','), (r.ai_onderwerpen ?? []).join(',')].join('|');
     let h = herkend.get(cacheSleutel);
     if (!h) {
+      cacheMisses++;
       const verhaal = koppelVerhaal({ titel: r.titel, samenvatting: r.samenvatting }, koppelbaar);
       const v = verhaal ? basis.verhalen.get(verhaal) : undefined;
       const eigen = herkenOnderwerpen({
@@ -151,6 +158,12 @@ export const inhoudMetFeeds = cache(async (): Promise<Samengevoegd> => {
   for (const b of bronnen) {
     if (!alleBronnen.has(b.id)) alleBronnen.set(b.id, { id: b.id, naam: b.naam, url: b.homepage, soort: b.soort as never, gebied: b.gebied ?? undefined });
   }
+  const einde = performance.now();
+  if (einde - start > 250) console.info('[nz-perf] feeds', JSON.stringify({
+    query_ms: Math.round(queryMs), voorbereiding_ms: Math.round(verwerkingStart - start),
+    verwerking_ms: Math.round(einde - verwerkingStart), totaal_ms: Math.round(einde - start),
+    rijen: rows.length, items: items.length, herkenning_cache_missers: cacheMisses,
+  }));
   return { ...basis, bronnen: alleBronnen, items: [...basis.items, ...items], vertrouwen };
 });
 
