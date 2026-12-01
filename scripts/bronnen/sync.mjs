@@ -57,7 +57,7 @@ export async function slaVerkeerOp(db, bron, items, { momentopname = false, star
        ON CONFLICT (bron, extern_id) DO UPDATE SET soort = EXCLUDED.soort, titel = EXCLUDED.titel, beschrijving = EXCLUDED.beschrijving, wegen = EXCLUDED.wegen,
          start_at = EXCLUDED.start_at, eind_at = EXCLUDED.eind_at, bron_status = EXCLUDED.bron_status, geannuleerd = EXCLUDED.geannuleerd,
          opgeheven_at = CASE WHEN $11 THEN coalesce(nz_verkeer.opgeheven_at, now()) ELSE NULL END,
-         ernst = EXCLUDED.ernst, lat = EXCLUDED.lat, lon = EXCLUDED.lon, ontdubbel_sleutel = EXCLUDED.ontdubbel_sleutel, bron_versie_at = EXCLUDED.bron_versie_at, laatst_gezien_at = now()
+         ernst = EXCLUDED.ernst, plaats=EXCLUDED.plaats, beheerder=EXCLUDED.beheerder, url=EXCLUDED.url, lat = EXCLUDED.lat, lon = EXCLUDED.lon, ontdubbel_sleutel = EXCLUDED.ontdubbel_sleutel, bron_versie_at = EXCLUDED.bron_versie_at, laatst_gezien_at = now()
        RETURNING id, (xmax = 0) AS nieuw`,
       [bron, m.extern_id, m.type, m.titel, m.beschrijving ?? '', m.wegen ?? [], m.start, m.eind, m.bron_status, !!m.geannuleerd, !!m.beeindigd, m.ernst ?? 'laag',
         m.lat, m.lon, m.plaats, m.beheerder, m.url ?? null, m.ontdubbel_sleutel ?? m.plek_sleutel ?? null, m.versie ? new Date(m.versie) : null],
@@ -66,9 +66,10 @@ export async function slaVerkeerOp(db, bron, items, { momentopname = false, star
     const id = r.rows[0].id;
     // Ontdubbelen: dezelfde melding bij een andere bron (zelfde NDW-referentie, of zelfde plek en dag).
     await db.query(
-      `UPDATE nz_verkeer v SET dubbel_van = (SELECT o.id FROM nz_verkeer o WHERE o.bron <> v.bron AND o.dubbel_van IS NULL AND o.id <> v.id
-         AND (o.ontdubbel_sleutel = v.ontdubbel_sleutel OR (o.lat IS NOT NULL AND abs(o.lat - v.lat) < 0.001 AND abs(o.lon - v.lon) < 0.0015
-              AND date_trunc('day', o.start_at) = date_trunc('day', v.start_at) AND o.soort = v.soort))
+      `UPDATE nz_verkeer v SET dubbel_van = (SELECT o.id FROM nz_verkeer o WHERE o.dubbel_van IS NULL AND o.id < v.id AND o.soort=v.soort AND o.geannuleerd=v.geannuleerd AND o.opgeheven_at IS NULL
+         AND o.ontdubbel_sleutel = v.ontdubbel_sleutel AND v.ontdubbel_sleutel NOT LIKE 'geo:%'
+         AND o.start_at IS NOT DISTINCT FROM v.start_at AND o.eind_at IS NOT DISTINCT FROM v.eind_at
+         AND (cardinality(o.wegen)=0 OR cardinality(v.wegen)=0 OR o.wegen && v.wegen)
          ORDER BY o.id LIMIT 1)
        WHERE v.id = $1`,
       [id],

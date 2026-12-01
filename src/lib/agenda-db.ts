@@ -1,4 +1,6 @@
 import 'server-only';
+import {cache} from 'react';
+import {groepeerVerkeer,OV_SOORTEN} from './verkeer-groepen.mjs';
 import { verkeerStatus } from '../../scripts/connectors/datex2.mjs';
 import { routeer, STANDAARD_GEBIED } from '../../scripts/bronnen/routering.mjs';
 import { pool } from './db';
@@ -15,6 +17,7 @@ export type VerkeerItem = {
   id: number; bron: string; bron_naam: string; type: string; titel: string; beschrijving: string; wegen: string[]; start: string | null; eind: string | null;
   status: VerkeerStatus; ernst: 'laag' | 'middel' | 'hoog'; lat: number | null; lon: number | null; plaats: string | null; beheerder: string | null; url: string | null;
   bijgewerkt: string; bronnen: number; geannuleerd: boolean; opgeheven_at: string | null;
+  meldingen?: number; leden?: number[]; bronIds?: string[]; ontdubbel_sleutel?:string|null;
   adres: string | null; // straat en plaats bij de coördinaten (OpenStreetMap), als die al is opgezocht
 };
 
@@ -41,34 +44,41 @@ export async function agendaItems(hoofdcategorie: 'evenement' | 'film', nu = new
 }
 
 /** Verkeersmeldingen van goedgekeurde bronnen met bestemming Bereikbaarheid. Status wordt nu berekend, nooit verouderd. */
-export async function verkeerItems(nu = new Date(), { metOpgeheven = false } = {}): Promise<VerkeerItem[]> {
+type VerkeerOpties={metOpgeheven?:boolean; modus?:'weg'|'ov'; gebied?:{lat:number;lon:number;naam:string;straal:number}; wegen?:string[]; weg?:string; tot?:string; id?:number};
+export async function verkeerItems(nu = new Date(), { metOpgeheven = false,modus,gebied,wegen=[],weg,tot,id }:VerkeerOpties = {}): Promise<VerkeerItem[]> {
+  const latMarge=gebied?gebied.straal/110:0;
+  const lonMarge=gebied?gebied.straal/(110*Math.max(0.1,Math.cos(gebied.lat*Math.PI/180))):0;
   try {
     const { rows } = await pool().query(
-      `SELECT v.*, b.naam AS bron_naam, (SELECT count(*)::int + 1 FROM nz_verkeer d WHERE d.dubbel_van = v.id AND d.opgeheven_at IS NULL) AS bronnen FROM nz_verkeer v
+      `SELECT v.*, b.naam AS bron_naam, 1 AS bronnen FROM nz_verkeer v
        JOIN nz_feedbronnen b ON b.id = v.bron AND b.actief
        JOIN nz_uitgevers u ON u.id = b.uitgever_id AND u.status = 'goedgekeurd'
        JOIN nz_bron_bestemmingen d ON d.bron = v.bron AND d.bestemming = 'agenda-verkeer' AND d.aan
-       WHERE (v.dubbel_van IS NULL
-              -- Een dubbele melding telt weer zelf zodra de eerste bron haar heeft opgeheven en deze bron niet.
-              OR (v.opgeheven_at IS NULL AND EXISTS (SELECT 1 FROM nz_verkeer p WHERE p.id = v.dubbel_van AND p.opgeheven_at IS NOT NULL)))
-         AND ($2::boolean OR (v.opgeheven_at IS NULL OR v.opgeheven_at > $1::timestamptz - interval '12 hours'))
-         AND (v.eind_at IS NULL OR v.eind_at > $1::timestamptz - interval '12 hours')
-       ORDER BY v.start_at NULLS FIRST LIMIT 5000`,
-      [nu, metOpgeheven],
+       WHERE ($3::text IS NULL OR (v.soort=ANY($4::text[]))=($3='ov'))
+         AND ($12::bigint IS NOT NULL OR (($2::boolean OR v.opgeheven_at IS NULL) AND (v.eind_at IS NULL OR v.eind_at > $1::timestamptz - interval '12 hours')))
+         AND ($11::date IS NULL OR v.start_at IS NULL OR v.start_at < (($11::date+1)::timestamp AT TIME ZONE 'Europe/Amsterdam'))
+         AND ($5::float8 IS NULL OR (v.lat BETWEEN $5::float8-$7::float8 AND $5::float8+$7::float8 AND v.lon BETWEEN $6::float8-$8::float8 AND $6::float8+$8::float8) OR lower(v.plaats)=lower($9) OR v.wegen && $10::text[] OR ($3='ov' AND (v.lat IS NULL OR v.lon IS NULL)))
+         AND ($13::text IS NULL OR ($13='gevolgd' AND v.wegen && $10::text[]) OR $13=ANY(v.wegen))
+         AND ($12::bigint IS NULL OR v.id=$12 OR v.ontdubbel_sleutel=(SELECT ontdubbel_sleutel FROM nz_verkeer WHERE id=$12) OR (length(v.beschrijving)>=25 AND v.beschrijving=(SELECT beschrijving FROM nz_verkeer WHERE id=$12)) OR EXISTS (SELECT 1 FROM nz_verkeer p WHERE p.id=$12 AND p.wegen && v.wegen AND abs(p.lat-v.lat)<=0.005 AND abs(p.lon-v.lon)<=0.008 AND v.start_at BETWEEN p.start_at-interval '15 minutes' AND p.start_at+interval '15 minutes'))
+       ORDER BY (v.id=$12) DESC NULLS LAST, (v.start_at IS NULL OR v.start_at<=$1) DESC, v.start_at NULLS FIRST LIMIT 5000`,
+      [nu,metOpgeheven,modus??null,OV_SOORTEN,gebied?.lat??null,gebied?.lon??null,latMarge,lonMarge,gebied?.naam??null,wegen,tot??null,id??null,weg??null],
     );
-    return rows.map((r) => {
+    const items:VerkeerItem[]=rows.map((r) => {
       const m = { ...r, start: iso(r.start_at), eind: iso(r.eind_at), beeindigd: false };
       return {
         id: Number(r.id), bron: r.bron, bron_naam: r.bron_naam, type: r.soort, titel: r.titel, beschrijving: r.beschrijving, wegen: r.wegen, start: m.start, eind: m.eind,
         status: verkeerStatus(m, nu) as VerkeerStatus, ernst: r.ernst, lat: r.lat, lon: r.lon, plaats: r.plaats, beheerder: r.beheerder, url: r.url, bijgewerkt: iso(r.laatst_gezien_at)!,
-        bronnen: r.bronnen, geannuleerd: r.geannuleerd, opgeheven_at: iso(r.opgeheven_at), adres: r.adres || null,
+        ontdubbel_sleutel:r.ontdubbel_sleutel, bronnen: r.bronnen, geannuleerd: r.geannuleerd, opgeheven_at: iso(r.opgeheven_at), adres: r.adres || null,
       };
     });
+    return groepeerVerkeer(items);
   } catch (e) {
     console.error('verkeerItems', e);
     return [];
   }
 }
+
+const verkeerVandaag=cache((nu:number)=>verkeerItems(new Date(nu),{modus:'weg'}));
 
 /**
  * Belangrijke verkeersverstoringen voor Vandaag → Lokaal of Vandaag → Nederland: dezelfde routering als bij de
@@ -78,7 +88,7 @@ export async function verkeerItems(nu = new Date(), { metOpgeheven = false } = {
  */
 export async function verkeerVoorVandaag(gebied: { naam: string; lat: number; lon: number; straal_km: number }, nu = new Date(),
   bestemming: 'vandaag-lokaal' | 'vandaag-nederland' = 'vandaag-lokaal'): Promise<VerkeerItem[]> {
-  const alles = await verkeerItems(nu);
+  const alles = await verkeerVandaag(nu.getTime());
   const bronnen = await pool().query(`SELECT bron FROM nz_bron_bestemmingen WHERE bestemming = $1 AND aan`, [bestemming]).then((r) => new Set(r.rows.map((x) => x.bron))).catch(() => new Set<string>());
   const ctx = { gebied: { ...STANDAARD_GEBIED, ...gebied, termen: [...STANDAARD_GEBIED.termen, gebied.naam] }, nu };
   const DAG = 86_400_000;
@@ -93,7 +103,7 @@ export async function verkeerVoorVandaag(gebied: { naam: string; lat: number; lo
   };
   const gewicht = (v: VerkeerItem) => (v.status === 'actief' ? 0 : 10) + (v.wegen.some((w) => /^A/.test(w)) ? 0 : 5) + (v.ernst === 'hoog' ? 0 : 2);
   return alles
-    .filter((v) => bronnen.has(v.bron) && (v.status === 'actief' || v.status === 'gepland') && nieuwswaardig(v))
+    .filter((v) => (v.bronIds??[v.bron]).some(b=>bronnen.has(b)) && (v.status === 'actief' || v.status === 'gepland') && nieuwswaardig(v))
     .filter((v) => routeer({ soort: 'verkeer', ...v, type: v.type, opgeheven_at: v.opgeheven_at }, new Set([bestemming]), ctx).includes(bestemming))
     .sort((a, b) => gewicht(a) - gewicht(b))
     .slice(0, 3);
@@ -102,7 +112,7 @@ export async function verkeerVoorVandaag(gebied: { naam: string; lat: number; lo
 /** Bronnen voor een agenda-onderdeel met hun gezondheid: voor de status onderaan en voor lege schermen. */
 export async function agendaBronnen(inhoudtype: 'evenementen' | 'films' | 'verkeer') {
   const { bronnenOverzicht } = await import('./bronbeheer');
-  const alle = (await bronnenOverzicht()).filter((b) => b.inhoudtype === inhoudtype);
+  const alle = await bronnenOverzicht(inhoudtype);
   return alle.map((b: BronRij) => ({ ...b, gz: gezondheid(b) }));
 }
 

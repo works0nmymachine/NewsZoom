@@ -55,7 +55,7 @@ export function Nav() {
         const isActief = actief?.href === t.href;
         const doel = !isActief && laatste[t.href] ? laatste[t.href] : t.href;
         return (
-          <Link key={t.href} href={doel} className="tab" aria-current={isActief ? 'page' : undefined} onClick={(e) => {
+          <Link prefetch={false} key={t.href} href={doel} className="tab" aria-current={isActief ? 'page' : undefined} onClick={(e) => {
             if (!isActief) return;
             e.preventDefault();
             if (pad === t.href && !window.location.search && window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -68,7 +68,7 @@ export function Nav() {
       })}
       <div className="zijbalk-menu">
         {MENU.map((m) => (
-          <Link key={m.href} href={m.href} className="tab tab-klein" aria-current={pad.startsWith(m.href) ? 'page' : undefined}>
+          <Link prefetch={false} key={m.href} href={m.href} className="tab tab-klein" aria-current={pad.startsWith(m.href) ? 'page' : undefined}>
             <Icoon naam={m.icoon} grootte={18} /><span>{m.naam}</span>
           </Link>
         ))}

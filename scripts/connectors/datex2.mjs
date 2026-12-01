@@ -4,6 +4,8 @@
 import { createGunzip } from 'node:zlib';
 import { XMLParser } from 'fast-xml-parser';
 
+import { wegNummers } from '../../src/lib/verkeer-groepen.mjs';
+
 const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@', removeNSPrefix: true, processEntities: true, trimValues: true });
 const lijst = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
 const waarde = (x) => (x == null ? '' : typeof x === 'object' ? String(x['#text'] ?? '') : String(x));
@@ -81,7 +83,21 @@ export function situatieNaarMelding(sit) {
   const coord = coordinaat(records[0].locationReference);
   const beheerder = bronnen[0] ?? null;
   const plaats = beheerder && /^Gemeente /i.test(beheerder) ? beheerder.replace(/^Gemeente\s+/i, '') : null;
-  const wegen = wegenUit(commentaar.join(' '));
+  // Locatiereferenties kunnen een wegnummer of een wegnaam bevatten zonder publieke toelichting.
+  const locWegen=[],locNamen=[];
+  function leesLocatie(x){
+    if(!x||typeof x!=='object')return;
+    if(Array.isArray(x)){x.forEach(leesLocatie);return;}
+    for(const [k,v] of Object.entries(x)){
+      if(/^(roadNumber|roadName|roadIdentifier|roadNumberIdentifier|roadNumberOrName)$/i.test(k)){
+        const t=waarde(v)||teksten(v).join(' ');
+        if(t){locWegen.push(...wegNummers(t));if(/roadName/i.test(k)&&!/^[ANS]\s?\d{1,3}$/i.test(t))locNamen.push(t);}
+      }
+      leesLocatie(v);
+    }
+  }
+  for(const r of records)leesLocatie(r.locationReference);
+  const wegen = [...new Set([...locWegen,...wegenUit(commentaar.join(' '))])];
   let ernst = ERNST[String(sit.overallSeverity)] ?? 'laag';
   if (volledigDicht && wegen.some((w) => w.startsWith('A'))) ernst = 'hoog';
   const referentie = records.map((r) => r.situationRecordCreationReference).find(Boolean);
@@ -91,7 +107,7 @@ export function situatieNaarMelding(sit) {
     extern_id: String(sit['@id']),
     type: soort,
     titel,
-    beschrijving: commentaar.join(' · ').slice(0, 1500),
+    beschrijving: [...new Set([...commentaar,...locNamen])].join(' · ').slice(0, 1500),
     wegen,
     start: starts[0] ?? null,
     eind: eindes.at(-1) ?? null,
@@ -105,7 +121,7 @@ export function situatieNaarMelding(sit) {
     beheerder,
     versie: String(sit.situationVersionTime ?? records[0].situationRecordVersionTime ?? ''),
     // NDW gebruikt dezelfde creatiereferentie in actueel beeld en planning: dat is de sleutel om te ontdubbelen.
-    ontdubbel_sleutel: referentie ? `ndw:${String(referentie).replace(/_(AB|BA)$/, '')}` : null,
+    ontdubbel_sleutel: referentie ? `ndw:${String(referentie)}` : null,
     // Tweede sleutel voor andere aanbieders: plek (±100 m) en startdag.
     plek_sleutel: coord && starts[0] ? `geo:${coord.lat.toFixed(3)},${coord.lon.toFixed(3)}:${String(starts[0]).slice(0, 10)}` : null,
   };

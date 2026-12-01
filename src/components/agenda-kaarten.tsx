@@ -4,6 +4,7 @@ import { STATUS_NAAM } from '@/lib/agenda-filter';
 import { CATEGORIE_ICOON, CATEGORIE_NAAM } from '@/lib/agenda';
 import type { EvenementCategorie } from '@/lib/finance-agenda-types';
 import { SOORT_NAAM } from '../../scripts/connectors/datex2.mjs';
+import { isOv, wegNummers } from '@/lib/verkeer-groepen.mjs';
 import { agendaContext } from '@/lib/datumcontext';
 
 /** "vandaag", "morgen", "dit weekend", "nu, nog 3 dagen" … naast de datum. */
@@ -28,9 +29,11 @@ export function wanneerVan(start: string | null, eind: string | null, heleDag = 
 
 /** Eén verkeersmelding, compact: status, soort, wegen, tijd, plek en bron. */
 /** Titel van een melding: met wegnummer als dat er is, anders met straat en plaats (als die al is opgezocht). */
-export function verkeerTitel(v: Pick<VerkeerItem, 'titel' | 'wegen' | 'adres' | 'type'>): string {
-  if (v.wegen.length || !v.adres) return v.titel;
-  return `${SOORT_NAAM[v.type] ?? v.titel.split(' · ')[0]} · ${v.adres}`;
+export function verkeerTitel(v: Pick<VerkeerItem, 'titel' | 'wegen' | 'adres' | 'type' | 'plaats' | 'beschrijving'>): string {
+  if(isOv(v))return v.titel;
+  const wegen=[...new Set([...v.wegen,...wegNummers(v.titel,v.beschrijving,v.adres)])];
+  const plek=v.adres||v.plaats;
+  return [wegen.length?wegen.join(' / '):plek||'Weg onbekend',SOORT_NAAM[v.type]??'Verkeersmelding',wegen.length?plek:null].filter(Boolean).join(' · ');
 }
 
 export function VerkeerKaart({ v, gevolgd = [], compact = false }: { v: VerkeerItem; gevolgd?: string[]; compact?: boolean }) {
@@ -44,7 +47,7 @@ export function VerkeerKaart({ v, gevolgd = [], compact = false }: { v: VerkeerI
           {v.status === 'gepland' && <DatumContext start={v.start} eind={v.eind} />}
           <span>{wanneerVan(v.start, v.eind)}</span>
         </p>
-        <h3 className="kaart-titel"><Link href={`/agenda/verkeer/${v.id}`}>{verkeerTitel(v)}</Link></h3>
+        <h3 className="kaart-titel"><Link prefetch={false} href={`/agenda/verkeer/${v.id}`}>{verkeerTitel(v)}</Link></h3>
       </article>
     );
   }
@@ -56,14 +59,15 @@ export function VerkeerKaart({ v, gevolgd = [], compact = false }: { v: VerkeerI
         {(v.status === 'gepland' || v.status === 'actief') && <DatumContext start={v.start} eind={v.eind} />}
         <span>{wanneerVan(v.start, v.eind)}</span>
       </p>
-      <h3 className="kaart-titel"><Link href={`/agenda/verkeer/${v.id}`}>{verkeerTitel(v)}</Link></h3>
+      <h3 className="kaart-titel"><Link prefetch={false} href={`/agenda/verkeer/${v.id}`}>{verkeerTitel(v)}</Link></h3>
       {v.beschrijving && <p className="kaart-samenvatting">{v.beschrijving}</p>}
       {(v.adres || v.plaats) && <p className="zacht" style={{ margin: '0.1rem 0' }}>Waar: {v.adres || v.plaats}</p>}
       <p className="kaart-meta">
         <span>{SOORT_NAAM[v.type] ?? v.type}</span>
         {v.beheerder && <span>{v.beheerder}</span>}
+        {(v.meldingen??1)>1&&<span>{v.meldingen} meldingen gebundeld</span>}
         <span>{v.bron_naam}{v.bronnen > 1 ? ` + ${v.bronnen - 1} andere bron${v.bronnen > 2 ? 'nen' : ''}` : ''}</span>
-        <Link href={`/agenda/verkeer/${v.id}`}>Details en kaart</Link>
+        <Link prefetch={false} href={`/agenda/verkeer/${v.id}`}>Details en kaart</Link>
       </p>
     </article>
   );

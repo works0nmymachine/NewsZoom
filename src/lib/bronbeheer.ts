@@ -15,7 +15,7 @@ export type BronRij = {
 };
 
 /** Alle bronnen met gezondheid, bestemmingen en hoeveel items ze de afgelopen week leverden. */
-export async function bronnenOverzicht(): Promise<BronRij[]> {
+export async function bronnenOverzicht(inhoudtype?:Inhoudtype): Promise<BronRij[]> {
   try {
     const { rows } = await pool().query(
       `SELECT b.id, b.naam, b.homepage, b.feed_url, b.connector, b.inhoudtype, b.actief, b.gepauzeerd, b.herkomst, b.laatste_controle, b.laatste_succes, b.laatste_poging,
@@ -30,7 +30,7 @@ export async function bronnenOverzicht(): Promise<BronRij[]> {
            WHEN 'verkeer' THEN (SELECT max(laatst_gezien_at) FROM nz_verkeer v WHERE v.bron = b.id)
            ELSE (SELECT max(laatst_gezien_at) FROM nz_evenementen e WHERE e.bron = b.id) END AS nieuwste
        FROM nz_feedbronnen b LEFT JOIN nz_uitgevers u ON u.id = b.uitgever_id
-       WHERE b.actief ORDER BY b.inhoudtype, b.naam`,
+       WHERE b.actief AND ($1::text IS NULL OR b.inhoudtype=$1) ORDER BY b.inhoudtype, b.naam`, [inhoudtype??null],
     );
     return rows.map((r) => ({ ...r, uitgever_id: r.uitgever_id == null ? null : Number(r.uitgever_id) }));
   } catch {
