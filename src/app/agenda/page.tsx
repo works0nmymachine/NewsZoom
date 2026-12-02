@@ -18,6 +18,7 @@ import { instellingenVan } from '@/lib/instellingen';
 import { vereisGebruiker } from '@/lib/sessie';
 import { isOv,OV_SOORTEN } from '@/lib/verkeer-groepen.mjs';
 import { rangschikVerkeer } from '@/lib/verkeer-presentatie';
+import { richtingTekst } from '@/lib/verkeer-richting';
 import { SOORT_NAAM } from '../../../scripts/connectors/datex2.mjs';
 
 type Zoek = Promise<{ periode?: string; van?: string; tot?: string; status?: string; soort?: string; weg?: string; plaats?: string; straal?: string; weergave?: string; modus?: string; meer?:string }>;
@@ -199,6 +200,7 @@ function VerkeerRij({ v, gevolgd, buiten }: { v: import('@/lib/agenda-db').Verke
   const wegenV = v.wegen.slice(0, 2);
   const plek = v.adres || v.plaats || null;
   const wat = SOORT_NAAM[v.type] ?? 'Melding';
+  const richting = richtingTekst(v);
   const tijd = v.status === 'actief'
     ? [v.start ? `sinds ${moment(v.start, nu)}` : null, v.eind ? `tot ${moment(v.eind, nu)}` : null].filter(Boolean).join(' · ')
     : v.start ? `${moment(v.start, nu)}${v.eind ? ` – ${moment(v.eind, nu)}` : ''}` : 'tijd onbekend';
@@ -208,6 +210,7 @@ function VerkeerRij({ v, gevolgd, buiten }: { v: import('@/lib/agenda-db').Verke
         <span className="verkeer-rij-wegen">{wegenV.length ? wegenV.map((w) => <span key={w} className={`weg${gevolgd.includes(w) ? ' weg-gevolgd' : ''}`}>{w}</span>) : <span className="weg weg-geen" aria-hidden="true">•</span>}</span>
         <span className="verkeer-rij-tekst">
           <strong>{wat}{v.ernst === 'hoog' && !/afsluiting/i.test(wat) ? ' · dicht' : ''}</strong>{plek ? <span className="zacht"> · {plek}</span> : null}
+          {richting && <span className="verkeer-richting">{v.koers != null && v.richting !== 'beide' ? <span className="pijl" style={{ transform: `rotate(${Math.round(v.koers)}deg)` }} aria-hidden="true">↑</span> : <span className="pijl" aria-hidden="true">⇅</span>}{richting}</span>}
           <span className="verkeer-rij-tijd">{tijd}{buiten ? ' · buiten je gebied' : ''}{(v.meldingen ?? 1) > 1 ? ` · ${v.meldingen} meldingen` : ''}</span>
         </span>
       </Link>

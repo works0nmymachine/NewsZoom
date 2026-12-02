@@ -11,12 +11,25 @@ export function adresUit(j) {
   return [weg, plaats].filter(Boolean).join(', ').slice(0, 200);
 }
 
-export async function zoekAdres(lat, lon, ophalen = fetch) {
-  const r = await ophalen(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&accept-language=nl&lat=${Number(lat).toFixed(6)}&lon=${Number(lon).toFixed(6)}`, {
+/** Wegnummers uit het OSM-veld ref ("A27", "N200;N201", "A 9"). */
+export function wegenUitRef(j) {
+  const ref = String(j?.namedetails?.ref ?? j?.extratags?.ref ?? '');
+  return [...new Set(ref.split(/[;,/]/).map((x) => x.replace(/\s+/g, '').toUpperCase()).filter((x) => /^[ANS]\d{1,3}$/.test(x)))];
+}
+
+/** Straat en plaats, plus het wegnummer als OpenStreetMap dat kent (snelwegen, N-wegen). */
+export async function zoekAdresEnWeg(lat, lon, ophalen = fetch) {
+  const r = await ophalen(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&namedetails=1&accept-language=nl&lat=${Number(lat).toFixed(6)}&lon=${Number(lon).toFixed(6)}`, {
     headers: { 'user-agent': UA, accept: 'application/json' }, signal: AbortSignal.timeout(10000),
   });
   if (!r.ok) throw new Error(`Nominatim HTTP ${r.status}`);
-  return adresUit(await r.json());
+  const j = await r.json();
+  const adres = adresUit(j);
+  return { adres, wegen: [...new Set([...wegenUitRef(j), ...wegNummers(adres)])] };
+}
+
+export async function zoekAdres(lat, lon, ophalen = fetch) {
+  return (await zoekAdresEnWeg(lat, lon, ophalen)).adres;
 }
 
 const wacht = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -29,14 +42,15 @@ export async function adressenAanvullen(db, { max = 20, midden = { lat: 52.3676,
   const { rows } = await db.query(
     `SELECT id, lat, lon FROM nz_verkeer
      WHERE adres_at IS NULL AND lat IS NOT NULL AND lon IS NOT NULL AND opgeheven_at IS NULL AND (eind_at IS NULL OR eind_at > now())
-     ORDER BY (lat - $1) ^ 2 + ((lon - $2) * 0.6) ^ 2 LIMIT $3`,
+     ORDER BY (koers IS NULL), (lat - $1) ^ 2 + ((lon - $2) * 0.6) ^ 2 LIMIT $3`, // met rijrichting eerst: dan wordt ook de weg bekend
     [midden.lat, midden.lon, max],
   );
   let n = 0;
   for (const r of rows) {
     try {
-      const adres = await zoekAdres(r.lat, r.lon, ophalen);
-      await db.query(`UPDATE nz_verkeer SET adres = $2, adres_at = now(), wegen=ARRAY(SELECT DISTINCT w FROM unnest(wegen || $3::text[]) AS w ORDER BY w) WHERE id = $1`, [r.id, adres, wegNummers(adres)]);
+      const { adres, wegen } = await zoekAdresEnWeg(r.lat, r.lon, ophalen);
+      // osm_wegen blijft bewaard; bij elke synchronisatie worden ze weer bij de wegen van de bron gevoegd.
+      await db.query(`UPDATE nz_verkeer SET adres = $2, osm_wegen = $3, adres_at = now(), wegen=ARRAY(SELECT DISTINCT w FROM unnest(wegen || $3::text[]) AS w ORDER BY w) WHERE id = $1`, [r.id, adres, wegen]);
       n++;
     } catch {
       break; // bij een fout (of begrenzing) deze ronde stoppen

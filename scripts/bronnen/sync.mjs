@@ -52,15 +52,16 @@ export async function slaVerkeerOp(db, bron, items, { momentopname = false, star
   for (const m of items) {
     const r = await db.query(
       `INSERT INTO nz_verkeer (bron, extern_id, soort, titel, beschrijving, wegen, start_at, eind_at, bron_status, geannuleerd, opgeheven_at, ernst, lat, lon, plaats, beheerder,
-         url, ontdubbel_sleutel, bron_versie_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, CASE WHEN $11 THEN now() END, $12, $13, $14, $15, $16, $17, $18, $19)
-       ON CONFLICT (bron, extern_id) DO UPDATE SET soort = EXCLUDED.soort, titel = EXCLUDED.titel, beschrijving = EXCLUDED.beschrijving, wegen = EXCLUDED.wegen,
+         url, ontdubbel_sleutel, bron_versie_at, richting, koers)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, CASE WHEN $11 THEN now() END, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+       ON CONFLICT (bron, extern_id) DO UPDATE SET soort = EXCLUDED.soort, titel = EXCLUDED.titel, beschrijving = EXCLUDED.beschrijving,
+         wegen = ARRAY(SELECT DISTINCT w FROM unnest(EXCLUDED.wegen || coalesce(nz_verkeer.osm_wegen, '{}')) AS w ORDER BY w),
          start_at = EXCLUDED.start_at, eind_at = EXCLUDED.eind_at, bron_status = EXCLUDED.bron_status, geannuleerd = EXCLUDED.geannuleerd,
          opgeheven_at = CASE WHEN $11 THEN coalesce(nz_verkeer.opgeheven_at, now()) ELSE NULL END,
-         ernst = EXCLUDED.ernst, plaats=EXCLUDED.plaats, beheerder=EXCLUDED.beheerder, url=EXCLUDED.url, lat = EXCLUDED.lat, lon = EXCLUDED.lon, ontdubbel_sleutel = EXCLUDED.ontdubbel_sleutel, bron_versie_at = EXCLUDED.bron_versie_at, laatst_gezien_at = now()
+         ernst = EXCLUDED.ernst, plaats=EXCLUDED.plaats, beheerder=EXCLUDED.beheerder, url=EXCLUDED.url, lat = EXCLUDED.lat, lon = EXCLUDED.lon, ontdubbel_sleutel = EXCLUDED.ontdubbel_sleutel, bron_versie_at = EXCLUDED.bron_versie_at, richting = EXCLUDED.richting, koers = EXCLUDED.koers, laatst_gezien_at = now()
        RETURNING id, (xmax = 0) AS nieuw`,
       [bron, m.extern_id, m.type, m.titel, m.beschrijving ?? '', m.wegen ?? [], m.start, m.eind, m.bron_status, !!m.geannuleerd, !!m.beeindigd, m.ernst ?? 'laag',
-        m.lat, m.lon, m.plaats, m.beheerder, m.url ?? null, m.ontdubbel_sleutel ?? m.plek_sleutel ?? null, m.versie ? new Date(m.versie) : null],
+        m.lat, m.lon, m.plaats, m.beheerder, m.url ?? null, m.ontdubbel_sleutel ?? m.plek_sleutel ?? null, m.versie ? new Date(m.versie) : null, m.richting ?? null, m.koers ?? null],
     );
     if (r.rows[0].nieuw) nieuw++; else bijgewerkt++;
     const id = r.rows[0].id;

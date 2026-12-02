@@ -8,6 +8,7 @@ import { verkeerItems } from '@/lib/agenda-db';
 import { pool } from '@/lib/db';
 import { vereisGebruiker } from '@/lib/sessie';
 import { wanneer } from '@/lib/weergave';
+import { richtingTekst } from '@/lib/verkeer-richting';
 import { SOORT_NAAM } from '../../../../../scripts/connectors/datex2.mjs';
 import { isOv } from '@/lib/verkeer-groepen.mjs';
 
@@ -45,6 +46,7 @@ export default async function VerkeerMelding({ params }: { params: Promise<{ id:
         <dl className="cijfers">
           {!isOv(v)&&<div><dt>Weg</dt><dd>{v.wegen.length ? v.wegen.join(', ') : v.adres||'Nog onbekend'}</dd></div>}
           <div><dt>Straat en plaats</dt><dd>{v.adres || v.plaats || 'Onbekend'}</dd></div>
+          <div><dt>Richting</dt><dd>{richtingTekst(v) ?? 'Niet opgegeven'}</dd></div>
           {v.beheerder && <div><dt>{isOv(v)?'Vervoerder':'Wegbeheerder'}</dt><dd>{v.beheerder}</dd></div>}
           <div><dt>Ernst</dt><dd>{v.ernst === 'hoog' ? 'Groot (volledig dicht)' : v.ernst === 'middel' ? 'Middel' : 'Beperkt'}</dd></div>
         </dl>

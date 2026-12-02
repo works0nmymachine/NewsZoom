@@ -19,6 +19,7 @@ export type VerkeerItem = {
   bijgewerkt: string; bronnen: number; geannuleerd: boolean; opgeheven_at: string | null;
   meldingen?: number; leden?: number[]; bronIds?: string[]; ontdubbel_sleutel?:string|null;
   adres: string | null; // straat en plaats bij de coördinaten (OpenStreetMap), als die al is opgezocht
+  richting?: string | null; koers?: number | null; // 'beide', of één rijrichting met koers in graden
 };
 
 const iso = (d: Date | null) => (d ? new Date(d).toISOString() : null);
@@ -70,7 +71,7 @@ export async function verkeerItems(nu = new Date(), { metOpgeheven = false,modus
       return {
         id: Number(r.id), bron: r.bron, bron_naam: r.bron_naam, type: r.soort, titel: r.titel, beschrijving: r.beschrijving, wegen: r.wegen, start: m.start, eind: m.eind,
         status: verkeerStatus(m, nu) as VerkeerStatus, ernst: r.ernst, lat: r.lat, lon: r.lon, plaats: r.plaats, beheerder: r.beheerder, url: r.url, bijgewerkt: iso(r.laatst_gezien_at)!,
-        ontdubbel_sleutel:r.ontdubbel_sleutel, bronnen: r.bronnen, geannuleerd: r.geannuleerd, opgeheven_at: iso(r.opgeheven_at), adres: r.adres || null,
+        ontdubbel_sleutel:r.ontdubbel_sleutel, bronnen: r.bronnen, geannuleerd: r.geannuleerd, opgeheven_at: iso(r.opgeheven_at), adres: r.adres || null, richting: r.richting ?? null, koers: r.koers == null ? null : Number(r.koers),
       };
     });
     const groepen=groepeerVerkeer(items);

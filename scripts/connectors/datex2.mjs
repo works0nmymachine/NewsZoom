@@ -39,6 +39,37 @@ function coordinaat(loc) {
   return lat && lon ? { lat: Number(lat[1]), lon: Number(lon[1]) } : null;
 }
 
+/** Koers in graden (0 = noord) van punt a naar punt b. */
+export function koersTussen(a, b) {
+  const r = Math.PI / 180;
+  const y = Math.sin((b.lon - a.lon) * r) * Math.cos(b.lat * r);
+  const x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lon - a.lon) * r);
+  return (Math.atan2(y, x) / r + 360) % 360;
+}
+const afstandKm = (a, b) => Math.hypot((b.lat - a.lat) * 111.2, (b.lon - a.lon) * 111.2 * Math.cos(a.lat * Math.PI / 180));
+
+/**
+ * Rijrichting uit de locatie: 'beide' als beide rijrichtingen getroffen zijn; anders, bij één rijrichting (alertC
+ * 'aligned'), de koers uit een opgegeven bearing of uit de lijn (eerste naar laatste punt, minstens 150 m). Zonder
+ * die aanwijzingen (zoals bij gemeentelijke straatafsluitingen) geen richting: de gegevens zeggen het dan niet.
+ * @returns {{ richting: string | null, koers: number | null }}
+ */
+export function richtingUit(locatie) {
+  const s = JSON.stringify(locatie ?? {});
+  if (/"alertCAffectedDirection":"both"/.test(s)) return { richting: 'beide', koers: null };
+  if (!/"alertCAffectedDirection":"aligned"/.test(s) && !/"alertCDirectionCoded":"(positive|negative)"/.test(s)) return { richting: null, koers: null };
+  const bearing = /"bearing":"?(\d+(?:\.\d+)?)/.exec(s);
+  if (bearing) return { richting: 'een', koers: Number(bearing[1]) % 360 };
+  const punten = [...s.matchAll(/"posList":"([-\d. ]+)"/g)].flatMap((m) => {
+    const n = m[1].trim().split(/\s+/).map(Number);
+    const uit = [];
+    for (let i = 0; i + 1 < n.length; i += 2) if (Number.isFinite(n[i]) && Number.isFinite(n[i + 1])) uit.push({ lat: n[i], lon: n[i + 1] });
+    return uit;
+  });
+  if (punten.length >= 2 && afstandKm(punten[0], punten.at(-1)) >= 0.15) return { richting: 'een', koers: Math.round(koersTussen(punten[0], punten.at(-1))) };
+  return { richting: null, koers: null };
+}
+
 const RANG = { afsluiting: 6, ongeval: 5, brug: 4, wegwerkzaamheden: 3, omleiding: 2, file: 2, obstakel: 1, evenement: 1, overig: 0 };
 
 function soortVan(rec) {
@@ -82,6 +113,7 @@ export function situatieNaarMelding(sit) {
   const geannuleerd = records.every((r) => /cancel/i.test(String(r.validity?.validityStatus ?? '')) || /cancel/i.test(String(r.operatorActionStatus ?? '')));
   const beeindigd = statussen.length > 0 && statussen.every((s) => /terminated|beingTerminated/i.test(s));
   const coord = coordinaat(records[0].locationReference);
+  const { richting, koers } = richtingUit(records.map((r) => r.locationReference));
   const beheerder = bronnen[0] ?? null;
   const plaats = beheerder && /^Gemeente /i.test(beheerder) ? beheerder.replace(/^Gemeente\s+/i, '') : null;
   // Locatiereferenties kunnen een wegnummer of een wegnaam bevatten zonder publieke toelichting.
@@ -118,6 +150,8 @@ export function situatieNaarMelding(sit) {
     ernst,
     lat: coord?.lat ?? null,
     lon: coord?.lon ?? null,
+    richting,
+    koers,
     plaats,
     beheerder,
     versie: String(sit.situationVersionTime ?? records[0].situationRecordVersionTime ?? ''),
