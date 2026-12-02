@@ -3,9 +3,9 @@ import { SectieLaden } from '@/components/sectie-laden';
 import Link from 'next/link';
 import { wegVolgen } from '@/app/acties-lezer';
 import { AgendaDock, DockKnop } from '@/components/agenda-dock';
-import { KaartWeergave, WeergaveKeuze } from '@/components/kaart-weergave';
+import { KaartWeergave } from '@/components/kaart-weergave';
 import { PeriodePlekVelden } from '@/components/agenda-filtervelden';
-import { VerkeerKaart, verkeerTitel } from '@/components/agenda-kaarten';
+import { verkeerTitel } from '@/components/agenda-kaarten';
 import { AgendaBronStatus, LeegAgenda } from '@/components/agenda-status';
 import { EvenementKaart } from '@/components/evenement-kaart';
 import { Kop } from '@/components/kop';
@@ -17,7 +17,7 @@ import { agenda, agendaKeuzes } from '@/lib/agenda-data';
 import { instellingenVan } from '@/lib/instellingen';
 import { vereisGebruiker } from '@/lib/sessie';
 import { isOv,OV_SOORTEN } from '@/lib/verkeer-groepen.mjs';
-import { groepeerVerkeerOpType, rangschikVerkeer } from '@/lib/verkeer-presentatie';
+import { rangschikVerkeer } from '@/lib/verkeer-presentatie';
 import { SOORT_NAAM } from '../../../scripts/connectors/datex2.mjs';
 
 type Zoek = Promise<{ periode?: string; van?: string; tot?: string; status?: string; soort?: string; weg?: string; plaats?: string; straal?: string; weergave?: string; modus?: string; meer?:string }>;
@@ -33,13 +33,10 @@ export default async function Bereikbaarheid({ searchParams }: { searchParams: Z
   const [z,g]=await Promise.all([searchParams,vereisGebruiker()]);
   const modus=z.modus==='ov'?'ov':'weg';
   const ov=modus==='ov';
-  const wissel=(m:string)=>'/agenda?'+new URLSearchParams(Object.entries({...z,modus:m,weg:undefined,soort:undefined,weergave:undefined,meer:undefined}).filter(([,v])=>v) as [string,string][]);
   return <main className="pagina met-agendadock">
     <Suspense fallback={<Kop titel="Bereikbaarheid" />}>
       <BereikbaarheidKop z={z} gebruiker={g.id} />
     </Suspense>
-      <nav className="segmenten bereikbaarheid-modi" aria-label="Vervoer"><Link prefetch={false} href={wissel('weg')} aria-current={!ov?'page':undefined}>Auto / weg</Link><Link prefetch={false} href={wissel('ov')} aria-current={ov?'page':undefined}>OV</Link></nav>
-      {ov&&<p className="zacht">Trein, tram, metro en bus. Meldingen zonder locatie worden landelijk getoond; alleen gekoppelde bronnen leveren meldingen.</p>}
     <Suspense key={JSON.stringify(z)} fallback={<SectieLaden tekst={ov?'OV-meldingen laden…':'Wegmeldingen laden…'} />}>
       <BereikbaarheidInhoud z={z} gebruiker={g.id} />
     </Suspense>
@@ -72,91 +69,117 @@ async function BereikbaarheidInhoud({z,gebruiker}:{z:Awaited<Zoek>;gebruiker:str
   const soortenVoorModus=SOORTEN.filter(s=>OV_SOORTEN.includes(s)===ov);
   const soorten = (z.soort ?? '').split(',').filter((s) => soortenVoorModus.includes(s));
   const weg=ov?undefined:z.weg;
-  const [alles,alleBronnen]=await Promise.all([verkeerItems(nu,{strict:true,metOpgeheven:z.status==='alle',modus,gebied:weg?undefined:{...plaats,straal},wegen:ov?[]:wegen,weg,tot:b.tot}),bronnenLaden]);
+  const [alles,alleBronnen]=await Promise.all([verkeerItems(nu,{strict:true,metOpgeheven:true,modus,gebied:weg?undefined:{...plaats,straal},wegen:ov?[]:wegen,weg,tot:b.tot}),bronnenLaden]);
   // eslint-disable-next-line react-hooks/purity -- Server-side latency diagnostic only; not used in rendered output.
   if(performance.now()-begin>250)console.info('[nz-perf] agenda',JSON.stringify({data_ms:Math.round(performance.now()-begin),meldingen:alles.length}));
   const ovBron=(b:typeof alleBronnen[number])=>b.connector==='ns'||/\b(ov|ns|gvb|htm|ret|arriva|connexxion|keolis|trein|tram|metro|bus)\b/i.test(b.naam);
   const bronIds=new Set(alles.flatMap(v=>v.bronIds??[v.bron]));
   const bronnen=alleBronnen.filter(b=>bronIds.has(b.id)||ovBron(b)===ov);
-  const lijst = alles
+  // Basis: modus, plek of weg en periode. Status en soort kiezen daarna met tabs en chips (met aantallen).
+  const basis = alles
     .filter(v=>isOv(v)===ov)
     .filter((v) => ov ? (v.lat==null||v.lon==null||binnenStraal(v,plaats,straal)) : weg === 'gevolgd' ? v.wegen.some((w) => wegen.includes(w)) : weg ? v.wegen.includes(weg) : binnenStraal(v, plaats, straal) || v.wegen.some((w) => wegen.includes(w)))
-    .filter((v) => status === 'alle' || (status === 'actueel' ? v.status === 'actief' || v.status === 'gepland' : v.status === status))
-    .filter((v) => v.status !== 'actief' ? inBereik({ start: v.start, eind: v.eind }, b, nu) || (status === 'alle' && v.status !== 'gepland') : true)
-    .filter((v) => !soorten.length || soorten.includes(v.type))
+    .filter((v) => v.status === 'actief' || inBereik({ start: v.start, eind: v.eind }, b, nu) || v.status === 'opgeheven' || v.status === 'geannuleerd');
   const gebied={...plaats,straal};
-  const actief = rangschikVerkeer(lijst.filter((v) => v.status === 'actief'), gebied, wegen);
-  const gepland = rangschikVerkeer(lijst.filter((v) => v.status === 'gepland'), gebied, wegen);
-  const voorbij = rangschikVerkeer(lijst.filter((v) => v.status === 'opgeheven' || v.status === 'geannuleerd'), gebied, wegen);
+  const perStatus = {
+    actief: basis.filter((v) => v.status === 'actief'),
+    gepland: basis.filter((v) => v.status === 'gepland'),
+    voorbij: basis.filter((v) => v.status === 'opgeheven' || v.status === 'geannuleerd'),
+  };
+  const tab: keyof typeof perStatus = status === 'gepland' ? 'gepland' : status === 'alle' ? 'voorbij' : status === 'actief' || perStatus.actief.length || !perStatus.gepland.length ? 'actief' : 'gepland';
+  const inTab = rangschikVerkeer(perStatus[tab], gebied, wegen);
+  const soortTelling = [...inTab.reduce((m, v) => m.set(v.type, (m.get(v.type) ?? 0) + 1), new Map<string, number>())].sort((a, c) => c[1] - a[1]);
+  const lijst = inTab.filter((v) => !soorten.length || soorten.includes(v.type));
   const geenBronnen = bronnen.length === 0;
   const voorbeeld = geenBronnen && !ov ? agenda().evenementen.filter((e) => e.categorie === 'verstoring') : [];
   const keuzes = geenBronnen && !ov ? await agendaKeuzes(gebruiker) : [];
   const hier = `/agenda?${new URLSearchParams(Object.entries(z).filter(([, v]) => v) as [string, string][])}`;
   const metWeergave = (w?: string) => `/agenda?${new URLSearchParams(Object.entries({ ...z, weergave: w }).filter(([, v]) => v) as [string, string][])}`;
   const opKaart = !ov && z.weergave === 'kaart';
-  const limiet=Math.max(25,Math.min(150,Number(z.meer)||25));
+  const limiet=Math.max(30,Math.min(300,Number(z.meer)||30));
   const url=(extra:Record<string,string|undefined>)=>'/agenda?'+new URLSearchParams(Object.entries({...z,modus,...extra}).filter(([,v])=>v) as [string,string][]);
+  // Naar een andere plek of modus: soort, status, weergave en paginering opnieuw.
+  const naar=(extra:Record<string,string|undefined>)=>url({soort:undefined,status:undefined,weergave:undefined,meer:undefined,...extra});
   const dFmtK = new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Amsterdam', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  const filterActief = !!(z.soort || z.status || z.straal || z.periode || z.plaats || weg);
-  const wegKeuzes=[...new Set([...wegen,...alles.flatMap(v=>v.wegen)])].sort((a,b)=>a.localeCompare(b,'nl',{numeric:true}));
+  const filterActief = !!(z.straal || z.periode || z.plaats);
+  const TAB_NAAM = { actief: 'Nu', gepland: 'Gepland', voorbij: 'Voorbij' } as const;
 
   return (
     <>
-      {!ov&&wegen.length > 0 && <p className="snel-links">{wegen.map((w) => <Link key={w} className={`weg${z.weg === w ? ' weg-gevolgd' : ''}`} href={url({weg:w,meer:undefined})}>{w}</Link>)}<Link className="chip" href={url({weg:"gevolgd",meer:undefined})}>Alle gevolgde wegen</Link></p>}
+      <nav className="chip-rij" aria-label="Waar">
+        <Link prefetch={false} className="chip" aria-current={!ov && !weg ? 'page' : undefined} href={naar({ modus: 'weg', weg: undefined })}>In de buurt</Link>
+        {wegen.map((w) => <Link prefetch={false} key={w} className="chip" aria-current={!ov && weg === w ? 'page' : undefined} href={naar({ modus: 'weg', weg: w })}>{w}</Link>)}
+        {wegen.length > 1 && <Link prefetch={false} className="chip" aria-current={!ov && weg === 'gevolgd' ? 'page' : undefined} href={naar({ modus: 'weg', weg: 'gevolgd' })}>Alle gevolgde</Link>}
+        <Link prefetch={false} className="chip" aria-current={ov ? 'page' : undefined} href={naar({ modus: 'ov', weg: undefined })}>OV</Link>
+      </nav>
+      {ov && <p className="zacht">Trein, tram, metro en bus. Meldingen zonder locatie worden landelijk getoond.</p>}
 
       {geenBronnen && voorbeeld.length > 0 && <>
         <p className="voorbeeld">Nog geen verkeersbronnen gekoppeld; hieronder de voorbeeldset van 27 november. <Link href="/bronnen/voorstellen?type=verkeer">Bronnen zoeken</Link></p>
         {voorbeeld.map((e) => <EvenementKaart key={e.id} e={e} keuzes={keuzes} />)}
       </>}
 
-      {!ov && !geenBronnen && <WeergaveKeuze lijst={metWeergave(undefined)} kaart={metWeergave('kaart')} actief={opKaart ? 'kaart' : 'lijst'} />}
-      {lijst.length === 0 && (ov&&geenBronnen?<p className="leeg">Nog geen OV-bron gekoppeld. <Link href="/bronnen/voorstellen?type=verkeer">Bronnen zoeken</Link></p>:<LeegAgenda bronnen={bronnen} totaal={alles.length} wat="verkeer" wisFilters={`/agenda?modus=${modus}`} />)}
+      {!geenBronnen && (
+        <div className="verkeer-balk">
+          <nav className="segmenten segmenten-klein" aria-label="Status">
+            {(['actief', 'gepland', 'voorbij'] as const).map((t) => (
+              <Link prefetch={false} key={t} href={url({ status: t === 'actief' ? 'actief' : t === 'gepland' ? 'gepland' : 'alle', soort: undefined, meer: undefined })} aria-current={tab === t ? 'page' : undefined}>
+                {TAB_NAAM[t]} <span className="aantal">{perStatus[t].length}</span>
+              </Link>
+            ))}
+          </nav>
+          {!ov && <Link prefetch={false} className="chip chip-klein" href={opKaart ? metWeergave(undefined) : metWeergave('kaart')}>{opKaart ? 'Lijst' : 'Kaart'}</Link>}
+        </div>
+      )}
+      {soortTelling.length > 1 && (
+        <nav className="chip-rij" aria-label="Soort">
+          <Link prefetch={false} className="chip chip-klein" aria-current={!soorten.length ? 'page' : undefined} href={url({ soort: undefined, meer: undefined })}>Alles {inTab.length}</Link>
+          {soortTelling.map(([s, n]) => <Link prefetch={false} key={s} className="chip chip-klein" aria-current={soorten.includes(s) ? 'page' : undefined} href={url({ soort: soorten.includes(s) ? undefined : s, meer: undefined })}>{SOORT_NAAM[s] ?? s} {n}</Link>)}
+        </nav>
+      )}
+
+      {lijst.length === 0 && (ov&&geenBronnen?<p className="leeg">Nog geen OV-bron gekoppeld. <Link href="/bronnen/voorstellen?type=verkeer">Bronnen zoeken</Link></p>:basis.length===0?<LeegAgenda bronnen={bronnen} totaal={alles.length} wat="verkeer" wisFilters={`/agenda?modus=${modus}`} />:<p className="leeg">Geen meldingen met deze status.</p>)}
       {opKaart && lijst.length > 0 && <>
-        <KaartWeergave midden={plaats} zoom={11} klein punten={lijst.filter((v) => v.lat != null && v.lon != null).slice(0, 600)
-          // Actieve meldingen als laatste: die liggen dan bovenop.
-          .sort((a, b) => (a.status === 'actief' ? 1 : 0) - (b.status === 'actief' ? 1 : 0)).map((v) => ({
+        <KaartWeergave midden={plaats} zoom={11} klein punten={lijst.filter((v) => v.lat != null && v.lon != null).slice(0, 600).map((v) => ({
           id: String(v.id), lat: v.lat!, lon: v.lon!, titel: verkeerTitel(v), kleur: STATUS_KLEUR[v.status] ?? '#64748b', href: `/agenda/verkeer/${v.id}`,
           sub: `${STATUS_NAAM[v.status]}${v.start ? ` · ${dFmtK.format(new Date(v.start))}` : ''}${v.eind ? ` – ${dFmtK.format(new Date(v.eind))}` : ''}`,
         }))} />
-        <p className="zacht kaart-legenda"><span style={{ color: STATUS_KLEUR.actief }}>●</span> Nu actief <span style={{ color: STATUS_KLEUR.gepland }}>●</span> Gepland <span style={{ color: STATUS_KLEUR.opgeheven }}>●</span> Opgeheven · {lijst.filter((v) => v.lat != null).length} meldingen</p>
+        <p className="zacht kaart-legenda">{lijst.filter((v) => v.lat != null).length} meldingen op de kaart</p>
       </>}
-      {!opKaart && actief.length > 0 && <section className="sectie"><h2>Nu actief <span className="zacht">({actief.length})</span></h2><VerkeerTypeGroepen items={actief} limiet={limiet} gevolgd={wegen} gebied={gebied}/></section>}
-      {!opKaart && gepland.length > 0 && <details className="sectie blok" open={actief.length === 0}><summary><strong>Gepland</strong> <span className="zacht">({gepland.length})</span></summary><VerkeerTypeGroepen items={gepland} limiet={limiet} gevolgd={wegen} gebied={gebied}/></details>}
-      {!opKaart && voorbij.length > 0 && <details className="sectie blok"><summary><strong>Opgeheven of geannuleerd</strong> <span className="zacht">({voorbij.length})</span></summary><VerkeerTypeGroepen items={voorbij} limiet={limiet} gevolgd={wegen} gebied={gebied}/></details>}
-      {!opKaart && [actief,gepland,voorbij].some(a=>a.length>limiet)&&limiet<150&&<p><Link className="chip" prefetch={false} href={url({meer:String(limiet+25)})}>Meer meldingen tonen</Link></p>}
+      {!opKaart && lijst.length > 0 && (
+        <ul className="verkeer-rijen">
+          {lijst.slice(0, limiet).map((v) => <VerkeerRij key={v.id} v={v} gevolgd={wegen} buiten={!ov && !binnenStraal(v, gebied, straal)} />)}
+        </ul>
+      )}
+      {!opKaart && lijst.length > limiet && <p><Link className="chip" prefetch={false} scroll={false} href={url({meer:String(limiet+50)})}>Meer meldingen ({lijst.length - limiet})</Link></p>}
       {!geenBronnen && <AgendaBronStatus bronnen={bronnen} type="verkeer" />}
 
       <AgendaDock actief="agenda">
         {!ov&&<DockKnop label="Wegen">
-          <Paneel titel="Gevolgde wegen" icoon="volgen" label="Gevolgde wegen" actief={!!z.weg}>
-            <p className="zacht">Volg wegen los van je woonplaats; meldingen op deze wegen verschijnen ook buiten de straal.</p>
-            <ul className="compact-lijst">{wegen.map((w) => (
-              <li key={w}><Link href={url({weg:w,meer:undefined})}>{w}</Link>
-                <form action={wegVolgen}><input type="hidden" name="weg" value={w} /><input type="hidden" name="wat" value="stop" /><input type="hidden" name="terug" value={hier} /><button className="chip chip-zacht">Niet meer volgen</button></form></li>
-            ))}</ul>
-            <form action={wegVolgen} className="knoppenrij">
+          <Paneel titel="Gevolgde wegen" icoon="volgen" label="Gevolgde wegen" actief={wegen.length > 0}>
+            <p className="zacht">Meldingen op deze wegen zie je ook buiten je straal. Tik bovenaan op een weg om alleen die te zien.</p>
+            {wegen.length > 0 && <div className="snel-links">{wegen.map((w) => (
+              <form key={w} action={wegVolgen}><input type="hidden" name="weg" value={w} /><input type="hidden" name="wat" value="stop" /><input type="hidden" name="terug" value={hier} />
+                <button className="chip" aria-label={`${w} niet meer volgen`}>{w} ✕</button></form>
+            ))}</div>}
+            <form action={wegVolgen} className="weg-toevoegen">
               <input type="hidden" name="terug" value={hier} />
-              <input name="weg" placeholder="A10" maxLength={4} aria-label="Weg" className="smal" />
-              <button className="chip">Volgen</button>
+              <input name="weg" placeholder="Bijv. A7" maxLength={4} aria-label="Weg" autoCapitalize="characters" />
+              <button className="knop knop-klein knop-hoofd">Volgen</button>
             </form>
-            <div className="snel-links">{['A10', 'A1', 'A2', 'A4', 'A9'].filter((w) => !wegen.includes(w)).map((w) => (
-              <form key={w} action={wegVolgen}><input type="hidden" name="weg" value={w} /><input type="hidden" name="terug" value={hier} /><button className="chip">+ {w}</button></form>
+            <div className="snel-links">{['A10', 'A1', 'A2', 'A4', 'A5', 'A7', 'A8', 'A9'].filter((w) => !wegen.includes(w)).map((w) => (
+              <form key={w} action={wegVolgen}><input type="hidden" name="weg" value={w} /><input type="hidden" name="terug" value={hier} /><button className="chip chip-zacht">+ {w}</button></form>
             ))}</div>
           </Paneel>
         </DockKnop>}
         <DockKnop label="Filters">
-          <Paneel titel="Filters" icoon="filter" label="Filters" actief={filterActief}>
+          <Paneel titel="Periode en plek" icoon="filter" label="Periode en plek" actief={filterActief}>
             <SchoonFormulier action="/agenda" className="formulier">
-              {Object.entries(z).filter(([k, v]) => v && !['status', 'soort', 'periode', 'van', 'tot', 'plaats', 'straal','meer','modus','weg'].includes(k)).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+              {Object.entries(z).filter(([k, v]) => v && !['periode', 'van', 'tot', 'plaats', 'straal','meer','modus'].includes(k)).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
               <input type="hidden" name="modus" value={modus}/>
               <PeriodePlekVelden preset={preset} van={z.van ?? b.van} tot={z.tot ?? b.tot} plaats={plaats.id} straal={straal} />
-              <fieldset className="filtergroep"><legend>Status</legend><div className="keuzes">
-                {[['', 'Actief en gepland'], ['actief', 'Nu actief'], ['gepland', 'Gepland'], ['alle', 'Ook opgeheven']].map(([k, n]) => <label key={k} className="keuze"><input type="radio" name="status" value={k} defaultChecked={(z.status ?? '') === k} /><span>{n}</span></label>)}
-              </div></fieldset>
-              {!ov&&<label>Weg<select name="weg" defaultValue={weg??''}><option value="">Alle wegen in mijn gebied</option><option value="gevolgd">Alle gevolgde wegen</option>{wegKeuzes.map(w=><option key={w} value={w}>{w}</option>)}</select></label>}
-              <label>Soort<select name="soort" defaultValue={z.soort ?? ''}><option value="">Alle soorten</option>{soortenVoorModus.map((s) => <option key={s} value={s}>{SOORT_NAAM[s]}</option>)}</select></label>
               <button className="knop knop-klein knop-hoofd">Toon</button>
-              {filterActief && <Link className="chip chip-zacht" href={`/agenda?modus=${modus}`}>Filters wissen</Link>}
+              {filterActief && <Link className="chip chip-zacht" href={`/agenda?modus=${modus}`}>Standaard</Link>}
             </SchoonFormulier>
           </Paneel>
         </DockKnop>
@@ -165,23 +188,29 @@ async function BereikbaarheidInhoud({z,gebruiker}:{z:Awaited<Zoek>;gebruiker:str
   );
 }
 
-function VerkeerTypeGroepen({items,limiet,gevolgd,gebied}:{items:import('@/lib/agenda-db').VerkeerItem[];limiet:number;gevolgd:string[];gebied:{lat:number;lon:number;naam:string;straal:number}}) {
-  const zichtbaar=new Set(items.slice(0,limiet).map(v=>v.id));
-  const binnen=items.filter(v=>binnenStraal(v,gebied,gebied.straal));
-  const buiten=items.filter(v=>!binnenStraal(v,gebied,gebied.straal));
-  const binnenZichtbaar=binnen.some(v=>zichtbaar.has(v.id));
-  const buitenZichtbaar=buiten.some(v=>zichtbaar.has(v.id));
-  const buitenGevolgd=buiten.some(v=>v.wegen.some(w=>gevolgd.includes(w)));
-  const groepen=(deel:typeof items)=>groepeerVerkeerOpType(deel).map(g=>{
-    const kaarten=g.items.filter(v=>zichtbaar.has(v.id));
-    if(!kaarten.length)return null;
-    return <details className="verkeer-typegroep" key={g.type} open={g.type!=='obstakel'}>
-      <summary><strong>{SOORT_NAAM[g.type]??g.type}</strong> <span className="zacht">({g.items.length})</span></summary>
-      {kaarten.map(v=><VerkeerKaart key={v.id} v={v} gevolgd={gevolgd}/>)}
-    </details>;
-  });
-  return <>
-    {binnenZichtbaar&&<div className="verkeer-gebied"><h3>{gebied.naam} +{gebied.straal} km <span className="zacht">({binnen.length})</span></h3>{groepen(binnen)}</div>}
-    {buitenZichtbaar&&<div className="verkeer-gebied verkeer-buiten"><h3>{buitenGevolgd?'Gevolgde wegen buiten het gebied':'Overige meldingen'} <span className="zacht">({buiten.length})</span></h3>{groepen(buiten)}</div>}
-  </>;
+const tKort = new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Amsterdam', hour: '2-digit', minute: '2-digit' });
+const dKort = new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Amsterdam', weekday: 'short', day: 'numeric', month: 'short' });
+const zelfdeDag = (a: Date, c: Date) => dKort.format(a) === dKort.format(c);
+const moment = (iso: string, nu: Date) => { const d = new Date(iso); return zelfdeDag(d, nu) ? tKort.format(d) : `${dKort.format(d)} ${tKort.format(d)}`; };
+
+/** Eén melding als compacte rij: weg, wat en waar, en wanneer. Tik voor details en kaart. */
+function VerkeerRij({ v, gevolgd, buiten }: { v: import('@/lib/agenda-db').VerkeerItem; gevolgd: string[]; buiten: boolean }) {
+  const nu = new Date();
+  const wegenV = v.wegen.slice(0, 2);
+  const plek = v.adres || v.plaats || null;
+  const wat = SOORT_NAAM[v.type] ?? 'Melding';
+  const tijd = v.status === 'actief'
+    ? [v.start ? `sinds ${moment(v.start, nu)}` : null, v.eind ? `tot ${moment(v.eind, nu)}` : null].filter(Boolean).join(' · ')
+    : v.start ? `${moment(v.start, nu)}${v.eind ? ` – ${moment(v.eind, nu)}` : ''}` : 'tijd onbekend';
+  return (
+    <li className={`verkeer-rij status-${v.status} ernst-${v.ernst}`}>
+      <Link prefetch={false} href={`/agenda/verkeer/${v.id}`}>
+        <span className="verkeer-rij-wegen">{wegenV.length ? wegenV.map((w) => <span key={w} className={`weg${gevolgd.includes(w) ? ' weg-gevolgd' : ''}`}>{w}</span>) : <span className="weg weg-geen" aria-hidden="true">•</span>}</span>
+        <span className="verkeer-rij-tekst">
+          <strong>{wat}{v.ernst === 'hoog' && !/afsluiting/i.test(wat) ? ' · dicht' : ''}</strong>{plek ? <span className="zacht"> · {plek}</span> : null}
+          <span className="verkeer-rij-tijd">{tijd}{buiten ? ' · buiten je gebied' : ''}{(v.meldingen ?? 1) > 1 ? ` · ${v.meldingen} meldingen` : ''}</span>
+        </span>
+      </Link>
+    </li>
+  );
 }

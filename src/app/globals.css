@@ -707,3 +707,27 @@ html { scroll-padding-top: 6.5rem; }
   .finance-mijn-rij { align-items: flex-start; }
   .finance-mijn-acties { flex-direction: column; align-items: stretch; }
 }
+/* Bereikbaarheid: platte navigatie (waar → status → soort) en compacte rijen */
+.chip-rij { display: flex; gap: 0.35rem; overflow-x: auto; scrollbar-width: none; padding: 0.15rem 0; margin: 0.35rem 0; }
+.chip-rij::-webkit-scrollbar { display: none; }
+.chip-rij .chip { flex: 0 0 auto; white-space: nowrap; }
+.chip-klein { min-height: 32px; padding: 0.2rem 0.65rem; font-size: 0.82rem; }
+.verkeer-balk { display: flex; align-items: center; gap: 0.4rem; margin: 0.35rem 0; }
+.verkeer-balk > nav:first-child { flex: 1; min-width: 0; margin: 0; }
+.verkeer-balk .weergave-keuze { margin: 0; flex: 0 0 auto; }
+.segmenten .aantal { font-weight: 400; opacity: 0.75; font-size: 0.8em; margin-left: 0.15rem; }
+.verkeer-rijen { list-style: none; margin: 0.25rem 0 0.75rem; padding: 0; border: 1px solid var(--lijn); border-radius: var(--radius); overflow: hidden; background: var(--vlak); }
+.verkeer-rij + .verkeer-rij { border-top: 1px solid var(--lijn); }
+.verkeer-rij > a { display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.65rem 0.5rem 0.55rem; color: var(--tekst); text-decoration: none; border-left: 4px solid transparent; min-height: 52px; }
+.verkeer-rij.status-actief > a { border-left-color: #dc2626; }
+.verkeer-rij.status-gepland > a { border-left-color: #2563eb; }
+.verkeer-rij.status-opgeheven > a, .verkeer-rij.status-geannuleerd > a { border-left-color: #64748b; opacity: 0.8; }
+.verkeer-rij > a:hover { background: var(--vlak-2); }
+.verkeer-rij-wegen { display: flex; flex-direction: column; gap: 0.15rem; flex: 0 0 2.7rem; align-items: flex-start; }
+.verkeer-rij-wegen .weg { font-size: 0.75rem; padding: 0.05rem 0.35rem; }
+.weg-geen { opacity: 0.35; background: transparent !important; }
+.verkeer-rij-tekst { flex: 1; min-width: 0; font-size: 0.92rem; line-height: 1.3; overflow-wrap: anywhere; }
+.verkeer-rij-tijd { display: block; color: var(--zacht); font-size: 0.8rem; margin-top: 0.1rem; }
+.weg-toevoegen { display: flex; gap: 0.4rem; align-items: center; margin: 0.6rem 0; }
+.weg-toevoegen input { width: 6.5rem; padding: 0.45rem 0.6rem; }
+.chip-rij .chip[aria-current="page"] { background: var(--accent); color: var(--accent-tekst); border-color: var(--accent); }
