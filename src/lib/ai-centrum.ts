@@ -75,8 +75,11 @@ function geschat(lijst: Lijst, c: { provider: string; model: string; max_uitvoer
 
 export type Functie = Awaited<ReturnType<typeof functies>>[number];
 
-/** Per AI-functie: definitie, huidige configuratie, besteding deze maand, versies en recente taken. */
-export async function functies() {
+/**
+ * Per AI-functie: definitie, huidige configuratie, besteding deze maand, versies en recente taken.
+ * Taken bevatten uitvoer van alle gebruikers, dus die gaan alleen mee voor een beheerder.
+ */
+export async function functies(beheerder: boolean) {
   const db = pool();
   const maand = maandVan();
   const [besteed, versies, recent] = await Promise.all([
@@ -85,7 +88,7 @@ export async function functies() {
               FROM nz_llm_gebruik WHERE maand = $1 AND (status <> 'mislukt' OR kosten_usd IS NOT NULL) GROUP BY taak`, [maand]),
     db.query(`SELECT taak, versie, config, gewijzigd_at FROM nz_ai_taakversies ORDER BY taak, versie DESC`),
     db.query(`SELECT * FROM (SELECT id, taak, sleutel, status, fout, kosten_usd, model, prompt_versie, test, uitvoer, aangemaakt_at, klaar_at,
-                row_number() OVER (PARTITION BY taak ORDER BY aangemaakt_at DESC) AS r FROM nz_ai_taken) x WHERE r <= 5`),
+                row_number() OVER (PARTITION BY taak ORDER BY aangemaakt_at DESC) AS r FROM nz_ai_taken WHERE $1) x WHERE r <= 5`, [beheerder]),
   ]);
   const lijst = (await prijslijstMetDb(db)) as Lijst;
   const uit = [];

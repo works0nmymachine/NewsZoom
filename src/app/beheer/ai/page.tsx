@@ -34,7 +34,7 @@ export default async function AiCentrum({ searchParams }: { searchParams: Zoek }
   const z = await searchParams;
   const g = await vereisGebruiker();
   const beheerder = g.rol === 'beheerder';
-  const [lijst, alle, gebruik] = await Promise.all([functies(), modellen(), gebruiksoverzicht()]);
+  const [lijst, alle, gebruik] = await Promise.all([functies(beheerder), modellen(), gebruiksoverzicht()]);
   return (
     <main className="pagina">
       <Kop titel="AI Control Center" sub="Tien functies, één budget" terug="/beheer" />
