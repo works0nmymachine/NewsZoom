@@ -21,7 +21,7 @@ export function VerhaalKaart({ verhaal, inhoud, sinds }: { verhaal: Verhaal; inh
         {sinds ? <span className="label label-nieuw">{sinds} nieuw sinds je laatste bezoek</span> : null}
       </p>
       {nieuwer && (
-        <p className="nieuw"><strong>Nieuwste:</strong> <a href={nieuwer.url} rel="noopener noreferrer" target="_blank">{nieuwer.titel}</a> <span className="zacht">({inhoud.bronnen.get(nieuwer.bron)?.naam ?? nieuwer.bron})</span></p>
+        <p className="nieuw"><strong>Nieuwste:</strong> <Link href={`/bericht/${encodeURIComponent(nieuwer.id)}`}>{nieuwer.titel}</Link> <span className="zacht">({inhoud.bronnen.get(nieuwer.bron)?.naam ?? nieuwer.bron})</span></p>
       )}
       <p className="nieuw"><strong>{nieuwer ? 'Samenvatting' : 'Laatste ontwikkeling'}{dossierDatum ? ` (${datumKort(dossierDatum)})` : ''}:</strong> {verhaal.laatsteOntwikkeling}</p>
     </article>

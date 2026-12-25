@@ -1,20 +1,44 @@
 // Finance-samenvattingen: selectie en opslag eerst met logica, AI enkel voor tekst.
 // Dezelfde methode wordt door de vaste 06/12/18-rondes en door expliciete handmatige acties gebruikt.
 import { financeInhoudHash } from '../../src/lib/finance-inhoud.mjs';
-import { kiesFinanceArtikelen, scopeSleutel } from '../../src/lib/finance-nieuws.mjs';
+import { kaleTicker, kiesFinanceArtikelen, noemtDirect, scopeSleutel, termenVoor } from '../../src/lib/finance-nieuws.mjs';
 import { laadConfig, zetInWachtrij } from './wachtrij.mjs';
 
 export const algemeneScope = { soort: 'algemeen', id: 'algemeen', naam: 'Financieel nieuws', ticker: '' };
 
+const DIRECT_DAGEN = 14;
+/**
+ * Artikelen bij een finance-scope: alles van de laatste 48 uur dat past, plus voor een bedrijf, fonds of index de
+ * koppen die het zelf noemen tot twee weken terug (over de meeste bedrijven is er niet elke dag nieuws).
+ */
 export async function financeArtikelen(db, scope, maximaal = 12) {
+  const zoek = scope.soort === 'algemeen' ? [] : [...termenVoor(scope), kaleTicker(scope.ticker)].filter((t) => t.length >= 3)
+    .map((t) => `%${t.replace(/[\\%_]/g, '\\$&')}%`);
   const { rows } = await db.query(`SELECT f.id, f.titel, coalesce(f.samenvatting, '') AS samenvatting,
     f.gepubliceerd, f.url, u.naam AS uitgever, u.id AS uitgever_id, m.gebeurtenis
     FROM nz_feeditems f JOIN nz_uitgevers u ON u.id = f.uitgever_id AND u.status = 'goedgekeurd'
     LEFT JOIN nz_gebeurtenis_artikelen m ON m.artikel=f.id
-    WHERE f.gepubliceerd > now() - interval '48 hours' AND f.gepubliceerd <= now()
-      AND f.syndicatie_van IS NULL
-    ORDER BY f.gepubliceerd DESC LIMIT 2000`);
-  return kiesFinanceArtikelen(rows, scope, maximaal);
+    WHERE (f.gepubliceerd > now() - interval '48 hours'
+        OR (cardinality($1::text[]) > 0 AND f.gepubliceerd > now() - make_interval(days => $2) AND f.titel ILIKE ANY($1::text[])))
+      AND f.gepubliceerd <= now() AND f.syndicatie_van IS NULL
+    ORDER BY f.gepubliceerd DESC LIMIT 2500`, [zoek, DIRECT_DAGEN]);
+  const grens = Date.now() - 48 * 3_600_000;
+  return kiesFinanceArtikelen(rows.filter((r) => new Date(r.gepubliceerd).getTime() > grens || noemtDirect(r.titel, scope)), scope, maximaal);
+}
+
+/** Koppen die het bedrijf of de index noemen, als punten in de koersgrafiek (hooguit drie per dag). */
+export async function financeKoppen(db, scope, dagen = 90) {
+  const zoek = [...termenVoor(scope), kaleTicker(scope.ticker)].filter((t) => t.length >= 3).map((t) => `%${t.replace(/[\\%_]/g, '\\$&')}%`);
+  if (!zoek.length) return [];
+  const { rows } = await db.query(`SELECT f.id, f.titel, f.gepubliceerd FROM nz_feeditems f JOIN nz_uitgevers u ON u.id = f.uitgever_id AND u.status = 'goedgekeurd'
+    WHERE f.gepubliceerd > now() - make_interval(days => $2) AND f.gepubliceerd <= now() AND f.syndicatie_van IS NULL AND f.titel ILIKE ANY($1::text[])
+    ORDER BY f.gepubliceerd DESC LIMIT 400`, [zoek, dagen]);
+  const perDag = new Map();
+  return rows.filter((r) => noemtDirect(r.titel, scope)).filter((r) => {
+    const d = new Date(r.gepubliceerd).toISOString().slice(0, 10);
+    perDag.set(d, (perDag.get(d) ?? 0) + 1);
+    return perDag.get(d) <= 3;
+  });
 }
 
 /** @param {any} db @param {{soort:string,id:string,naam:string,ticker?:string,synoniemen?:string[]}} scope @param {{handmatig?:boolean,gebruiker?:string|null}} [opties] */

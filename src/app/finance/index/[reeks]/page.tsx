@@ -8,6 +8,9 @@ import { samenstelling, standen } from '@/lib/beurs';
 import { koersen } from '@/lib/finance';
 import { procent } from '@/lib/koersmeting';
 import { MARKT } from '@/lib/marktbeeld';
+import { pool } from '@/lib/db';
+import { nieuwsPunten } from '@/lib/nieuws-punten';
+import { financeKoppen } from '../../../../../scripts/ai/finance-nieuws.mjs';
 import { vereisGebruiker } from '@/lib/sessie';
 import { datumKort, wanneer } from '@/lib/weergave';
 
@@ -36,12 +39,12 @@ export default async function IndexPagina({ params, searchParams }: { params: Pr
   const metKoers = fondsen.filter((f) => st.has(f.ticker)).length;
   const link = (extra: Record<string, string>) => `/finance/index/${reeks}?${new URLSearchParams({ sort, periode: String(dagen), ...extra })}`;
   const deel = data.koersen.slice(-Math.round(dagen * 0.69));
+  const koppen = await financeKoppen(pool(), { soort: 'index', id: reeks, naam: m.naam, ticker: reeks }, dagen).catch(() => []);
   const bedrag = (v: number) => v.toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   return (
     <main className="pagina">
       <Kop titel={m.naam} sub={`${m.regio} · index`} pad={[{ naam: 'Finance', href: '/finance' }]} />
-      <FinanceNieuws scope={{ soort: 'index', id: reeks, naam: m.naam, ticker: reeks }} gebruiker={gebruiker.id} terug={`/finance/index/${reeks}`} />
       {data.koersen.length > 0 ? <>
         <KoersKop koersen={data.koersen} />
         <div className="werkbalk">
@@ -49,9 +52,11 @@ export default async function IndexPagina({ params, searchParams }: { params: Pr
             {['30', '90', '180'].map((p) => <Link key={p} href={link({ periode: p })} aria-current={String(dagen) === p ? 'page' : undefined}>{p} dagen</Link>)}
           </div>
         </div>
-        <KoersGrafiek koersen={deel} markeringen={[]} />
+        <KoersGrafiek koersen={deel} markeringen={nieuwsPunten(deel, koppen, [{ naam: 'Finance', href: '/finance' }, { naam: m.naam, href: `/finance/index/${reeks}` }])} />
         <p className="zacht">Dagelijkse slotkoersen, bron: {data.bron}{data.bijgewerkt ? `, bijgewerkt ${wanneer(data.bijgewerkt)}` : ''}.</p>
       </> : <p className="leeg">Nog geen koersen voor deze index.</p>}
+
+      <FinanceNieuws scope={{ soort: 'index', id: reeks, naam: m.naam, ticker: reeks }} gebruiker={gebruiker.id} terug={`/finance/index/${reeks}`} pad={[{ naam: 'Finance', href: '/finance' }, { naam: m.naam, href: `/finance/index/${reeks}` }]} />
 
       <section className="sectie">
         <div className="sectie-kop"><h2>Aandelen {ix ? <span className="zacht" style={{ fontWeight: 400 }}>({ix.fondsen.length}{ix.grootste ? ' grootste' : ''})</span> : null}</h2></div>

@@ -12,10 +12,25 @@ export const INDEX_TERMEN = {
   sx5e: ['Euro Stoxx 50', 'EURO STOXX 50', 'Eurostoxx 50'],
   ftse: ['FTSE 100', 'FTSE100', 'Footsie'],
 };
-export function termenVoor({ naam, ticker = '', id = '', soort = '', synoniemen = [] }) {
+const RECHTSVORM = /\s*\b(N\.?V\.?|S\.?A\.?|S\.?p\.?A\.?|SE|AG|plc|Inc\.?|Corp(?:oration)?\.?|Holdings?|Group|Groep|Company|Co\.?|Ltd\.?|Limited|& Co\.? KGaA|KGaA|Platforms?|Class [A-C])(?=$|[\s,.)])\.?/giu;
+/** Naam zoals hij in koppen staat: "ASML Holding N.V." → "ASML", "Apple Inc." → "Apple". */
+export function kernNaam(naam) {
+  const kort = String(naam ?? '').replace(RECHTSVORM, '').replace(/[,.\s]+$/u, '').replace(/\s+/gu, ' ').trim();
+  return kort.length >= 2 ? kort : String(naam ?? '').trim();
+}
+/** Ticker zonder beursachtervoegsel ("ASML.AS" → "ASML", "BRK-B" → "BRK"); alleen bruikbaar in hoofdletters. */
+export const kaleTicker = (ticker) => String(ticker ?? '').toUpperCase().replace(/\.[A-Z]{1,3}$/u, '').replace(/-[A-D]$/u, '');
+export function termenVoor({ naam, id = '', ticker = '', soort = '', synoniemen = [] }) {
   const index = soort === 'index' ? INDEX_TERMEN[String(id || ticker).toLowerCase()] ?? [] : [];
-  const basis = [naam, ticker, ...index, ...synoniemen].map((s) => String(s || '').trim()).filter((s) => s.length >= 3);
+  const basis = [kernNaam(naam), naam, ...index, ...synoniemen].map((s) => String(s || '').trim()).filter((s) => s.length >= 3);
   return [...new Set(basis)].slice(0, 10);
+}
+/** Noemt de tekst het bedrijf, fonds of de index zelf? Een ticker telt alleen in hoofdletters: CAT is Caterpillar, "cat" niet. */
+export function noemtDirect(tekst, scope) {
+  const grens = (term, vlag) => new RegExp(`(^|[^\\p{L}\\p{N}])${escape(term)}(?=$|[^\\p{L}\\p{N}])`, vlag).test(tekst);
+  if (termenVoor(scope).some((t) => grens(t, 'iu'))) return true;
+  const t = scope.soort === 'index' ? '' : kaleTicker(scope.ticker);
+  return t.length >= 3 && grens(t, 'u');
 }
 const GROEPEN=[
  {ids:['btc','bitcoin','eth','ethereum','sol','solana','coin','coinbase'],sector:/\b(cryptocurrency|crypto\w*|bitcoin|stablecoins?|blockchain)\b/iu,geo:/\b(crypto regulation|cryptoregelgeving|crypto ban|crypto sanctions)\b/iu},
@@ -34,9 +49,8 @@ const MACRO=/\b(rente|rentebesluit|interest rates?|inflatie|inflation|central ba
 export function relatieFinance(item,scope) {
   const tekst = `${item.titel ?? ''} ${item.samenvatting ?? ''}`;
   if (scope.soort === 'algemeen') return FINANCE_PATTERN.test(tekst)?'direct':null;
-  const woorden = termenVoor(scope);
-  if (woorden.some((term) => new RegExp(`(^|[^\\p{L}\\p{N}])${escape(term)}(?=$|[^\\p{L}\\p{N}])`, 'iu').test(tekst))) return 'direct';
-  const ids=[scope.id,scope.ticker,scope.naam].flatMap(x=>{const s=String(x??'').toLowerCase().trim();return [s,s.replace(/\.(as|de|l|pa|mi|sw|co|to|hk)$/,'')];});
+  if (noemtDirect(tekst, scope)) return 'direct';
+  const ids=[scope.id,scope.ticker,scope.naam,kernNaam(scope.naam)].flatMap(x=>{const s=String(x??'').toLowerCase().trim();return [s,s.replace(/\.(as|de|l|pa|mi|sw|co|to|hk)$/,'')];});
   const groep=GROEPEN.find(g=>g.ids.some(id=>ids.includes(id)));
   if(groep?.geo?.test(tekst))return 'geopolitiek';
   if(groep?.sector.test(tekst))return 'sector';

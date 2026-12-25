@@ -18,6 +18,7 @@ import { uitgeverVoor } from './nieuws/poort.mjs';
 import { routeer } from './bronnen/routering.mjs';
 import { standaardBronnenBijwerken } from './bronnen/standaard.mjs';
 import { adressenAanvullen } from './nieuws/adres.mjs';
+import { uitgeverNaam, uitgeverNamenBijwerken } from './nieuws/uitgevernamen.mjs';
 import { bronnenAanDeBeurt, syncBron } from './bronnen/sync.mjs';
 import { ruimEngineOp } from './nieuws/retentie.mjs';
 import { werkGebeurtenissenBij } from './nieuws/engine.mjs';
@@ -62,10 +63,11 @@ async function bronnenBijwerken() {
     await db.query(
       `INSERT INTO nz_uitgevers (domein, naam, taal, status, ontdekt_via, besluit_bron, besluit_at) VALUES ($1, $2, $3, 'goedgekeurd', 'configuratie', 'configuratie', now())
        ON CONFLICT (domein) DO NOTHING`,
-      [domein, b.uitgever ?? b.naam, b.taal ?? 'nl'],
+      [domein, b.uitgever ? uitgeverNaam(b.uitgever) : b.naam, b.taal ?? 'nl'],
     );
     await db.query(`UPDATE nz_feedbronnen SET uitgever_id = (SELECT id FROM nz_uitgevers WHERE domein = $2) WHERE id = $1 AND uitgever_id IS NULL`, [b.id, domein]);
   }
+  await uitgeverNamenBijwerken(db).catch((e) => log('uitgevernamen', 'MISLUKT', e?.message ?? e));
   // Standaardbronnen voor verkeer, evenementen en films (koppeling uit het bronnenregister).
   const { organisaties } = JSON.parse(await readFile(path.join(ROOT, 'data', 'bronnenregister.json'), 'utf8'));
   const standaard = await standaardBronnenBijwerken(db, standaardbronnen, organisaties).catch((e) => { log('standaardbronnen', 'MISLUKT', e?.message ?? e); return null; });

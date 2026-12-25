@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kiesFinanceArtikelen, pastFinanceArtikel, relatieFinance, scopeSleutel } from './finance-nieuws.mjs';
+import { kernNaam, kiesFinanceArtikelen, pastFinanceArtikel, relatieFinance, scopeSleutel } from './finance-nieuws.mjs';
 
 const item = (id: number, titel: string, minuten = 0) => ({
   id, titel, samenvatting: '', gepubliceerd: new Date(Date.UTC(2026, 10, 29, 12, 0) - minuten * 60_000),
@@ -31,6 +31,16 @@ describe('Finance nieuws zonder AI', () => {
     expect(relatieFinance(item(1,'Nieuwe cloud infrastructure voor AI'),{soort:'instrument',naam:'Databricks'})).toBe('sector');
     expect(relatieFinance(item(2,'Nieuwe stablecoins op de markt'),{soort:'instrument',naam:'Bitcoin'})).toBe('sector');
     expect(relatieFinance(item(3,'Electric vehicles sales rise'),{soort:'instrument',naam:'Tesla'})).toBe('sector');
+  });
+  it('herkent een bedrijf ook zonder rechtsvorm, en een ticker alleen in hoofdletters', () => {
+    expect(kernNaam('ASML Holding N.V.')).toBe('ASML');
+    expect(kernNaam('Apple Inc.')).toBe('Apple');
+    expect(kernNaam('ING Groep')).toBe('ING');
+    const asml = { soort: 'fonds', naam: 'ASML Holding', ticker: 'ASML.AS' };
+    expect(relatieFinance(item(1, 'Kabinet wil alles doen voor ASML'), asml)).toBe('direct');
+    const cat = { soort: 'fonds', naam: 'Caterpillar Inc.', ticker: 'CAT' };
+    expect(relatieFinance(item(2, 'CAT verlaagt verwachting'), cat)).toBe('direct');
+    expect(relatieFinance(item(3, 'Missing cat found after a year'), cat)).toBeNull();
   });
   it('valideert scope-identificaties', () => {
     expect(scopeSleutel('index', 'AEX')).toBe('index:aex');

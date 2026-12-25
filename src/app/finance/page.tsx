@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { SectieLaden } from '@/components/sectie-laden';
 import Link from 'next/link';
+import { metPad } from '@/lib/kruimels';
 import { FinanceNieuws } from '@/components/finance-nieuws';
 import { FinanceMijnInstrumenten } from '@/components/finance-mijn-instrumenten';
 import { Kop } from '@/components/kop';
@@ -123,7 +124,7 @@ async function FinanceFeedNieuws({ gebruiker }: { gebruiker: string }) {
               <h3 style={{ margin: '0 0 0.25rem' }}><Link href={`/finance/${i.id}`}>{i.naam}</Link></h3>
               <ul className="tijdlijn">
                 {items.map((x) => (
-                  <li key={x.id}><a href={x.url} rel="noopener noreferrer" target="_blank">{x.titel}</a> <span className="zacht">{inhoud.bronnen.get(x.bron)?.naam ?? x.bron} · {wanneerKort(x.gepubliceerd)}</span></li>
+                  <li key={x.id}><Link href={metPad(`/bericht/${encodeURIComponent(x.id)}`, [{ naam: 'Finance', href: '/finance' }])}>{x.titel}</Link> <span className="zacht">{inhoud.bronnen.get(x.bron)?.naam ?? x.bron} · {wanneerKort(x.gepubliceerd)}</span></li>
                 ))}
               </ul>
             </div>

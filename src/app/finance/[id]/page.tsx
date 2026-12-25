@@ -1,20 +1,25 @@
 import Link from 'next/link';
 import { FinanceNieuws } from '@/components/finance-nieuws';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
+import { Icoon } from '@/components/iconen';
+import { beursNieuws } from '@/lib/beurs';
+import { pool } from '@/lib/db';
+import type { Kruimel } from '@/lib/kruimels';
+import { MARKT } from '@/lib/marktbeeld';
+import { nieuwsPunten } from '@/lib/nieuws-punten';
+import { financeKoppen } from '../../../../scripts/ai/finance-nieuws.mjs';
 import { KoersGrafiek, type Markering } from '@/components/koers-grafiek';
 import { KoersKop } from '@/components/koers-kop';
 import { Kop } from '@/components/kop';
 import { watchlistActie } from '@/app/acties';
 import { BENCHMARK_REEKS, eigenInstrumenten, finance, koersen, REEKS_VAN, watchlistVan } from '@/lib/finance';
-import { inhoudMetFeeds } from '@/lib/feeds';
-import { patroon } from '@/lib/herkenning';
 import type { Instrument } from '@/lib/finance-agenda-types';
 import { meet, procent, VENSTER_NAAM, zoneTijd, type Meting, type Venster } from '@/lib/koersmeting';
 import { vereisGebruiker } from '@/lib/sessie';
 import { datumKort, wanneer } from '@/lib/weergave';
 
 type Params = Promise<{ id: string }>;
-type Zoek = Promise<{ bericht?: string; venster?: string; periode?: string; toegevoegd?: string }>;
+type Zoek = Promise<{ bericht?: string; venster?: string; periode?: string; toegevoegd?: string; index?: string }>;
 
 const tijdFmt = (iso: string, tz: string) => new Intl.DateTimeFormat('nl-NL', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }).format(new Date(iso));
 
@@ -38,9 +43,13 @@ export default async function InstrumentPagina({ params, searchParams }: { param
   const inst: Instrument | undefined = f.instrumenten.find((i) => i.id === id)
     ?? (eigen ? { id: eigen.id, naam: eigen.kortenaam, ticker: eigen.ticker ?? undefined, soort: eigen.soort === 'crypto' ? 'crypto' : 'aandeel', valuta: eigen.valuta, beurs: eigen.beurs ?? undefined, tijdzone: eigen.tijdzone ?? (eigen.soort === 'crypto' ? 'UTC' : 'America/New_York') } : undefined);
   if (!inst) notFound();
-  const [watch, inhoud] = await Promise.all([watchlistVan(gebruiker.id), inhoudMetFeeds()]);
-  const termen = [inst.naam, ...(inst.ticker && inst.ticker.length >= 3 ? [inst.ticker] : [])].map(patroon);
-  const feedNieuws = inhoud.items.filter((x) => x.herkomst === 'feed' && termen.some((p) => p.test(x.titel))).sort((a, b) => b.gepubliceerd.localeCompare(a.gepubliceerd)).slice(0, 8);
+  // Eén pagina per aandeel: een zelf toegevoegd aandeel of ETF opent dezelfde pagina als via een index.
+  if (eigen?.ticker && eigen.bron !== 'coingecko' && (eigen.soort === 'aandeel' || eigen.soort === 'etf')) redirect(`/finance/aandeel/${encodeURIComponent(eigen.ticker.toUpperCase())}${z.toegevoegd ? '?toegevoegd=1' : ''}`);
+  const ix = z.index ? MARKT.find((m) => m.reeks === z.index) : undefined;
+  const pad: Kruimel[] = [{ naam: 'Finance', href: '/finance' }, ...(ix ? [{ naam: ix.naam, href: `/finance/index/${ix.reeks}` }] : [])];
+  const hier = `/finance/${id}${ix ? `?index=${ix.reeks}` : ''}`;
+  const scope = { soort: 'instrument' as const, id: inst.id, naam: inst.naam, ticker: inst.ticker };
+  const watch = await watchlistVan(gebruiker.id);
   const crypto = inst.soort === 'crypto';
   const vensters: Venster[] = crypto ? ['24u', '7d'] : ['1d', '5d'];
   const venster = vensters.find((v) => v === z.venster) ?? vensters[0];
@@ -54,7 +63,7 @@ export default async function InstrumentPagina({ params, searchParams }: { param
   const dagen = z.periode === '180' ? 180 : z.periode === '30' ? 30 : 90;
   const link = (extra: Record<string, string | undefined>) => {
     const s = new URLSearchParams();
-    for (const [k, v] of Object.entries({ bericht: gekozen?.id, venster, periode: String(dagen), ...extra })) if (v) s.set(k, v);
+    for (const [k, v] of Object.entries({ bericht: gekozen?.id, venster, periode: String(dagen), index: ix?.reeks, ...extra })) if (v) s.set(k, v);
     return `/finance/${id}?${s}`;
   };
   const bronNaam = (bid: string) => f.bronnen.find((b) => b.id === bid)?.naam ?? bid;
@@ -68,17 +77,19 @@ export default async function InstrumentPagina({ params, searchParams }: { param
     const m = metingen.get(b.id);
     return [{ id: b.id, datum: k.datum, slot: k.slot, titel: b.titel, procent: m?.beschikbaar ? `${procent(m.procent)} ${VENSTER_NAAM[m.venster]}` : undefined, href: `${link({ bericht: b.id })}#bericht` }];
   }) : [];
+  // Echte koppen uit je bronnen naast de uitgewerkte voorbeelden.
+  const [koppen, extern] = await Promise.all([financeKoppen(pool(), scope, dagen).catch(() => []), inst.ticker && !crypto ? beursNieuws(inst.ticker, inst.naam) : Promise.resolve([])]);
+  markeringen.push(...nieuwsPunten(reeksDeel, koppen, [...pad, { naam: inst.naam, href: hier }], crypto ? 'UTC' : tz));
   const benchMeting = gekozen && bench?.koersen.length ? meet(bench.koersen, gekozen.gepubliceerd, venster, { soort: 'aandeel', tijdzone: tz }) : undefined;
 
   return (
     <main className="pagina">
-      <Kop terug="/finance" titel={inst.naam} sub={[inst.ticker, inst.beurs, inst.valuta].filter(Boolean).join(' · ') || 'Bedrijf zonder beursnotering'} />
-      <FinanceNieuws scope={{ soort: 'instrument', id: inst.id, naam: inst.naam, ticker: inst.ticker }} gebruiker={gebruiker.id} terug={`/finance/${id}`} />
+      <Kop pad={pad} titel={inst.naam} sub={[inst.ticker, inst.beurs, inst.valuta].filter(Boolean).join(' · ') || 'Bedrijf zonder beursnotering'} />
       {z.toegevoegd && <p className="gelukt" role="status">Toegevoegd aan je watchlist. De koersen worden voortaan elke paar uur bijgewerkt.</p>}
       {data && data.koersen.length > 0 && <KoersKop koersen={data.koersen} valuta={inst.valuta} crypto={crypto} />}
       <form action={watchlistActie} className="snel-links">
         <input type="hidden" name="instrument" value={inst.id} />
-        <input type="hidden" name="terug" value={`/finance/${inst.id}`} />
+        <input type="hidden" name="terug" value={hier} />
         <button className="chip" name="wat" value={watch.has(inst.id) ? 'stop' : 'volg'} aria-pressed={watch.has(inst.id)}>{watch.has(inst.id) ? '★ In watchlist' : '☆ Volgen'}</button>
       </form>
 
@@ -123,10 +134,15 @@ export default async function InstrumentPagina({ params, searchParams }: { param
         </section>
       )}
 
-      {feedNieuws.length > 0 && (
+      <FinanceNieuws scope={scope} gebruiker={gebruiker.id} terug={hier} pad={[...pad, { naam: inst.naam, href: hier }]} />
+
+      {extern.length > 0 && (
         <section className="sectie">
-          <h2>Nieuws uit de feeds</h2>
-          <ul className="tijdlijn">{feedNieuws.map((x) => <li key={x.id}><Link href={`/bericht/${x.id}`}>{x.titel}</Link> <span className="zacht">{inhoud.bronnen.get(x.bron)?.naam ?? x.bron} · {wanneer(x.gepubliceerd)}</span></li>)}</ul>
+          <h2>In de financiële pers</h2>
+          <ul className="tijdlijn beurs-nieuws">
+            {extern.map((n) => <li key={n.url}><a href={n.url} target="_blank" rel="noopener noreferrer">{n.titel} <Icoon naam="extern" grootte={13} /></a><div className="zacht">{n.uitgever} · {wanneer(n.tijd)}</div></li>)}
+          </ul>
+          <p className="zacht">Via Yahoo Finance (onofficieel); deze artikelen openen bij de uitgever.</p>
         </section>
       )}
 

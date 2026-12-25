@@ -733,3 +733,4 @@ html { scroll-padding-top: 6.5rem; }
 .chip-rij .chip[aria-current="page"] { background: var(--accent); color: var(--accent-tekst); border-color: var(--accent); }
 .verkeer-richting { display: inline-flex; align-items: center; gap: 0.2rem; margin-left: 0.4rem; font-size: 0.82rem; font-weight: 600; color: var(--accent); white-space: nowrap; }
 .verkeer-richting .pijl { display: inline-block; line-height: 1; font-weight: 700; }
+.beurs-nieuws a svg { display: inline; vertical-align: -0.1em; }
