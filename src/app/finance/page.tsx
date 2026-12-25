@@ -8,6 +8,8 @@ import { Kop } from '@/components/kop';
 import { inhoudMetFeeds, versheid } from '@/lib/feeds';
 import { eigenInstrumenten, finance, marktbeeld, watchlistVan } from '@/lib/finance';
 import { patroon } from '@/lib/herkenning';
+import { interesseTekst, past } from '@/lib/interesses';
+import { interessesVan } from '@/lib/interesses-db';
 import { procent } from '@/lib/koersmeting';
 import { vereisGebruiker } from '@/lib/sessie';
 import { datumKort, wanneer, wanneerKort } from '@/lib/weergave';
@@ -29,6 +31,9 @@ export default async function FinancePagina() {
     </Suspense>
     <Suspense fallback={<SectieLaden tekst="Mijn instrumenten laden…" />}>
       <FinanceMijnInstrumenten gebruiker={g.id} />
+    </Suspense>
+    <Suspense fallback={<SectieLaden tekst="Markten laden…" />}>
+      <FinanceMarkten gebruiker={g.id} />
     </Suspense>
     <Suspense fallback={<SectieLaden tekst="Nieuws uit de feeds laden…" />}>
       <FinanceFeedNieuws gebruiker={g.id} />
@@ -100,6 +105,27 @@ async function MarktNieuws({ week }: { week: NonNullable<Awaited<ReturnType<type
             <ul className="tijdlijn">{marktNieuws.map((x) => <li key={x.id}><Link href={`/bericht/${x.id}`}>{x.titel}</Link> <span className="zacht">{inhoud.bronnen.get(x.bron)?.naam ?? x.bron} · {wanneerKort(x.gepubliceerd)}</span></li>)}</ul>
           </>}
   </>;
+}
+
+/** Markten en bedrijven zonder koers die je als interesse volgt en in Finance wilt zien. */
+async function FinanceMarkten({ gebruiker }: { gebruiker: string }) {
+  const lijst = (await interessesVan(gebruiker)).filter((i) => i.in_finance && !i.gedempt);
+  const inhoud = lijst.length ? await inhoudMetFeeds() : null;
+  return (
+    <section className="sectie" id="markten">
+      <div className="sectie-kop"><h2>Markten en bedrijven</h2><Link className="chip" href="/mijn-nieuws?in_finance=1#interesse">+ Toevoegen</Link></div>
+      {lijst.length === 0 ? <p className="zacht">Volg een hele markt, zoals dataplatforms, of een bedrijf zonder beurskoers.</p> : (
+        <div className="tegels interesse-tegels">
+          {lijst.map((i) => (
+            <Link prefetch={false} key={i.id} className="tegel interesse-tegel" href={`/mijn-nieuws/interesse/${i.id}`}>
+              <span className="interesse-naam">{i.naam}</span>
+              <span className="interesse-meta">{inhoud!.items.filter((x) => x.herkomst === 'feed' && past(interesseTekst(x), i)).length} deze week{i.delen?.length ? ` · ${i.delen.length} delen` : ''}</span>
+            </Link>
+          ))}
+        </div>
+      )}
+    </section>
+  );
 }
 
 async function FinanceFeedNieuws({ gebruiker }: { gebruiker: string }) {

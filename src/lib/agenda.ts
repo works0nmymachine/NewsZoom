@@ -62,15 +62,24 @@ export function zoekScore(e: Evenement, q: string): number {
   return score;
 }
 
-export type AgendaKeuze = { doelSoort: 'evenement' | 'categorie' | 'locatie'; doelId: string; actie: 'volgen' | 'verbergen' };
+export type AgendaKeuze = { doelSoort: 'evenement' | 'categorie' | 'locatie' | 'reeks'; doelId: string; actie: 'volgen' | 'verbergen' };
 
 /** Specifieke keuzes gaan voor categorievoorkeuren (docs/AGENDA.md). */
+/** Sleutel voor alle edities van een evenement: de titel zonder jaartal, editienummer en leestekens. */
+export function reeksSleutel(titel: string): string {
+  return normaal(titel).replace(/\b(19|20)\d{2}(\s*[-/]\s*(19|20)?\d{2})?\b/g, ' ').replace(/\b\d{1,3}\s*(e|de|ste|th|st|nd|rd)\b( (editie|edition))?/g, ' ')
+    .replace(/\b(editie|edition) \d+\b/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().slice(0, 200);
+}
+
 /** Wat een keuze moet weten: voorbeelden hebben een tekst-id, evenementen uit de database een getal. */
-type Beoordeelbaar = { id: string | number; hoofdevenement?: string; locatie?: string | null; categorie: string };
+type Beoordeelbaar = { id: string | number; titel?: string; hoofdevenement?: string; locatie?: string | null; categorie: string };
 
 export function agendaBeoordeel(e: Beoordeelbaar, keuzes: AgendaKeuze[]): { zichtbaar: boolean; gevolgd: boolean; regel?: AgendaKeuze } {
   const ev = keuzes.find((k) => k.doelSoort === 'evenement' && (k.doelId === String(e.id) || (!!e.hoofdevenement && k.doelId === e.hoofdevenement)));
   if (ev) return { zichtbaar: ev.actie === 'volgen', gevolgd: ev.actie === 'volgen', regel: ev };
+  const reeks = e.titel ? reeksSleutel(e.titel) : '';
+  const alle = reeks ? keuzes.find((k) => k.doelSoort === 'reeks' && k.doelId === reeks) : undefined;
+  if (alle) return { zichtbaar: alle.actie === 'volgen', gevolgd: alle.actie === 'volgen', regel: alle };
   const loc = keuzes.find((k) => k.doelSoort === 'locatie' && k.doelId === e.locatie);
   if (loc) return { zichtbaar: loc.actie === 'volgen', gevolgd: loc.actie === 'volgen', regel: loc };
   const cat = keuzes.find((k) => k.doelSoort === 'categorie' && k.doelId === e.categorie);

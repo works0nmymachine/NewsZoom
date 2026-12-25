@@ -7,7 +7,7 @@ import { CategorieFilter } from '@/components/categorie-filter';
 import { Icoon } from '@/components/iconen';
 import { RegelKnoppen, type Doel } from '@/components/kaart-menu';
 import { Kop } from '@/components/kop';
-import type { AgendaKeuze } from '@/lib/agenda';
+import { reeksSleutel, type AgendaKeuze } from '@/lib/agenda';
 import { agenda, agendaKeuzes } from '@/lib/agenda-data';
 import { agendaBronnen, agendaItems, evenementTitels } from '@/lib/agenda-db';
 import type { EvenementCategorie } from '@/lib/finance-agenda-types';
@@ -204,6 +204,8 @@ async function AgendaFilters({ keuzes }: { keuzes: AgendaKeuze[] }) {
   const aantallen = new Map<string, number>();
   for (const e of bronnen.length ? items : evenementen) aantallen.set(e.categorie, (aantallen.get(e.categorie) ?? 0) + 1);
   const titel = (id: string) => titels.get(id) ?? evenementen.find((e) => e.id === id || e.hoofdevenement === id)?.titel ?? id;
+  // Een reeks (alle edities) bewaart alleen de kale titel; toon de editie die nu in de agenda staat.
+  const editie = new Map([...evenementen, ...items].map((e) => [reeksSleutel(e.titel), { id: String(e.id), titel: e.titel }]));
   return (
     <>
       <section className="sectie">
@@ -211,19 +213,20 @@ async function AgendaFilters({ keuzes }: { keuzes: AgendaKeuze[] }) {
         <p className="zacht">Tik om te verbergen of weer te tonen. Geldt voor Agenda → Uitgaan. Het getal is het aantal komende evenementen.</p>
         <CategorieFilter categorieen={EVENEMENT_CATEGORIEEN as EvenementCategorie[]} keuzes={keuzes} aantallen={aantallen} />
       </section>
-      {(['evenement', 'locatie'] as const).map((soort) => {
+      {(['evenement', 'reeks', 'locatie'] as const).map((soort) => {
         const lijst = keuzes.filter((k) => k.doelSoort === soort);
+        if (soort === 'reeks' && !lijst.length) return null;
         return (
           <section key={soort} className="sectie">
-            <h2>{soort === 'evenement' ? 'Evenementen' : 'Podia en locaties'}</h2>
+            <h2>{soort === 'evenement' ? 'Evenementen' : soort === 'reeks' ? 'Alle edities' : 'Podia en locaties'}</h2>
             {lijst.length === 0
               ? <p className="zacht">Geen. Open in Uitgaan een {soort === 'evenement' ? 'evenement of film' : 'podium'} en kies <strong>Volgen</strong> of <strong>Verbergen</strong>.</p>
               : <ul className="regellijst">
                 {lijst.map((k) => {
-                  const naam = soort === 'evenement' ? titel(k.doelId) : k.doelId;
+                  const naam = soort === 'evenement' ? titel(k.doelId) : soort === 'reeks' ? editie.get(k.doelId)?.titel ?? k.doelId : k.doelId;
                   return (
                     <li key={k.doelId} className="regelrij">
-                      <span className="regelrij-doel">{soort === 'evenement' ? <Link href={`/agenda/evenement/${encodeURIComponent(k.doelId)}`}>{naam}</Link> : <Link href={`/agenda/uit?locatie=${encodeURIComponent(k.doelId)}`}>{naam}</Link>}</span>
+                      <span className="regelrij-doel">{soort === 'evenement' ? <Link href={`/agenda/evenement/${encodeURIComponent(k.doelId)}`}>{naam}</Link> : soort === 'reeks' ? (editie.has(k.doelId) ? <Link href={`/agenda/evenement/${encodeURIComponent(editie.get(k.doelId)!.id)}`}>{naam}</Link> : <>{naam} <span className="zacht">nu geen editie in de agenda</span></>) : <Link href={`/agenda/uit?locatie=${encodeURIComponent(k.doelId)}`}>{naam}</Link>}</span>
                       <span className="regelrij-knoppen">
                         <AgendaKnop soort={soort} id={k.doelId} naam={naam} actie="volgen" huidig={k.actie} tekst="Volgen" aanTekst="Gevolgd" />
                         <AgendaKnop soort={soort} id={k.doelId} naam={naam} actie="verbergen" huidig={k.actie} tekst="Verbergen" aanTekst="Verborgen" zacht />

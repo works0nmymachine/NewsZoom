@@ -35,11 +35,11 @@ const LAGEN = [
  * bronnen, betrokken partijen, en alle artikelen per dag. De achtergrond laat je samenstellen (AI); tot die er is,
  * staat er een korte samenvatting van de nieuwste artikelen.
  */
-export async function InteresseOverzicht({ titel, sub, items, ctx, extra, hier, soort, id, laag: gevraagd, alle, lijn }: {
+export async function InteresseOverzicht({ titel, sub, items, ctx, extra, hier, soort, id, laag: gevraagd, alle, lijn, titelFilter }: {
   titel: string; sub: string; items: Item[]; ctx: Ctx; extra?: React.ReactNode; hier: string;
-  soort: 'interesse' | 'onderwerp'; id: string; laag?: string; alle?: boolean; lijn?: number | null;
+  soort: 'interesse' | 'onderwerp'; id: string; laag?: string; alle?: boolean; lijn?: number | null; titelFilter?: (titel: string) => boolean;
 }) {
-  if (lijn) return <GroeiendDossier {...{ titel, sub, items, ctx, extra, hier, laag: gevraagd, alle, lijn }} />;
+  if (lijn) return <GroeiendDossier {...{ titel, sub, items, ctx, extra, hier, laag: gevraagd, alle, lijn, titelFilter }} />;
   const { gebruiker, regels, inhoud, opties } = ctx;
   const feed = items.filter((i) => i.herkomst === 'feed').sort((a, b) => b.gepubliceerd.localeCompare(a.gepubliceerd));
   const nu = new Date();
@@ -118,8 +118,8 @@ type Opgeslagen = { id: number; titel: string; gepubliceerd: Date; uitgever: str
  * Eigen interesse als groeiend dossier: alle artikelen die ooit pasten (ook ouder dan een week) en een levend
  * dossier dat de worker automatisch bijwerkt zodra er nieuwe artikelen bijkomen (als AI aan staat).
  */
-async function GroeiendDossier({ titel, sub, items, ctx, extra, hier, laag: gevraagd, alle, lijn }: {
-  titel: string; sub: string; items: Item[]; ctx: Ctx; extra?: React.ReactNode; hier: string; laag?: string; alle?: boolean; lijn: number;
+async function GroeiendDossier({ titel, sub, items, ctx, extra, hier, laag: gevraagd, alle, lijn, titelFilter }: {
+  titel: string; sub: string; items: Item[]; ctx: Ctx; extra?: React.ReactNode; hier: string; laag?: string; alle?: boolean; lijn: number; titelFilter?: (titel: string) => boolean;
 }) {
   const { gebruiker, regels, inhoud, opties } = ctx;
   const sleutel = `verhaallijn:${lijn}`;
@@ -136,7 +136,7 @@ async function GroeiendDossier({ titel, sub, items, ctx, extra, hier, laag: gevr
   const lijst = kaarten(feed, regels, nu, { ...opties, breed: true, perVerhaal: false }).sort((a, b) => b.nieuwst.localeCompare(a.nieuwst));
   const getoond = alle ? lijst : lijst.slice(0, 15);
   const inBeeld = new Set(feed.map((i) => i.id));
-  const eerder = opgeslagen.filter((a) => !inBeeld.has(`feed-${a.id}`));
+  const eerder = opgeslagen.filter((a) => !inBeeld.has(`feed-${a.id}`) && (!titelFilter || titelFilter(a.titel)));
   const basis = lijst.slice(0, 5).map((k) => k.item.id);
   const s = basis.length ? await samenvattingVan(basis, gebruiker.id) : null;
   const nieuwste = lijst[0]?.item;
@@ -192,7 +192,7 @@ async function GroeiendDossier({ titel, sub, items, ctx, extra, hier, laag: gevr
       )}
 
       <section className="sectie" id="alle">
-        <h2>Artikelen <span className="zacht" style={{ fontWeight: 400 }}>({opgeslagen.length || feed.length} verzameld)</span></h2>
+        <h2>Artikelen <span className="zacht" style={{ fontWeight: 400 }}>({titelFilter ? feed.length + eerder.length : opgeslagen.length || feed.length} verzameld)</span></h2>
         {lijst.length === 0 && eerder.length === 0 && <p className="leeg">Nog niets gevonden. De interesse blijft bewaard; nieuwe berichten worden vanzelf toegevoegd.</p>}
         {perDag(getoond, nu).map((d) => (
           <div key={d.dag}>

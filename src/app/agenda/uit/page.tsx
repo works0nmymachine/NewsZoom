@@ -12,7 +12,7 @@ import { SchoonFormulier } from '@/components/schoon-formulier';
 import { agendaBeoordeel, CATEGORIE_ICOON, CATEGORIE_NAAM, inPeriode, normaal, zoekScore } from '@/lib/agenda';
 import { agenda, agendaKeuzes, vandaagIso } from '@/lib/agenda-data';
 import { agendaBronnen, agendaItems } from '@/lib/agenda-db';
-import { bereik, binnenStraal, dagVan, inBereik, plaatsVan, PRESETS, type Preset } from '@/lib/agenda-filter';
+import { bereik, binnenStraal, dagVan, inBereik, plaatsVan, plekTekst, PRESETS, straalVoor, type Preset } from '@/lib/agenda-filter';
 import { mapsLink } from '@/lib/agenda-links';
 import type { EvenementCategorie } from '@/lib/finance-agenda-types';
 import { instellingenVan } from '@/lib/instellingen';
@@ -47,7 +47,7 @@ export default async function Uitgaan({ searchParams }: { searchParams: Zoek }) 
   const gevolgdLijst = z.cat === 'gevolgd';
   const b = (podium || gevolgdLijst) && !z.periode ? { van: dagVan(nu), tot: dagVan(new Date(nu.getTime() + 365 * 86_400_000)) } : bereik(preset, nu, z.van, z.tot);
   const plaats = plaatsVan(z.plaats ?? inst.gebied?.id);
-  const straal = Math.max(1, Math.min(300, Number(z.straal) || inst.straal_km || 25));
+  const straal = straalVoor(plaats, z.straal, inst.straal_km);
   const q = normaal((z.q ?? '').slice(0, 100));
   const verborgenCat = new Set(keuzes.filter((k) => k.doelSoort === 'categorie' && k.actie === 'verbergen').map((k) => k.doelId));
   const standaard = EVENEMENT_CATEGORIEEN.filter((c) => !verborgenCat.has(c));
@@ -62,7 +62,7 @@ export default async function Uitgaan({ searchParams }: { searchParams: Zoek }) 
     ? agenda().evenementen.filter((e) => e.categorie !== 'verstoring' && e.categorie !== 'demonstratie' && (podium ? zelfde(e.locatie) && (e.eind ?? e.start) >= vandaagIso() : inPeriode(e, preset === 'maand' ? 'maand' : preset === 'vandaag' ? 'vandaag' : 'week', vandaagIso())) && agendaBeoordeel(e, zonderCat).zichtbaar && (!q || zoekScore(e, q) > 0))
     : [];
   // Eigen keuzes per evenement en podium. Op de pagina van een podium verberg je dat podium zelf niet.
-  const eigen = podium ? zonderCat.filter((k) => k.doelSoort === 'evenement') : zonderCat;
+  const eigen = podium ? zonderCat.filter((k) => k.doelSoort !== 'locatie') : zonderCat;
   const gevolgdAantal = items.filter((e) => (e.eind ?? e.start ?? '') >= nu.toISOString() && agendaBeoordeel(e, zonderCat).gevolgd).length;
   const passend = items
     .filter((e) => inBereik(e, b, nu))
@@ -104,7 +104,7 @@ export default async function Uitgaan({ searchParams }: { searchParams: Zoek }) 
 
   return (
     <main className="pagina met-agendadock">
-      <Kop titel={titelCat ?? 'Uitgaan'} sub={podium ? `${z.periode ? PRESETS.find((p) => p.id === preset)?.naam : 'Hele komende agenda'} · ${geenBronnen ? voorbeeld.length : lijst.length} evenementen` : gevolgdLijst ? 'Evenementen en podia die je volgt' : `${PRESETS.find((p) => p.id === preset)?.naam} · ${plaats.naam} +${straal} km`} terug={kiezen ? undefined : url({ cat: undefined, q: undefined, locatie: undefined })} />
+      <Kop titel={titelCat ?? 'Uitgaan'} sub={podium ? `${z.periode ? PRESETS.find((p) => p.id === preset)?.naam : 'Hele komende agenda'} · ${geenBronnen ? voorbeeld.length : lijst.length} evenementen` : gevolgdLijst ? 'Evenementen en podia die je volgt' : `${PRESETS.find((p) => p.id === preset)?.naam} · ${plekTekst(plaats, straal)}`} terug={kiezen ? undefined : url({ cat: undefined, q: undefined, locatie: undefined })} />
       {podium && (() => {
         const eerste = items.find((e) => zelfde(e.locatie));
         const maps = mapsLink({ locatie: podium, plaats: eerste?.plaats ?? 'Amsterdam', lat: eerste?.lat, lon: eerste?.lon });

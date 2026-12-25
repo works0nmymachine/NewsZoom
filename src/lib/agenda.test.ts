@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agendaBeoordeel, groep, inPeriode, loopt, zoekScore } from './agenda';
+import { agendaBeoordeel, groep, inPeriode, loopt, reeksSleutel, zoekScore } from './agenda';
 import type { Evenement } from './finance-agenda-types';
 
 const ev = (x: Partial<Evenement>): Evenement => ({
@@ -56,6 +56,15 @@ describe('agendaBeoordeel', () => {
     expect(agendaBeoordeel(db, [{ doelSoort: 'evenement', doelId: '42', actie: 'volgen' }])).toMatchObject({ zichtbaar: true, gevolgd: true });
     expect(agendaBeoordeel(db, [{ doelSoort: 'locatie', doelId: 'Paradiso', actie: 'verbergen' }]).zichtbaar).toBe(false);
     expect(agendaBeoordeel({ ...db, id: 43, locatie: null }, [{ doelSoort: 'evenement', doelId: '42', actie: 'verbergen' }]).zichtbaar).toBe(true);
+  });
+  it('een keuze voor alle edities geldt voor de volgende, een keuze voor deze editie gaat voor', () => {
+    expect(reeksSleutel('Amsterdam Light Festival 2026-2027')).toBe('amsterdam light festival');
+    expect(reeksSleutel('37e editie Dickens Festijn')).toBe(reeksSleutel('Dickens Festijn 2027'));
+    const alle = { doelSoort: 'reeks' as const, doelId: 'amsterdam light festival', actie: 'volgen' as const };
+    const volgend = { id: 9, titel: 'Amsterdam Light Festival 2027-2028', categorie: 'festival' };
+    expect(agendaBeoordeel(volgend, [alle])).toMatchObject({ zichtbaar: true, gevolgd: true });
+    expect(agendaBeoordeel(volgend, [alle, { doelSoort: 'evenement', doelId: '9', actie: 'verbergen' }]).zichtbaar).toBe(false);
+    expect(agendaBeoordeel({ ...volgend, titel: 'Iets anders' }, [alle]).gevolgd).toBe(false);
   });
   it('een keuze voor het hoofdevenement geldt voor onderdelen', () => {
     expect(agendaBeoordeel(ev({ id: 'optocht', hoofdevenement: 'dickens' }), [{ doelSoort: 'evenement', doelId: 'dickens', actie: 'verbergen' }]).zichtbaar).toBe(false);

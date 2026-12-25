@@ -9,13 +9,13 @@ import { metPad } from '@/lib/kruimels';
 import { pool } from '@/lib/db';
 import { beoordeel, gevolgd } from '@/lib/filters';
 import type { Item } from '@/lib/inhoud';
-import { interesseTekst as tekst, past, termen } from '@/lib/interesses';
+import { delenTekst, delenUit, eigenTermen, interesseTekst as tekst, past, termen, zoektermenMetDelen, type Deel } from '@/lib/interesses';
 import { interessesVan } from '@/lib/interesses-db';
 import { vereisGebruiker } from '@/lib/sessie';
 import { paginaContext } from '@/lib/pagina';
 import { kaarten, reden } from '@/lib/selectie';
 
-type Zoek = Promise<{ naam?: string; zoektermen?: string; uitsluitingen?: string; interesse?: string }>;
+type Zoek = Promise<{ naam?: string; zoektermen?: string; uitsluitingen?: string; interesse?: string; delen?: string; in_finance?: string }>;
 
 const PAD = [{ naam: 'Mijn Nieuws', href: '/mijn-nieuws' }];
 const nieuwsteEerst = (a: Item, b: Item) => b.gepubliceerd.localeCompare(a.gepubliceerd);
@@ -70,6 +70,7 @@ export default async function MijnNieuws({ searchParams }: { searchParams: Zoek 
   const bewerk = z.interesse ? interesses.find((i) => i.id === Number(z.interesse)) : undefined;
   const concept = z.naam ? {
     naam: z.naam.trim().slice(0, 100), zoektermen: termen(z.zoektermen ?? ''), uitsluitingen: termen(z.uitsluitingen ?? ''),
+    delen: delenUit(z.delen ?? ''), inFinance: z.in_finance === '1',
   } : null;
 
   return (
@@ -141,11 +142,17 @@ export default async function MijnNieuws({ searchParams }: { searchParams: Zoek 
         <form action="/mijn-nieuws#interesse" className="formulier">
           {bewerk && <input type="hidden" name="interesse" value={bewerk.id} />}
           <label>Naam<input name="naam" required maxLength={100} defaultValue={concept?.naam ?? bewerk?.naam ?? ''} placeholder="Bijvoorbeeld Databricks of AI-modellen" /></label>
-          <label>Zoektermen (met komma&apos;s)<input name="zoektermen" defaultValue={concept ? concept.zoektermen.join(', ') : bewerk?.zoektermen.join(', ') ?? ''} placeholder="Leeg = de naam" /></label>
+          <label>Zoektermen (met komma&apos;s)<input name="zoektermen" defaultValue={concept ? concept.zoektermen.join(', ') : (bewerk ? eigenTermen(bewerk).join(', ') : '')} placeholder="Leeg = de naam" /></label>
           <label>Uitsluitingen (met komma&apos;s)<input name="uitsluitingen" defaultValue={concept ? concept.uitsluitingen.join(', ') : bewerk?.uitsluitingen.join(', ') ?? ''} placeholder="Bijvoorbeeld beurskoers" /></label>
+          <details className="geavanceerd" open={!!(concept?.delen.length || bewerk?.delen?.length || z.in_finance)}>
+            <summary>Een hele markt volgen</summary>
+            <label>Deelmarkten en spelers (één per regel)<textarea name="delen" rows={4} maxLength={2000} defaultValue={concept ? delenTekst(concept.delen) : delenTekst(bewerk?.delen)} placeholder={'Datawarehouses: snowflake, bigquery\nDatabricks\nDatagovernance: collibra, data governance'} /></label>
+            <p className="zacht">Per regel een naam, met eventueel zoektermen achter een dubbele punt. Je kunt straks per deel filteren.</p>
+            <label className="keuze"><input type="checkbox" name="in_finance" value="1" defaultChecked={concept ? concept.inFinance : bewerk?.in_finance ?? z.in_finance === '1'} /><span>Ook in Finance tonen</span></label>
+          </details>
           <button className="knop">Voorproef bekijken</button>
         </form>
-        {concept && <Voorproef concept={concept} items={inhoud.items} interesseId={z.interesse} />}
+        {concept && <Voorproef concept={concept} items={inhoud.items.filter((i) => i.herkomst === 'feed')} interesseId={z.interesse} />}
       </section>
 
       <details className="blok sectie" id="verborgen">
@@ -161,7 +168,8 @@ export default async function MijnNieuws({ searchParams }: { searchParams: Zoek 
   );
 }
 
-function Voorproef({ concept, items, interesseId }: { concept: { naam: string; zoektermen: string[]; uitsluitingen: string[] }; items: Item[]; interesseId?: string }) {
+function Voorproef({ concept: invoer, items, interesseId }: { concept: { naam: string; zoektermen: string[]; uitsluitingen: string[]; delen: Deel[]; inFinance: boolean }; items: Item[]; interesseId?: string }) {
+  const concept = { ...invoer, zoektermen: zoektermenMetDelen(invoer.naam, invoer.zoektermen, invoer.delen) };
   const binnen = items.filter((i) => past(tekst(i), concept)).sort(nieuwsteEerst);
   const buiten = concept.uitsluitingen.length
     ? items.filter((i) => past(tekst(i), { ...concept, uitsluitingen: [] }) && !past(tekst(i), concept))
@@ -170,6 +178,7 @@ function Voorproef({ concept, items, interesseId }: { concept: { naam: string; z
     <div className="voorproef">
       <h3>Voorproef</h3>
       <p>{binnen.length} {binnen.length === 1 ? 'bericht valt' : 'berichten vallen'} binnen deze afbakening{buiten.length ? `, ${buiten.length} vallen erbuiten door je uitsluitingen` : ''}.</p>
+      {concept.delen.length > 0 && <p className="zacht">{concept.delen.map((d) => `${d.naam} ${binnen.filter((i) => past(tekst(i), { naam: d.naam, zoektermen: d.termen, uitsluitingen: [] })).length}`).join(' · ')}</p>}
       <ul className="tijdlijn">
         {binnen.slice(0, 5).map((i) => <li key={i.id}>✓ {i.titel}</li>)}
         {buiten.slice(0, 3).map((i) => <li key={i.id} className="zacht">✗ {i.titel}</li>)}
@@ -178,8 +187,10 @@ function Voorproef({ concept, items, interesseId }: { concept: { naam: string; z
       <form action={interesseOpslaan}>
         {interesseId && <input type="hidden" name="interesse" value={interesseId} />}
         <input type="hidden" name="naam" value={concept.naam} />
-        <input type="hidden" name="zoektermen" value={concept.zoektermen.join(', ')} />
+        <input type="hidden" name="zoektermen" value={invoer.zoektermen.join(', ')} />
         <input type="hidden" name="uitsluitingen" value={concept.uitsluitingen.join(', ')} />
+        <input type="hidden" name="delen" value={delenTekst(invoer.delen)} />
+        {invoer.inFinance && <input type="hidden" name="in_finance" value="1" />}
         <button className="knop knop-hoofd">Opslaan</button>
       </form>
     </div>

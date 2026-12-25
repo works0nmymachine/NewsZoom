@@ -90,7 +90,7 @@ export async function FinanceMijnInstrumenten({ gebruiker }: { gebruiker: string
   );
 }
 
-async function InstrumentKoers({id}:{id:string}) {
+export async function InstrumentKoers({id}:{id:string}) {
   let tekst: string;
   try {
     const reeks=REEKS_VAN[id]??id;

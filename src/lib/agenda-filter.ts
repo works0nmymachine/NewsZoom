@@ -53,12 +53,14 @@ export function afstandKm(a: { lat: number; lon: number }, b: { lat: number; lon
 }
 
 /** Binnen de straal? Items zonder coördinaten tellen mee als de plaatsnaam overeenkomt. */
-export function binnenStraal(item: { lat: number | null; lon: number | null; plaats?: string | null }, middelpunt: { lat: number; lon: number; naam: string }, km: number): boolean {
+export function binnenStraal(item: { lat: number | null; lon: number | null; plaats?: string | null }, middelpunt: { lat: number; lon: number; naam: string; landelijk?: boolean }, km: number): boolean {
+  if (middelpunt.landelijk && item.lat == null) return true; // heel Nederland: ook zonder coördinaten
   if (item.lat != null && item.lon != null) return afstandKm({ lat: item.lat, lon: item.lon }, middelpunt) <= km;
   return !!item.plaats && item.plaats.toLowerCase() === middelpunt.naam.toLowerCase();
 }
 
-export const PLAATSEN: { id: string; naam: string; lat: number; lon: number }[] = [
+export type Plaats = { id: string; naam: string; lat: number; lon: number; landelijk?: boolean };
+export const PLAATSEN: Plaats[] = [
   { id: 'amsterdam', naam: 'Amsterdam', lat: 52.3676, lon: 4.9041 },
   { id: 'amsterdam-noord', naam: 'Amsterdam-Noord', lat: 52.4, lon: 4.92 },
   { id: 'amsterdam-nieuw-west', naam: 'Amsterdam Nieuw-West', lat: 52.36, lon: 4.8 },
@@ -67,7 +69,11 @@ export const PLAATSEN: { id: string; naam: string; lat: number; lon: number }[] 
   { id: 'utrecht', naam: 'Utrecht', lat: 52.0907, lon: 5.1214 },
   { id: 'rotterdam', naam: 'Rotterdam', lat: 51.9244, lon: 4.4777 },
   { id: 'den-haag', naam: 'Den Haag', lat: 52.0705, lon: 4.3007 },
+  { id: 'nederland', naam: 'Heel Nederland', lat: 52.15, lon: 5.4, landelijk: true },
 ];
+/** Straal in km: bij heel Nederland ruim genoeg voor het hele land, anders de keuze (1–300). */
+export const straalVoor = (p: Plaats, keuze?: string, standaard?: number | null) => p.landelijk ? 200 : Math.max(1, Math.min(300, Number(keuze) || standaard || 25));
+export const plekTekst = (p: Plaats, straal: number) => p.landelijk ? p.naam : `${p.naam} +${straal} km`;
 export const plaatsVan = (id?: string) => PLAATSEN.find((p) => p.id === id) ?? PLAATSEN[0];
 
 export type VerkeerStatus = 'actief' | 'gepland' | 'opgeheven' | 'geannuleerd';

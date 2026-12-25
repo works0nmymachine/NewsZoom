@@ -5,7 +5,7 @@ import { agendaWijzigen } from '@/app/acties';
 import { Icoon } from './iconen';
 import { useMelding } from './meldingen';
 
-type Soort = 'evenement' | 'categorie' | 'locatie';
+type Soort = 'evenement' | 'categorie' | 'locatie' | 'reeks';
 type Actie = 'volgen' | 'verbergen';
 
 function useAgenda() {

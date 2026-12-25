@@ -13,8 +13,9 @@ export function PeriodePlekVelden({ preset, van, tot, plaats, straal }: { preset
       <fieldset className="filtergroep"><legend>Plek</legend>
         <div className="velden-rij">
           <label>Plaats<select name="plaats" defaultValue={plaats}>{PLAATSEN.map((p) => <option key={p.id} value={p.id}>{p.naam}</option>)}</select></label>
-          <label>Straal (km)<input type="number" name="straal" min={1} max={300} defaultValue={straal} /></label>
+          <label>Straal (km)<input type="number" name="straal" min={1} max={300} defaultValue={plaats === 'nederland' ? 25 : straal} /></label>
         </div>
+        <p className="zacht">Bij Heel Nederland telt de straal niet.</p>
       </fieldset>
     </>
   );

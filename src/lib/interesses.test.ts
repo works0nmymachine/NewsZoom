@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { past, termen } from './interesses';
+import { delenTekst, delenUit, eigenTermen, past, termen, zoektermenMetDelen } from './interesses';
 
 describe('interesses', () => {
   it('matcht op het begin van een woord', () => {
@@ -32,5 +32,20 @@ describe('interesse in de planner (scripts/nieuws/interesses.mjs)', () => {
       expect(past(tekst, it)).toBe(verwacht);
     }
     expect(pastInteresse(artikelTekst({ titel: 'Release notes', samenvatting: '', uitgever: '', bron: 'databricks-release-notes' }), it)).toBe(true);
+  });
+});
+
+describe('een markt met delen', () => {
+  const delen = delenUit('Datawarehouses: snowflake, bigquery\nDatabricks\n\ndatabricks\nx');
+  it('leest delen per regel, zonder dubbele', () => {
+    expect(delen).toEqual([{ naam: 'Datawarehouses', termen: ['snowflake', 'bigquery'] }, { naam: 'Databricks', termen: ['Databricks'] }]);
+    expect(delenUit(delenTekst(delen))).toEqual(delen);
+  });
+  it('een bericht over een speler hoort bij de markt; het formulier toont alleen de eigen termen', () => {
+    const zoektermen = zoektermenMetDelen('Datamarkt', [], delen);
+    expect(past('Snowflake neemt bedrijf over', { naam: 'Datamarkt', zoektermen, uitsluitingen: [] })).toBe(true);
+    expect(eigenTermen({ naam: 'Datamarkt', zoektermen, delen })).toEqual([]);
+    expect(eigenTermen({ naam: 'Datamarkt', zoektermen: zoektermenMetDelen('Datamarkt', ['data platform'], delen), delen })).toEqual(['data platform']);
+    expect(zoektermenMetDelen('Haven', ['haven'], [])).toEqual(['haven']);
   });
 });

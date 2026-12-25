@@ -133,22 +133,24 @@ export async function bronVoorstellen(form: FormData) {
 
 export async function interesseOpslaan(form: FormData) {
   const g = await vereisGebruiker();
-  const { termen } = await import('@/lib/interesses');
+  const { delenUit, termen, zoektermenMetDelen } = await import('@/lib/interesses');
   const naam = String(form.get('naam') ?? '').trim().slice(0, 100);
   if (!naam) redirect('/mijn-nieuws#interesse');
-  const zoek = termen(String(form.get('zoektermen') ?? ''));
+  const delen = delenUit(String(form.get('delen') ?? ''));
+  const inFinance = form.get('in_finance') === '1';
+  const zoek = zoektermenMetDelen(naam, termen(String(form.get('zoektermen') ?? '')), delen);
   const uit = termen(String(form.get('uitsluitingen') ?? ''));
   const id = Number(form.get('interesse') ?? 0);
   let nieuwId = id;
   if (id) {
     await pool().query(
-      `UPDATE nz_interesses SET naam = $3, zoektermen = $4, uitsluitingen = $5 WHERE id = $1 AND gebruiker = $2`,
-      [id, g.id, naam, zoek, uit],
+      `UPDATE nz_interesses SET naam = $3, zoektermen = $4, uitsluitingen = $5, delen = $6, in_finance = $7 WHERE id = $1 AND gebruiker = $2`,
+      [id, g.id, naam, zoek, uit, JSON.stringify(delen), inFinance],
     );
   } else {
     nieuwId = Number((await pool().query(
-      `INSERT INTO nz_interesses (gebruiker, naam, zoektermen, uitsluitingen) VALUES ($1, $2, $3, $4) RETURNING id`,
-      [g.id, naam, zoek, uit],
+      `INSERT INTO nz_interesses (gebruiker, naam, zoektermen, uitsluitingen, delen, in_finance) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [g.id, naam, zoek, uit, JSON.stringify(delen), inFinance],
     )).rows[0].id);
   }
   // Meteen een groeiend dossier: verhaallijn aanmaken of bijwerken en de passende artikelen van deze week koppelen.
@@ -194,14 +196,14 @@ export async function watchlistActie(form: FormData) {
   redirect(veiligTerug(form.get('terug')));
 }
 
-type AgendaSoort = 'evenement' | 'categorie' | 'locatie';
+type AgendaSoort = 'evenement' | 'categorie' | 'locatie' | 'reeks';
 type AgendaActie = 'volgen' | 'verbergen';
 
 /** Agenda: volgen of verbergen zonder paginasprong. Geeft de vorige keuze terug voor Ongedaan maken. */
 export async function agendaWijzigen(soort: AgendaSoort, id: string, actie: AgendaActie | 'wissen'): Promise<{ vorige: AgendaActie | null }> {
   const g = await vereisGebruiker();
   id = String(id ?? '').slice(0, 200);
-  if (!['evenement', 'categorie', 'locatie'].includes(soort) || !id) throw new Error('Ongeldige keuze');
+  if (!['evenement', 'categorie', 'locatie', 'reeks'].includes(soort) || !id) throw new Error('Ongeldige keuze');
   if (!['volgen', 'verbergen', 'wissen'].includes(actie)) throw new Error('Ongeldige actie');
   const { rows } = await pool().query(`SELECT actie FROM nz_agendakeuzes WHERE gebruiker = $1 AND doel_soort = $2 AND doel_id = $3`, [g.id, soort, id]);
   if (actie === 'wissen') {

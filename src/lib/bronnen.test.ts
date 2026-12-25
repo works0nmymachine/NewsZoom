@@ -18,7 +18,7 @@ import { parseDatex, verkeerStatus, wegenUit } from '../../scripts/connectors/da
 import { CONNECTOREN, geblokkeerd, parseIcs } from '../../scripts/connectors/index.mjs';
 import { feedStoringen } from '../../scripts/nieuws/feed-storingen.mjs';
 import { meldBeheerders } from '../../scripts/nieuws/poort.mjs';
-import { bereik, binnenStraal, inBereik } from './agenda-filter';
+import { bereik, binnenStraal, inBereik, plaatsVan, plekTekst, straalVoor } from './agenda-filter';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const datex = (xml: string): any[] => parseDatex(xml);
@@ -144,6 +144,11 @@ describe('agendafilters', () => {
     const ams = { naam: 'Amsterdam', lat: 52.3676, lon: 4.9041 };
     expect(binnenStraal({ lat: 52.338, lon: 4.845 }, ams, 10)).toBe(true);
     expect(binnenStraal({ lat: 52.09, lon: 5.12 }, ams, 10)).toBe(false);
+    const nl = plaatsVan('nederland');
+    expect(binnenStraal({ lat: 50.85, lon: 5.69 }, nl, straalVoor(nl, '10'))).toBe(true); // Maastricht
+    expect(binnenStraal({ lat: null, lon: null, plaats: 'Deventer' }, nl, 200)).toBe(true);
+    expect(binnenStraal({ lat: 48.85, lon: 2.35 }, nl, 200)).toBe(false); // Parijs
+    expect(plekTekst(nl, 200)).toBe('Heel Nederland');
   });
 });
 

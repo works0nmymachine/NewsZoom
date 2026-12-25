@@ -5,7 +5,7 @@ import { AgendaKnop } from './agenda-knoppen';
 import { KaartMenu } from './kaart-menu';
 import type { AgendaItem, VerkeerItem } from '@/lib/agenda-db';
 import { STATUS_NAAM } from '@/lib/agenda-filter';
-import { agendaBeoordeel, CATEGORIE_ICOON, CATEGORIE_NAAM, type AgendaKeuze } from '@/lib/agenda';
+import { agendaBeoordeel, CATEGORIE_ICOON, CATEGORIE_NAAM, reeksSleutel, type AgendaKeuze } from '@/lib/agenda';
 import type { EvenementCategorie } from '@/lib/finance-agenda-types';
 import { SOORT_NAAM } from '../../scripts/connectors/datex2.mjs';
 import { isOv, wegNummers } from '@/lib/verkeer-groepen.mjs';
@@ -80,6 +80,8 @@ export function VerkeerKaart({ v, gevolgd = [], compact = false }: { v: VerkeerI
 /** Volgen en verbergen van een evenement of film, en van het podium. Zelfde keuzes als in Filters → Agenda. */
 export function AgendaKeuzeKnoppen({ id, titel, locatie, keuzes, film = false }: { id: number; titel: string; locatie: string | null; keuzes: AgendaKeuze[]; film?: boolean }) {
   const eigen = keuzes.find((k) => k.doelSoort === 'evenement' && k.doelId === String(id))?.actie ?? null;
+  const reeks = reeksSleutel(titel);
+  const alle = keuzes.find((k) => k.doelSoort === 'reeks' && k.doelId === reeks)?.actie ?? null;
   return <>
     <section className="paneel-sectie">
       <h4>{film ? 'Deze film' : 'Dit evenement'}</h4>
@@ -87,6 +89,10 @@ export function AgendaKeuzeKnoppen({ id, titel, locatie, keuzes, film = false }:
         <AgendaKnop soort="evenement" id={String(id)} naam={titel} actie="volgen" huidig={eigen} tekst="Volgen" aanTekst="Gevolgd" />
         <AgendaKnop soort="evenement" id={String(id)} naam={titel} actie="verbergen" huidig={eigen} tekst="Verbergen" aanTekst="Verborgen" zacht />
       </div>
+      {!film && reeks && <div className="knoppenrij">
+        <AgendaKnop soort="reeks" id={reeks} naam={`alle edities van ${titel}`} actie="volgen" huidig={alle} tekst="Ook volgende edities" aanTekst="Alle edities gevolgd" />
+        <AgendaKnop soort="reeks" id={reeks} naam={`alle edities van ${titel}`} actie="verbergen" huidig={alle} tekst="Alle edities verbergen" aanTekst="Alle edities verborgen" zacht />
+      </div>}
     </section>
     {locatie && !film && (
       <section className="paneel-sectie">

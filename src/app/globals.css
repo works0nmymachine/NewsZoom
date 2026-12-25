@@ -154,6 +154,7 @@ p { margin: 0.35rem 0; }
 .chip[aria-pressed="true"], .chip[aria-current="true"] { background: var(--accent); color: var(--accent-tekst); border-color: var(--accent); }
 .chip-zacht { color: var(--zacht); }
 .knoppenrij { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0; }
+.knoppenrij + .knoppenrij { margin-top: 0.35rem; }
 
 /* Segmentknoppen (Meer / Minder / Verbergen) */
 .segment { display: inline-flex; background: var(--vlak-2); border-radius: 999px; padding: 2px; gap: 2px; }
@@ -538,7 +539,7 @@ form[data-gewijzigd="ja"] { outline: 2px dashed color-mix(in srgb, var(--accent)
 .bron-rijen { list-style: none; margin: 0; padding: 0; background: var(--vlak); border: 1px solid var(--lijn); border-radius: var(--radius); overflow: hidden; }
 .bron-rij { display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.4rem 0.45rem 0.75rem; border-top: 1px solid var(--lijn); min-height: 44px; }
 .bron-rij:first-child { border-top: 0; }
-.bron-naam { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; font-weight: 600; font-size: 0.92rem; color: var(--tekst); text-decoration: none; }
+.bron-naam { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.25; font-weight: 600; font-size: 0.92rem; color: var(--tekst); text-decoration: none; }
 .bron-aantal { color: var(--zacht); font-size: 0.8rem; white-space: nowrap; }
 .verhaal-keuze-tekst { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
 .verhaal-keuze-tekst a { font-weight: 600; font-size: 0.92rem; color: var(--tekst); text-decoration: none; overflow-wrap: anywhere; }

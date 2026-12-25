@@ -12,7 +12,7 @@ import { Kop } from '@/components/kop';
 import { Paneel } from '@/components/paneel';
 import { SchoonFormulier } from '@/components/schoon-formulier';
 import { agendaBronnen, gevolgdeWegen, verkeerItems } from '@/lib/agenda-db';
-import { bereik, binnenStraal, inBereik, plaatsVan, PRESETS, STATUS_NAAM, type Preset } from '@/lib/agenda-filter';
+import { bereik, binnenStraal, inBereik, plaatsVan, plekTekst, PRESETS, straalVoor, STATUS_NAAM, type Preset } from '@/lib/agenda-filter';
 import { agenda, agendaKeuzes } from '@/lib/agenda-data';
 import { instellingenVan } from '@/lib/instellingen';
 import { vereisGebruiker } from '@/lib/sessie';
@@ -50,8 +50,8 @@ async function BereikbaarheidKop({z,gebruiker}:{z:Awaited<Zoek>;gebruiker:string
   const ov=z.modus==='ov';
   const weg=ov?undefined:z.weg;
   const plaats=plaatsVan(z.plaats??inst.gebied?.id);
-  const straal=Math.max(1,Math.min(300,Number(z.straal)||inst.straal_km||25));
-  return <Kop titel="Bereikbaarheid" sub={`${PRESETS.find((p) => p.id === preset)?.naam} · ${ov?'OV · ook landelijke meldingen zonder locatie':weg === 'gevolgd' ? 'gevolgde wegen' : weg ?? `${plaats.naam} +${straal} km`}`} />;
+  const straal=straalVoor(plaats, z.straal, inst.straal_km);
+  return <Kop titel="Bereikbaarheid" sub={`${PRESETS.find((p) => p.id === preset)?.naam} · ${ov?'OV · ook landelijke meldingen zonder locatie':weg === 'gevolgd' ? 'gevolgde wegen' : weg ?? `${plekTekst(plaats, straal)}`}`} />;
 }
 
 async function BereikbaarheidInhoud({z,gebruiker}:{z:Awaited<Zoek>;gebruiker:string}) {
@@ -65,7 +65,7 @@ async function BereikbaarheidInhoud({z,gebruiker}:{z:Awaited<Zoek>;gebruiker:str
   const preset = (PRESETS.find((p) => p.id === z.periode)?.id ?? (z.modus === 'ov' ? 'maand' : 'week')) as Preset;
   const b = bereik(preset, nu, z.van, z.tot);
   const plaats = plaatsVan(z.plaats ?? inst.gebied?.id);
-  const straal = Math.max(1, Math.min(300, Number(z.straal) || inst.straal_km || 25));
+  const straal = straalVoor(plaats, z.straal, inst.straal_km);
   const status = ['actief', 'gepland', 'alle'].includes(z.status ?? '') ? z.status! : 'actueel';
   const soortenVoorModus=SOORTEN.filter(s=>OV_SOORTEN.includes(s)===ov);
   const soorten = (z.soort ?? '').split(',').filter((s) => soortenVoorModus.includes(s));
