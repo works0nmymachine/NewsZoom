@@ -45,8 +45,30 @@
       "domein": "gvb.nl",
       "land": "Nederland",
       "taal": "nl",
-      "feeds": [],
-      "meldingen": ["GVB heeft geen eigen publieke API. Storingen staan in de landelijke GTFS-realtime-meldingen van OVapi (gtfs.ovapi.nl, protobuf); daarvoor is nog een aparte adapter nodig."]
+      "verwijs": "OVapi"
+    },
+    {
+      "naam": "OVapi",
+      "alias": ["OV-storingen", "GTFS Realtime", "Stichting OpenGeo"],
+      "domein": "ovapi.nl",
+      "land": "Nederland",
+      "taal": "nl",
+      "feeds": [
+        { "naam": "OV-storingen (GVB en treinen)", "aanbieder": "OVapi (GTFS-Realtime)", "connector": "gtfsrt", "inhoudtype": "verkeer", "interval": 10,
+          "config": { "url": "https://gtfs.ovapi.nl/nl/alerts.pb", "vervoerders": ["GVB", "NS"] } }
+      ],
+      "meldingen": ["Open data zonder sleutel en zonder garantie. Haal rustig op: te vaak geeft HTTP 429. Andere vervoerders toevoegen kan met hun code in 'vervoerders' (EBS, CXX, ARR, QBUZZ, RET, HTM, KEOLIS)."]
+    },
+    {
+      "naam": "Ticketmaster",
+      "domein": "ticketmaster.nl",
+      "land": "Internationaal",
+      "taal": "nl",
+      "feeds": [
+        { "naam": "Concerten en shows rond Amsterdam", "aanbieder": "Ticketmaster Discovery API", "connector": "ticketmaster", "inhoudtype": "evenementen", "interval": 1440,
+          "config": { "lat": 52.3676, "lon": 4.9041, "straal_km": 30 } }
+      ],
+      "meldingen": ["Vraagt een gratis API-key (TICKETMASTER_API_KEY)."]
     },
     {
       "naam": "Van A naar Beter",
@@ -63,11 +85,8 @@
       "domein": "amsterdam.nl",
       "land": "Nederland",
       "taal": "nl",
-      "feeds": [
-        { "naam": "Evenementen (open data)", "aanbieder": "Datapunt Amsterdam", "connector": "json", "inhoudtype": "evenementen", "interval": 1440,
-          "config": { "url": "https://api.data.amsterdam.nl/v1/evenementen/evenementen/?_format=json&_pageSize=100", "headers": { "Accept-Crs": "EPSG:4326" }, "plaats": "Amsterdam",
-            "velden": { "start": "startdatum|startDate", "eind": "einddatum" }, "volgende": "_links.next.href" } }
-      ]
+      "feeds": [],
+      "meldingen": ["De open dataset met evenementen (api.data.amsterdam.nl) wordt niet meer bijgewerkt: de laatste gebeurtenissen zijn van 2022. Daarom geen koppeling meer. Afsluitingen door evenementen komen wel binnen via NDW."]
     },
     {
       "naam": "Melkweg",
@@ -89,17 +108,20 @@
       "taal": "nl",
       "feeds": [
         { "naam": "Agenda (beurzen, congressen, shows)", "aanbieder": "RAI Amsterdam (website)", "connector": "json", "inhoudtype": "evenementen", "interval": 1440,
-          "config": { "url": "https://www.rai.nl/agenda", "html": true, "url_basis": "https://www.rai.nl", "locatie": "RAI Amsterdam", "plaats": "Amsterdam", "lat": 52.3412, "lon": 4.8883 } }
+          "config": { "url": "https://www.rai.nl/agenda", "html": true, "items": "agenda", "url_basis": "https://www.rai.nl", "locatie": "RAI Amsterdam", "plaats": "Amsterdam", "lat": 52.3412, "lon": 4.8883,
+            "velden": { "beschrijving": "short_description", "url": "website_url|tickets_url", "prijs": "ticketinfo", "locatie": "geen" } } }
       ],
-      "meldingen": ["Gegevens uit de agendapagina (ingebedde JSON), geen officiële API. Niet alle items hebben een datum. Controleer de gebruiksvoorwaarden van de site."]
+      "meldingen": ["Gegevens uit de agendapagina (ingebedde JSON), geen officiële API; verandert de site, dan kan de koppeling stoppen. Controleer de gebruiksvoorwaarden van de site."]
     },
     {
       "naam": "LAB111",
       "domein": "lab111.nl",
       "land": "Nederland",
       "taal": "nl",
-      "feeds": [],
-      "meldingen": ["LAB111 publiceert een filmrooster met echte voorstellingstijden (lab111.nl/feed/, eigen XML-formaat). Daarvoor is een eigen adapter nodig die nog niet is gebouwd."]
+      "feeds": [
+        { "naam": "Filmrooster met voorstellingstijden", "aanbieder": "LAB111", "connector": "lab111", "inhoudtype": "films", "interval": 720,
+          "config": { "url": "https://www.lab111.nl/feed/" } }
+      ]
     },
     {
       "naam": "Paradiso",

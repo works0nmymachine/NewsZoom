@@ -5,13 +5,14 @@
     { "id": "std-ndw-actueel", "organisatie": "Rijkswaterstaat", "feed": "Actuele verkeerssituatie (afsluitingen, werkzaamheden, ongevallen)", "bestemmingen": ["agenda-verkeer", "vandaag-lokaal", "vandaag-nederland"] },
     { "id": "std-ndw-afsluitingen", "organisatie": "Rijkswaterstaat", "feed": "Tijdelijke verkeersmaatregelen: afsluitingen", "bestemmingen": ["agenda-verkeer"] },
     { "id": "std-ndw-planning", "organisatie": "Rijkswaterstaat", "feed": "Planning wegwerkzaamheden en evenementen", "bestemmingen": ["agenda-verkeer"] },
-    { "id": "std-amsterdam-evenementen", "organisatie": "Gemeente Amsterdam", "feed": "Evenementen (open data)", "bestemmingen": ["agenda-evenementen"] },
     { "id": "std-rai-agenda", "organisatie": "RAI Amsterdam", "feed": "Agenda (beurzen, congressen, shows)", "bestemmingen": ["agenda-evenementen"] },
     { "id": "std-iamsterdam-concerts-and-music", "organisatie": "I amsterdam", "feed": "Agenda: Concerten en muziek", "bestemmingen": ["agenda-evenementen"] },
     { "id": "std-iamsterdam-theatre-and-stage", "organisatie": "I amsterdam", "feed": "Agenda: Theater en podium", "bestemmingen": ["agenda-evenementen"] },
     { "id": "std-iamsterdam-festivals", "organisatie": "I amsterdam", "feed": "Agenda: Festivals", "bestemmingen": ["agenda-evenementen"] },
     { "id": "std-iamsterdam-exhibitions", "organisatie": "I amsterdam", "feed": "Agenda: Exposities", "bestemmingen": ["agenda-evenementen"] },
     { "id": "std-iamsterdam-nightlife", "organisatie": "I amsterdam", "feed": "Agenda: Uitgaan en nachtleven", "bestemmingen": ["agenda-evenementen"] },
+    { "id": "std-ov-storingen", "organisatie": "OVapi", "feed": "OV-storingen (GVB en treinen)", "bestemmingen": ["agenda-verkeer"] },
+    { "id": "std-lab111", "organisatie": "LAB111", "feed": "Filmrooster met voorstellingstijden", "bestemmingen": ["agenda-films"] },
     { "id": "std-pathe-tuschinski", "organisatie": "Pathé", "feed": "Films in Pathé Tuschinski", "bestemmingen": ["agenda-films"] }
   ],
   "bronnen": [

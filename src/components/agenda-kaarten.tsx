@@ -1,3 +1,5 @@
+import { perDag, tijdVan, type Voorstelling } from '@/lib/voorstellingen';
+import { zonderContact } from '../../scripts/connectors/verkeer-tekst.mjs';
 import Link from 'next/link';
 import type { AgendaItem, VerkeerItem } from '@/lib/agenda-db';
 import { STATUS_NAAM } from '@/lib/agenda-filter';
@@ -60,7 +62,7 @@ export function VerkeerKaart({ v, gevolgd = [], compact = false }: { v: VerkeerI
         <span>{wanneerVan(v.start, v.eind)}</span>
       </p>
       <h3 className="kaart-titel"><Link prefetch={false} href={`/agenda/verkeer/${v.id}`}>{verkeerTitel(v)}</Link></h3>
-      {v.beschrijving && <p className="kaart-samenvatting">{v.beschrijving}</p>}
+      {v.beschrijving && <p className="kaart-samenvatting">{zonderContact(v.beschrijving)}</p>}
       {(v.adres || v.plaats) && <p className="zacht" style={{ margin: '0.1rem 0' }}>Waar: {v.adres || v.plaats}</p>}
       <p className="kaart-meta">
         <span>{SOORT_NAAM[v.type] ?? v.type}</span>
@@ -74,27 +76,28 @@ export function VerkeerKaart({ v, gevolgd = [], compact = false }: { v: VerkeerI
 }
 
 /** Eén evenement of film uit de database. Geen verzonnen tijden: zonder voorstellingstijden alleen de datum. */
-export function AgendaKaart({ e }: { e: AgendaItem }) {
+export function AgendaKaart({ e, tijden = null }: { e: AgendaItem; tijden?: Voorstelling[] | null }) {
   const cat = e.categorie as EvenementCategorie;
   const film = e.hoofdcategorie === 'film';
   return (
     <article className="kaart" data-cat={film ? 'film' : cat}>
       <p className="evenement-datum">
-        <DatumContext start={e.start} eind={film && e.categorie === 'release' ? null : e.eind} />
-        {film && e.categorie === 'release' ? `Release ${e.start ? dFmt.format(new Date(e.start)) : 'onbekend'}` : wanneerVan(e.start, e.eind, e.hele_dag)}
+        <DatumContext start={tijden?.[0]?.start ?? e.start} eind={film && e.categorie === 'release' ? null : e.eind} />
+        {tijden?.length ? wanneerVan(tijden[0].start, null) : film && e.categorie === 'release' ? `Release ${e.start ? dFmt.format(new Date(e.start)) : 'onbekend'}` : wanneerVan(e.start, e.eind, e.hele_dag)}
         {e.status === 'geannuleerd' && <span className="label status-actueel">Geannuleerd</span>}
         {e.status === 'uitverkocht' && <span className="label">Uitverkocht</span>}
         {e.status === 'verplaatst' && <span className="label">Verplaatst</span>}
       </p>
       <h3 className="kaart-titel"><Link href={`/agenda/evenement/${e.id}`}>{e.titel}</Link></h3>
       <p className="kaart-meta">
-        <span className="cat-naam" data-cat={film ? 'film' : cat}>{film ? '🎬 ' : `${CATEGORIE_ICOON[cat] ?? '✨'} `}{film ? ({ release: 'Bioscoop', filmfestival: 'Filmfestival', 'speciale-vertoning': 'Speciale vertoning' } as Record<string, string>)[e.categorie] ?? 'Film' : CATEGORIE_NAAM[cat] ?? e.categorie}</span>
+        <span className="cat-naam" data-cat={film ? 'film' : cat}>{film ? '🎬 ' : `${CATEGORIE_ICOON[cat] ?? '✨'} `}{film ? ({ voorstelling: 'Film', release: 'Bioscoop', filmfestival: 'Filmfestival', 'speciale-vertoning': 'Speciale vertoning' } as Record<string, string>)[e.categorie] ?? 'Film' : CATEGORIE_NAAM[cat] ?? e.categorie}</span>
         {e.locatie ? <Link className="podium-link" href={`/agenda/uit?locatie=${encodeURIComponent(e.locatie)}`}>{[e.locatie, e.plaats].filter(Boolean).join(', ')}</Link> : e.plaats && <span>{e.plaats}</span>}
         {e.gratis && <span className="label label-zacht">Gratis</span>}
         {e.prijs && !e.gratis && <span>{e.prijs}</span>}
         {e.familie && <span className="label label-zacht">Gezin</span>}
         <span className="zacht">{e.bron_naam}</span>
       </p>
+      {tijden && tijden.length > 1 && <p className="zacht">{perDag(tijden.slice(0, 6)).map(([d, v]) => `${d} ${v.map((x) => tijdVan(x.start)).join(', ')}`).join(' · ')}{tijden.length > 6 ? ` en nog ${tijden.length - 6}` : ''}</p>}
       {e.beschrijving && <p className="kaart-uitleg">{e.beschrijving.slice(0, 140)}</p>}
     </article>
   );

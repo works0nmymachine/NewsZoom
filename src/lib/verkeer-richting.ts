@@ -1,6 +1,8 @@
 // Rijrichting in gewone taal: "beide richtingen", "richting Utrecht" (snelweg, grote stad die in die richting ligt)
 // of "rijrichting zuid". De stad is een afleiding uit de ligging, zoals bewegwijzering; niet uit de bron zelf.
 
+import { richtingUitTekst } from '../../scripts/connectors/verkeer-tekst.mjs';
+
 const WIND = ['noord', 'noordoost', 'oost', 'zuidoost', 'zuid', 'zuidwest', 'west', 'noordwest'];
 export const windNaam = (koers: number) => WIND[Math.round((((koers % 360) + 360) % 360) / 45) % 8];
 
@@ -36,10 +38,14 @@ export function stadInRichting(lat: number, lon: number, koers: number, wegen: s
   return beste?.naam ?? null;
 }
 
-/** Tekst bij een melding, of null als de richting onbekend is. */
-export function richtingTekst(v: { richting?: string | null; koers?: number | null; lat: number | null; lon: number | null; wegen: string[] }): string | null {
-  if (v.richting === 'beide') return 'beide richtingen';
-  if (v.koers == null) return null;
-  const stad = v.lat != null && v.lon != null ? stadInRichting(v.lat, v.lon, v.koers, v.wegen) : null;
-  return stad ? `richting ${stad}` : `rijrichting ${windNaam(v.koers)}`;
+/** Tekst bij een melding, of null als de richting onbekend is. Staat de richting letterlijk in de toelichting, dan die. */
+export function richtingTekst(v: { richting?: string | null; koers?: number | null; lat: number | null; lon: number | null; wegen: string[]; beschrijving?: string }): string | null {
+  const uitTekst = richtingUitTekst(v.beschrijving);
+  if (v.richting === 'beide' || uitTekst?.soort === 'beide') return 'beide richtingen';
+  if (uitTekst?.naar) return `richting ${uitTekst.naar}`;
+  if (v.koers != null) {
+    const stad = v.lat != null && v.lon != null ? stadInRichting(v.lat, v.lon, v.koers, v.wegen) : null;
+    return stad ? `richting ${stad}` : `rijrichting ${windNaam(v.koers)}`;
+  }
+  return uitTekst ? 'één richting' : null;
 }

@@ -2,7 +2,7 @@
 // verkeer), ontdubbelen, en de bronstatus en -geschiedenis bijwerken. Bij herhaalde fouten: langer wachten
 // (exponentieel, max. 24 uur) en na drie fouten op rij een melding voor beheerders.
 import { CONNECTOREN } from '../connectors/index.mjs';
-import { familievriendelijk } from '../connectors/categorie.mjs';
+import { binnenBuiten, familievriendelijk } from '../connectors/categorie.mjs';
 import { slaItemsOp } from '../feed-opslaan.mjs';
 import { titelSleutel } from '../nieuws/normaliseer.mjs';
 import { routeer } from './routering.mjs';
@@ -26,14 +26,15 @@ export async function slaEvenementenOp(db, bron, items, { aan, categorie }) {
     const sleutel = `${e.soort}:${titelSleutel(e.titel).slice(0, 80)}:${dag}`;
     const r = await db.query(
       `INSERT INTO nz_evenementen (bron, extern_id, hoofdcategorie, categorie, titel, beschrijving, start_at, eind_at, hele_dag, locatie, plaats, lat, lon, url,
-         prijs, gratis, familie, status, extra, bestemmingen, ontdubbel_sleutel)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+         prijs, gratis, familie, status, extra, bestemmingen, ontdubbel_sleutel, binnen)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
        ON CONFLICT (bron, extern_id) DO UPDATE SET categorie = EXCLUDED.categorie, titel = EXCLUDED.titel, beschrijving = EXCLUDED.beschrijving,
-         start_at = EXCLUDED.start_at, eind_at = EXCLUDED.eind_at, locatie = EXCLUDED.locatie, url = EXCLUDED.url, prijs = EXCLUDED.prijs,
-         status = EXCLUDED.status, extra = EXCLUDED.extra, bestemmingen = EXCLUDED.bestemmingen, ontdubbel_sleutel = EXCLUDED.ontdubbel_sleutel, laatst_gezien_at = now()
+         start_at = EXCLUDED.start_at, eind_at = EXCLUDED.eind_at, hele_dag = EXCLUDED.hele_dag, locatie = EXCLUDED.locatie, plaats = EXCLUDED.plaats,
+         lat = coalesce(EXCLUDED.lat, nz_evenementen.lat), lon = coalesce(EXCLUDED.lon, nz_evenementen.lon), url = EXCLUDED.url, prijs = EXCLUDED.prijs,
+         status = EXCLUDED.status, familie = EXCLUDED.familie, binnen = EXCLUDED.binnen, extra = EXCLUDED.extra, bestemmingen = EXCLUDED.bestemmingen, ontdubbel_sleutel = EXCLUDED.ontdubbel_sleutel, laatst_gezien_at = now()
        RETURNING id, (xmax = 0) AS nieuw`,
       [bron, e.extern_id, e.soort === 'film' ? 'film' : 'evenement', cat, e.titel, e.beschrijving ?? '', e.start, e.eind, !!e.hele_dag, e.locatie, e.plaats, e.lat, e.lon,
-        e.url, e.prijs, e.gratis, familievriendelijk(`${e.titel} ${e.beschrijving}`), e.status ?? 'gepland', e.extra ?? {}, routeer(e, aan), sleutel],
+        e.url, e.prijs, e.gratis, familievriendelijk(`${e.titel} ${e.beschrijving}`), e.status ?? 'gepland', e.extra ?? {}, routeer(e, aan), sleutel, e.soort === 'film' ? true : binnenBuiten({ ...e, categorie: cat })],
     );
     if (r.rows[0].nieuw) nieuw++; else bijgewerkt++;
     // Ontdubbelen over aanbieders: hetzelfde evenement (kop en dag) van een andere bron wijst naar het oudste.

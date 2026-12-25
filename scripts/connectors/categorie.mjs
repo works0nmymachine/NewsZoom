@@ -2,12 +2,12 @@
 // "Concert" bij Melkweg) gaat voor. Bij twijfel: overig.
 
 export const EVENEMENT_CATEGORIEEN = ['festival', 'markt', 'wijkfeest', 'traditie', 'livemuziek', 'theater', 'open-dag', 'expositie', 'kinderen', 'sport', 'overig'];
-export const FILM_CATEGORIEEN = ['release', 'filmfestival', 'speciale-vertoning'];
+export const FILM_CATEGORIEEN = ['release', 'voorstelling', 'filmfestival', 'speciale-vertoning'];
 
 const REGELS = [
   ['kinderen', /\b(kinder\w*|kids|familievoorstelling|voor het hele gezin|peuter|jeugd\w*|sinterklaas\w*)\b/i],
   ['festival', /\b(festival|fest\b|parade)\b/i],
-  ['markt', /\b(markt|kerstmarkt|vlooienmarkt|rommelmarkt|braderie|fair|bazaar|market)\b/i],
+  ['markt', /\b(markt|kerstmarkt|vlooienmarkt|rommelmarkt|braderie|fair|bazaar|market|\w*beurs)\b/i],
   ['wijkfeest', /\b(wijkfeest|buurtfeest|straatfeest|buurtbarbecue|block ?party)\b/i],
   ['traditie', /\b(intocht|koningsdag|herdenking|carnaval|lichtjesavond|kerstnacht|oud en nieuw|sint maarten|dodenherdenking|bevrijdingsdag)\b/i],
   ['sport', /\b(marathon|loop\b|run\b|wedstrijd|toernooi|voetbal|hockey|schaats\w*|wielren\w*|triatlon|sport\w*)\b/i],
@@ -33,4 +33,15 @@ export function filmCategorie(tekst) {
 
 export function familievriendelijk(tekst) {
   return /\b(kinder\w*|kids|familie\w*|gezin|jeugd|alle leeftijden)\b/i.test(String(tekst ?? '')) || null;
+}
+
+/**
+ * Binnen of buiten? Alleen als de tekst of de soort het duidelijk maakt; anders null (onbekend), zodat het filter
+ * niets beweert. true = binnen, false = buiten.
+ */
+export function binnenBuiten({ titel = '', beschrijving = '', locatie = '', categorie = '' }) {
+  const t = `${titel} ${beschrijving} ${locatie}`;
+  if (/\b(openlucht\w*|open air|outdoor|buitenpodium|in het park|vondelpark|westerpark|strand|straatfeest|braderie|optocht|intocht|wandeling|walking tour|stadswandeling|fietstocht|vlooienmarkt|kerstmarkt)\b/i.test(t)) return false;
+  if (/\b(indoor|overdekt|zaal|theater|museum|galerie|studio|hal|kerk|club|poppodium|bibliotheek|bioscoop)\b/i.test(t) || categorie === 'expositie' || categorie === 'theater') return true;
+  return null;
 }

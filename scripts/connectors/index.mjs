@@ -7,6 +7,8 @@ import { XMLParser } from 'fast-xml-parser';
 import { parseFeed } from '../feed-parser.mjs';
 import { binnenGebied, leesStroom, parseDatex } from './datex2.mjs';
 import { evenementCategorie, filmCategorie } from './categorie.mjs';
+import { gtfsrt } from './gtfsrt.mjs';
+import { lab111, ticketmaster } from './podia.mjs';
 
 const UA = 'Mozilla/5.0 (compatible; NewsZoom/0.5; +https://newszoom.craftstudio.work)';
 const KOP = { 'user-agent': UA, accept: '*/*' };
@@ -25,8 +27,15 @@ export function pad(obj, p) {
   return undefined;
 }
 
-const tekst = (x, max = 2000) => (x == null ? '' : String(typeof x === 'object' ? (x['#text'] ?? x.name ?? x['@value'] ?? '') : x)).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
-const datumOf = (x) => { if (!x) return null; const d = new Date(String(x)); return Number.isNaN(d.getTime()) ? null : d.toISOString(); };
+// "$2f" is een verwijzing binnen een Next.js-pagina, geen tekst.
+const tekst = (x, max = 2000) => (x == null || /^\$[0-9a-f]{1,4}$/.test(String(x)) ? '' : String(typeof x === 'object' ? (x['#text'] ?? x.name ?? x['@value'] ?? '') : x)).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+// Ook tijdstempels in seconden of milliseconden sinds 1970.
+const datumOf = (x) => { if (!x) return null; const n = /^\d{10}(\d{3})?$/.test(String(x)) ? Number(x) * (String(x).length === 10 ? 1000 : 1) : null; const d = new Date(n ?? String(x)); return Number.isNaN(d.getTime()) ? null : d.toISOString(); };
+const middernacht = new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Amsterdam', hour: '2-digit', minute: '2-digit' });
+/** Alleen een datum, zonder tijd? "2027-01-02", of een tijdstempel op middernacht in Amsterdam. */
+const alleenDag = (x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x ?? '')) || (/^\d{10}(\d{3})?$/.test(String(x ?? '')) && middernacht.format(new Date(datumOf(x))) === '00:00');
+/** Eindigt iets op middernacht van een latere dag, dan hoort die dag er nog bij ("t/m 2 januari"). */
+const eindVan = (eind, start) => { const e = datumOf(eind); return e && /^\d{10}/.test(String(eind)) && alleenDag(eind) && e > (datumOf(start) ?? e) ? new Date(Date.parse(e) + 86_340_000).toISOString() : e; };
 const absoluut = (u, basis) => { try { return u ? new URL(String(u), basis).toString() : null; } catch { return null; } };
 
 async function tekstVan(ctx, url, extraKop = {}) {
@@ -88,11 +97,33 @@ const VELDEN_GOK = {
   prijs: 'attributes.price|price|prijs',
 };
 
-function haalJsonUitHtml(html) {
+/** Next.js App Router: de gegevens staan verspreid over self.__next_f.push-stukken; pak de lijst met deze sleutel. */
+function lijstUitNextStroom(html, sleutels) {
+  let t = '';
+  for (const m of html.matchAll(/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g)) t += JSON.parse(m[1]);
+  for (const k of sleutels) {
+    for (let i = t.indexOf(`"${k}":[{`); i >= 0; i = t.indexOf(`"${k}":[{`, i + 1)) {
+      const begin = i + k.length + 3;
+      let diep = 0, inTekst = false;
+      for (let j = begin; j < t.length; j++) {
+        const c = t[j];
+        if (inTekst) { if (c === '\\') j++; else if (c === '"') inTekst = false; continue; }
+        if (c === '"') inTekst = true;
+        else if (c === '[' || c === '{') diep++;
+        else if ((c === ']' || c === '}') && --diep === 0) { try { return { [k]: JSON.parse(t.slice(begin, j + 1)) }; } catch { break; } }
+      }
+    }
+  }
+  return null;
+}
+
+function haalJsonUitHtml(html, sleutel) {
   const nd = /<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/.exec(html);
   if (nd) return JSON.parse(nd[1]);
   const nuxt = /window\.__NUXT__\s*=\s*(\{[\s\S]*?\});?\s*<\/script>/.exec(html);
   if (nuxt) return JSON.parse(nuxt[1]);
+  const stroom = lijstUitNextStroom(html, [sleutel, 'agenda', 'events', 'evenementen', 'items'].filter((k) => /^\w+$/.test(k ?? '')));
+  if (stroom) return stroom;
   throw new Error('Geen ingebedde JSON-gegevens gevonden op de pagina.');
 }
 
@@ -105,7 +136,7 @@ const json = {
     while (url && paginas < (config.max_paginas ?? 3)) {
       paginas++;
       const { body, url: echteUrl } = await tekstVan(ctx, url, { accept: config.html ? 'text/html' : 'application/json, application/hal+json;q=0.9, */*;q=0.5', ...(config.headers ?? {}) });
-      const data = config.html ? haalJsonUitHtml(body) : JSON.parse(body);
+      const data = config.html ? haalJsonUitHtml(body, config.items) : JSON.parse(body);
       const lijstPad = config.items ?? vindLijst(data);
       const rijen = lijstPad ? pad(data, lijstPad) : Array.isArray(data) ? data : null;
       if (!Array.isArray(rijen)) throw new Error('Geen lijst met items gevonden in de JSON.');
@@ -124,7 +155,7 @@ const json = {
         const geo = r.geometry?.type === 'Point' ? r.geometry.coordinates : null;
         items.push({
           soort, extern_id: String(pad(r, v.id) ?? link ?? `${titel}|${pad(r, v.start)}`).slice(0, 300), titel, beschrijving,
-          start: datumOf(pad(r, v.start)), eind: datumOf(pad(r, v.eind)), hele_dag: /^\d{4}-\d{2}-\d{2}$/.test(String(pad(r, v.start) ?? '')),
+          start: datumOf(pad(r, v.start)), eind: eindVan(pad(r, v.eind), pad(r, v.start)), hele_dag: alleenDag(pad(r, v.start)),
           locatie: tekst(pad(r, v.locatie), 200) || config.locatie || null, plaats: config.plaats ?? null,
           lat: geo && Math.abs(geo[1]) <= 90 ? geo[1] : config.lat ?? null, lon: geo && Math.abs(geo[0]) <= 180 ? geo[0] : config.lon ?? null,
           url: link, prijs: tekst(pad(r, v.prijs), 60) || null, gratis: /gratis|free/i.test(String(pad(r, v.prijs) ?? '')) || null,
@@ -337,5 +368,5 @@ const tmdb = {
   },
 };
 
-export const CONNECTOREN = { rss, json, ics, jsonld, xml, datex2, ns, tmdb };
+export const CONNECTOREN = { rss, json, ics, jsonld, xml, datex2, gtfsrt, ns, lab111, tmdb, ticketmaster };
 export const CONNECTOR_NAMEN = Object.fromEntries(Object.entries(CONNECTOREN).map(([k, v]) => [k, v.naam]));

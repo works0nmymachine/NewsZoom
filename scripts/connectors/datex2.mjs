@@ -1,6 +1,7 @@
 // DATEX II v3 (NDW open data): situaties met wegafsluitingen, werkzaamheden, ongevallen en omleidingen.
 // Grote bestanden (de planningsfeed is ~190 MB) worden als stroom gelezen en per <situation> verwerkt.
 // Wegnummers staan in NDW niet in vaste velden, alleen in de toelichting; die halen we eruit (A10, N200).
+import { zonderContact } from './verkeer-tekst.mjs';
 import { createGunzip } from 'node:zlib';
 import { Readable } from 'node:stream';
 import { XMLParser } from 'fast-xml-parser';
@@ -140,7 +141,7 @@ export function situatieNaarMelding(sit) {
     extern_id: String(sit['@id']),
     type: soort,
     titel,
-    beschrijving: [...new Set([...commentaar,...locNamen])].join(' · ').slice(0, 1500),
+    beschrijving: zonderContact([...new Set([...commentaar,...locNamen])].join(' · ')).slice(0, 1500),
     wegen,
     start: starts[0] ?? null,
     eind: eindes.at(-1) ?? null,

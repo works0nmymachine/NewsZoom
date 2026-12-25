@@ -21,6 +21,15 @@ export const SLEUTELS: Record<string, SleutelInfo> = {
       'Kopieer de API Key (v3).',
     ],
   },
+  TICKETMASTER_API_KEY: {
+    naam: 'Ticketmaster',
+    aanvragen: 'https://developer.ticketmaster.com/',
+    stappen: [
+      'Maak een gratis account aan bij Ticketmaster Developer.',
+      'Open My Apps; daar staat automatisch een app.',
+      'Kopieer de Consumer Key van die app.',
+    ],
+  },
 };
 
 /** De variabele uit een melding als "Vraagt een API-key (NS_API_KEY) op de server." */

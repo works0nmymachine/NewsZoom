@@ -1,4 +1,6 @@
+import { Fragment } from 'react';
 import Link from 'next/link';
+import { perDag, tijdVan, voorstellingenVan } from '@/lib/voorstellingen';
 import { notFound } from 'next/navigation';
 import { CategorieLabel } from '@/components/categorie-filter';
 import { DatumContext, wanneerVan } from '@/components/agenda-kaarten';
@@ -15,7 +17,7 @@ import { wanneer } from '@/lib/weergave';
 
 export const metadata = { title: 'Evenement · NewsZoom' };
 
-const FILM: Record<string, string> = { release: 'Bioscoop', filmfestival: 'Filmfestival', 'speciale-vertoning': 'Speciale vertoning' };
+const FILM: Record<string, string> = { voorstelling: 'Film', release: 'Bioscoop', filmfestival: 'Filmfestival', 'speciale-vertoning': 'Speciale vertoning' };
 
 /** Eén evenement of film: wanneer, waar, wat, prijs, met de website, de plek in Maps en "In je agenda". */
 export default async function Evenement({ params }: { params: Promise<{ id: string }> }) {
@@ -30,8 +32,10 @@ export default async function Evenement({ params }: { params: Promise<{ id: stri
   const detail = db ? await evenementDetail(db) : null;
 
   const film = db?.hoofdcategorie === 'film';
+  const tijden = film ? voorstellingenVan(db?.extra, new Date()) : null;
+  const info = (db?.extra ?? {}) as { regie?: string; duur?: string };
   const titel = db?.titel ?? vb!.titel;
-  const start = db?.start ?? vb!.start;
+  const start = tijden?.[0]?.start ?? db?.start ?? vb!.start;
   const eind = db?.eind ?? vb?.eind ?? null;
   const locatie = db?.locatie ?? vb?.locatie ?? null;
   const plaats = db?.plaats ?? (vb ? [vb.wijk, vb.plaats].filter(Boolean).join(', ') : null);
@@ -67,6 +71,8 @@ export default async function Evenement({ params }: { params: Promise<{ id: stri
 
         <dl className="evenement-gegevens">
           {locatie && <><dt>Waar</dt><dd><Link href={`/agenda/uit?locatie=${encodeURIComponent(locatie)}`}>{locatie}</Link>{adres ? <><br /><span className="zacht">{adres}</span></> : plaats ? <span className="zacht">, {plaats}</span> : null}</dd></>}
+          {info.regie && <><dt>Regie</dt><dd>{info.regie}</dd></>}
+          {info.duur && <><dt>Duur</dt><dd>{info.duur}</dd></>}
           {prijs && <><dt>Prijs</dt><dd>{prijs}{db?.prijs || detail?.prijs ? <span className="zacht"> (volgens de website)</span> : null}</dd></>}
           {detail?.deuren && <><dt>Deuren open</dt><dd>{wanneer(detail.deuren)}</dd></>}
           {vb?.organisator && <><dt>Organisator</dt><dd>{vb.organisator}</dd></>}
@@ -74,6 +80,17 @@ export default async function Evenement({ params }: { params: Promise<{ id: stri
         </dl>
 
         {lang && lang !== kort && <p className="evenement-tekst">{lang}</p>}
+
+        {tijden && (tijden.length === 0 ? <p className="leeg">Geen komende voorstellingen meer.</p> : (
+          <section className="sectie">
+            <h3>Voorstellingen</h3>
+            <dl className="evenement-gegevens">
+              {perDag(tijden).map(([dag, v]) => <Fragment key={dag}><dt>{dag}</dt><dd className="filters-rij">{v.map((x) => x.url
+                ? <a key={x.start + x.zaal} className="chip chip-klein" href={x.url} target="_blank" rel="noopener noreferrer">{tijdVan(x.start)}{x.zaal ? ` · ${x.zaal}` : ''} ↗</a>
+                : <span key={x.start + x.zaal}>{tijdVan(x.start)}{x.zaal ? ` · ${x.zaal}` : ''}</span>)}</dd></Fragment>)}
+            </dl>
+          </section>
+        ))}
 
         <div className="bericht-acties knoppenrij">
           {website && <a className="knop knop-hoofd" href={website} target="_blank" rel="noopener noreferrer">{status === 'uitverkocht' ? 'Website' : film ? 'Website en tijden' : 'Website en tickets'} <Icoon naam="extern" grootte={16} /></a>}

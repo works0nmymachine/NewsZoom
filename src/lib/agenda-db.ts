@@ -33,7 +33,7 @@ export async function agendaItems(hoofdcategorie: 'evenement' | 'film', nu = new
        JOIN nz_feedbronnen b ON b.id = e.bron AND b.actief
        JOIN nz_uitgevers u ON u.id = b.uitgever_id AND u.status = 'goedgekeurd'
        WHERE e.hoofdcategorie = $1 AND e.dubbel_van IS NULL AND $2 = ANY(e.bestemmingen)
-         AND (coalesce(e.eind_at, e.start_at) IS NULL OR coalesce(e.eind_at, e.start_at + interval '1 day') > $3::timestamptz OR ($1 = 'film' AND e.start_at > $3::timestamptz - interval '60 days'))
+         AND (coalesce(e.eind_at, e.start_at) IS NULL OR coalesce(e.eind_at + CASE WHEN e.hele_dag THEN interval '1 day' ELSE interval '0' END, e.start_at + interval '1 day') > $3::timestamptz OR ($1 = 'film' AND e.start_at > $3::timestamptz - interval '60 days'))
        ORDER BY e.start_at NULLS LAST LIMIT 3000`,
       [hoofdcategorie, bestemming, nu],
     );

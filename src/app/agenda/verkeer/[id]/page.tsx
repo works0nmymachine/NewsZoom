@@ -10,6 +10,7 @@ import { vereisGebruiker } from '@/lib/sessie';
 import { wanneer } from '@/lib/weergave';
 import { richtingTekst } from '@/lib/verkeer-richting';
 import { SOORT_NAAM } from '../../../../../scripts/connectors/datex2.mjs';
+import { toelichtingVan, zonderContact } from '../../../../../scripts/connectors/verkeer-tekst.mjs';
 import { isOv } from '@/lib/verkeer-groepen.mjs';
 
 export const metadata = { title: 'Verkeersmelding · NewsZoom' };
@@ -30,6 +31,8 @@ export default async function VerkeerMelding({ params }: { params: Promise<{ id:
   ).catch(() => ({ rows: [] }))).rows as { naam: string; url: string | null; beschrijving?:string }[];
   const plek = v.lat != null && v.lon != null ? `${v.lat},${v.lon}` : null;
 
+  const uitleg = toelichtingVan(v.beschrijving);
+
   return (
     <main className="pagina">
       <Kop titel={SOORT_NAAM[v.type] ?? 'Verkeersmelding'} pad={[{ naam: 'Bereikbaarheid', href: isOv(v)?'/agenda?modus=ov':'/agenda?modus=weg' }]} />
@@ -41,14 +44,19 @@ export default async function VerkeerMelding({ params }: { params: Promise<{ id:
         </p>
         <h2 className="bericht-titel">{verkeerTitel(v)}</h2>
         <p className="evenement-datum">{wanneerVan(v.start, v.eind)}</p>
-        {v.beschrijving && <p>{v.beschrijving}</p>}
+        {isOv(v) ? v.beschrijving && <p>{v.beschrijving}</p> : <>
+          {uitleg.gevolgen.length > 0 && <ul className="verkeer-gevolgen">{uitleg.gevolgen.map((g) => <li key={g}>{g}</li>)}</ul>}
+          {uitleg.uitleg[0] && <p>{uitleg.uitleg[0]}</p>}
+          {uitleg.uitleg.length > 1 && <details className="geavanceerd"><summary>Volledige toelichting</summary>{uitleg.uitleg.slice(1).map((p) => <p key={p}>{p}</p>)}</details>}
+        </>}
 
         <dl className="cijfers">
+          {!isOv(v) && uitleg.werk && <div><dt>Werk</dt><dd>{uitleg.werk}</dd></div>}
           {!isOv(v)&&<div><dt>Weg</dt><dd>{v.wegen.length ? v.wegen.join(', ') : v.adres||'Nog onbekend'}</dd></div>}
-          <div><dt>Straat en plaats</dt><dd>{v.adres || v.plaats || 'Onbekend'}</dd></div>
-          <div><dt>Richting</dt><dd>{richtingTekst(v) ?? 'Niet opgegeven'}</dd></div>
+          {(!isOv(v) || v.adres || v.plaats) && <div><dt>{isOv(v) ? 'Plaats' : 'Straat en plaats'}</dt><dd>{v.adres || v.plaats || 'Onbekend'}</dd></div>}
+          {!isOv(v) && <div><dt>Richting</dt><dd>{richtingTekst(v) ?? 'Niet opgegeven door de wegbeheerder'}</dd></div>}
           {v.beheerder && <div><dt>{isOv(v)?'Vervoerder':'Wegbeheerder'}</dt><dd>{v.beheerder}</dd></div>}
-          <div><dt>Ernst</dt><dd>{v.ernst === 'hoog' ? 'Groot (volledig dicht)' : v.ernst === 'middel' ? 'Middel' : 'Beperkt'}</dd></div>
+          <div><dt>Hinder</dt><dd>{v.ernst === 'hoog' ? isOv(v) ? 'Groot' : 'Groot (volledig dicht)' : v.ernst === 'middel' ? 'Middel' : 'Beperkt'}</dd></div>
         </dl>
 
         {plek && <>
@@ -64,7 +72,7 @@ export default async function VerkeerMelding({ params }: { params: Promise<{ id:
         <section className="sectie">
           <h3>Bronmeldingen{(v.meldingen??1)>1?` (${v.meldingen})`:''}</h3>
           <ul className="compact-lijst">{(bronnen.length ? bronnen : [{ naam: v.bron_naam, url: v.url,beschrijving:v.beschrijving }]).map((b, n) => (
-            <li key={n}>{b.url ? <a href={b.url} target="_blank" rel="noopener noreferrer">{b.naam} ↗</a> : b.naam}{b.beschrijving&&b.beschrijving!==v.beschrijving&&<p className="zacht">{b.beschrijving}</p>}</li>
+            <li key={n}>{b.url ? <a href={b.url} target="_blank" rel="noopener noreferrer">{b.naam} ↗</a> : b.naam}{b.beschrijving && b.beschrijving !== v.beschrijving && <p className="zacht">{zonderContact(b.beschrijving)}</p>}</li>
           ))}</ul>
           <p className="zacht">Laatst gezien in de bron {wanneer(v.bijgewerkt)}. De status is die van nu, berekend uit begin en einde.{v.adres ? ' Straat en plaats: OpenStreetMap, bij de coördinaten van de melding.' : ''}</p>
         </section>

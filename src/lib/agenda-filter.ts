@@ -36,12 +36,13 @@ export function bereik(preset: Preset, nu: Date, van?: string, tot?: string): { 
 }
 
 /** Overlapt een item (start/eind, ISO) met de periode? Zonder eind: één dag. Afgelopen items vallen weg. */
-export function inBereik(item: { start: string | null; eind: string | null }, b: { van: string; tot: string }, nu: Date): boolean {
+export function inBereik(item: { start: string | null; eind: string | null; hele_dag?: boolean }, b: { van: string; tot: string }, nu: Date): boolean {
   if (!item.start) return false;
   const start = dagVan(new Date(item.start));
   const eindMoment = item.eind ? new Date(item.eind) : null;
   const eind = eindMoment ? dagVan(eindMoment) : start;
-  if (eindMoment ? eindMoment.getTime() < nu.getTime() : eind < dagVan(nu)) return false;
+  // Zonder tijden telt de laatste dag helemaal mee.
+  if (eindMoment && !item.hele_dag ? eindMoment.getTime() < nu.getTime() : eind < dagVan(nu)) return false;
   return start <= b.tot && eind >= b.van;
 }
 

@@ -19,7 +19,7 @@ import { instellingenVan } from '@/lib/instellingen';
 import { vereisGebruiker } from '@/lib/sessie';
 import { EVENEMENT_CATEGORIEEN } from '../../../../scripts/connectors/categorie.mjs';
 
-type Zoek = Promise<{ periode?: string; van?: string; tot?: string; plaats?: string; straal?: string; cat?: string; prijs?: string; gezin?: string; q?: string; weergave?: string; locatie?: string }>;
+type Zoek = Promise<{ periode?: string; van?: string; tot?: string; plaats?: string; straal?: string; cat?: string; prijs?: string; gezin?: string; binnen?: string; q?: string; weergave?: string; locatie?: string }>;
 
 /** Kleur per categorie op de kaart (zelfde tinten als de kaarten in de lijst). */
 const KLEUR: Record<string, string> = {
@@ -64,6 +64,7 @@ export default async function Uitgaan({ searchParams }: { searchParams: Zoek }) 
     .filter((e) => inBereik(e, b, nu))
     .filter((e) => (podium ? zelfde(e.locatie) : binnenStraal(e, plaats, straal)))
     .filter((e) => !z.prijs || (z.prijs === 'gratis' ? e.gratis === true : e.gratis !== true))
+    .filter((e) => !z.binnen || (z.binnen === 'ja' ? e.binnen === true : e.binnen === false))
     .filter((e) => !z.gezin || e.familie === true || e.categorie === 'kinderen')
     .filter((e) => !q || q.split(/\s+/).every((w) => normaal(`${e.titel} ${e.beschrijving} ${e.locatie ?? ''} ${e.plaats ?? ''}`).includes(w)));
   const aantallen = new Map<string, number>();
@@ -77,7 +78,7 @@ export default async function Uitgaan({ searchParams }: { searchParams: Zoek }) 
     const p = new URLSearchParams(Object.entries({ ...z, ...extra }).filter(([, v]) => v) as [string, string][]);
     return `/agenda/uit${p.size ? `?${p}` : ''}`;
   };
-  const filterActief = !!(z.prijs || z.gezin || z.q || z.straal || z.plaats || z.periode);
+  const filterActief = !!(z.prijs || z.gezin || z.binnen || z.q || z.straal || z.plaats || z.periode);
   // Podia in de gekozen periode en plek, met aantallen: om direct een agenda per podium te openen.
   const podia = [...(geenBronnen
     ? agenda().evenementen.filter((e) => e.categorie !== 'verstoring' && e.categorie !== 'demonstratie' && (e.eind ?? e.start) >= vandaagIso()).map((e) => e.locatie)
@@ -145,12 +146,15 @@ export default async function Uitgaan({ searchParams }: { searchParams: Zoek }) 
         <DockKnop label="Filters">
           <Paneel titel="Filters" icoon="filter" label="Filters" actief={filterActief}>
             <SchoonFormulier action="/agenda/uit" className="formulier">
-              {Object.entries(zonder(['periode', 'van', 'tot', 'plaats', 'straal', 'prijs', 'gezin', 'q'])).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+              {Object.entries(zonder(['periode', 'van', 'tot', 'plaats', 'straal', 'prijs', 'gezin', 'binnen', 'q'])).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
               <PeriodePlekVelden preset={preset} van={z.van ?? b.van} tot={z.tot ?? b.tot} plaats={plaats.id} straal={straal} />
               <label>Zoeken<input name="q" defaultValue={z.q ?? ''} placeholder="jazz, kerstmarkt, Melkweg" enterKeyHint="search" /></label>
               <fieldset className="filtergroep"><legend>Prijs</legend><div className="keuzes">
                 {[['', 'Alles'], ['gratis', 'Gratis'], ['betaald', 'Betaald']].map(([k, n]) => <label key={k} className="keuze"><input type="radio" name="prijs" value={k} defaultChecked={(z.prijs ?? '') === k} /><span>{n}</span></label>)}
               </div></fieldset>
+              <fieldset className="filtergroep"><legend>Binnen of buiten</legend><div className="keuzes">
+                {[['', 'Alles'], ['ja', 'Binnen'], ['nee', 'Buiten']].map(([k, n]) => <label key={k} className="keuze"><input type="radio" name="binnen" value={k} defaultChecked={(z.binnen ?? '') === k} /><span>{n}</span></label>)}
+              </div><p className="zacht">Bij Binnen of Buiten zie je alleen evenementen waarvan dat duidelijk is.</p></fieldset>
               <label className="keuze"><input type="checkbox" name="gezin" value="1" defaultChecked={!!z.gezin} /><span>Geschikt voor het gezin</span></label>
               <button className="knop knop-klein knop-hoofd">Toon</button>
               {filterActief && <Link className="chip chip-zacht" href={z.cat ? `/agenda/uit?cat=${encodeURIComponent(z.cat)}` : '/agenda/uit'}>Filters wissen</Link>}
