@@ -211,7 +211,7 @@ function VerkeerRij({ v, gevolgd, buiten }: { v: import('@/lib/agenda-db').Verke
         <span className="verkeer-rij-wegen">{wegenV.length ? wegenV.map((w) => <span key={w} className={`weg${gevolgd.includes(w) ? ' weg-gevolgd' : ''}`}>{w}</span>) : ov ? <span className="weg">{wat}</span> : <span className="weg weg-geen" aria-hidden="true">•</span>}</span>
         <span className="verkeer-rij-tekst">
           {ov ? <strong>{v.titel}</strong> : <strong>{wat}{v.ernst === 'hoog' && !/afsluiting/i.test(wat) ? ' · dicht' : ''}</strong>}{!ov && plek ? <span className="zacht"> · {plek}</span> : null}
-          {ov && v.beschrijving && <span className="zacht verkeer-rij-uitleg">{v.beschrijving}</span>}
+          {ov && v.beschrijving && v.beschrijving.replace(/\.$/, '') !== v.titel && <span className="zacht verkeer-rij-uitleg">{v.beschrijving}</span>}
           {!ov && richting && <span className="verkeer-richting">{v.koers != null && v.richting !== 'beide' ? <span className="pijl" style={{ transform: `rotate(${Math.round(v.koers)}deg)` }} aria-hidden="true">↑</span> : <span className="pijl" aria-hidden="true">{richting === 'beide richtingen' ? '⇅' : '→'}</span>}{richting}</span>}
           <span className="verkeer-rij-tijd">{tijd}{buiten ? ' · buiten je gebied' : ''}{(v.meldingen ?? 1) > 1 ? ` · ${v.meldingen} meldingen` : ''}</span>
         </span>

@@ -6,7 +6,8 @@ import { CategorieKeuze } from '@/components/categorie-keuze';
 import { DockLink } from '@/components/agenda-filtervelden';
 import { Kop } from '@/components/kop';
 import { Paneel } from '@/components/paneel';
-import { agenda, vandaagIso } from '@/lib/agenda-data';
+import { agendaBeoordeel } from '@/lib/agenda';
+import { agenda, agendaKeuzes, vandaagIso } from '@/lib/agenda-data';
 import { agendaBronnen, agendaItems } from '@/lib/agenda-db';
 import type { Preset } from '@/lib/agenda-filter';
 import { inPeriodeVan, voorstellingenVan } from '@/lib/voorstellingen';
@@ -20,9 +21,10 @@ const dFmt = new Intl.DateTimeFormat('nl-NL', { weekday: 'short', day: 'numeric'
 /** Films uit gekoppelde bronnen (bioscopen via schema.org, TMDB met key). Geen verzonnen voorstellingstijden. */
 export default async function Films({ searchParams }: { searchParams: Zoek }) {
   const z = await searchParams;
-  await vereisGebruiker();
+  const g = await vereisGebruiker();
   const nu = new Date();
-  const [items, bronnen] = await Promise.all([agendaItems('film', nu), agendaBronnen('films')]);
+  const [items, bronnen, alleKeuzes] = await Promise.all([agendaItems('film', nu), agendaBronnen('films'), agendaKeuzes(g.id)]);
+  const keuzes = alleKeuzes.filter((k) => k.doelSoort === 'evenement');
   const alleCats = Object.keys(CATS);
   const gekozen = z.cat ? (z.cat === '-' ? [] : z.cat.split(',').filter((c) => c in CATS)) : alleCats;
   const cat = gekozen.length === 1 ? gekozen[0] : undefined;
@@ -33,10 +35,10 @@ export default async function Films({ searchParams }: { searchParams: Zoek }) {
   const metTijden = items.map((f) => ({ f, tijden: voorstellingenVan(f.extra, nu) })).filter((x) => !x.tijden || x.tijden.length > 0)
     .map((x) => ({ ...x, tijden: x.tijden && periode ? inPeriodeVan(x.tijden, periode, nu) : x.tijden }));
   const lijst = metTijden
-    .filter(({ f }) => gekozen.includes(f.categorie))
+    .filter(({ f }) => agendaBeoordeel(f, keuzes).zichtbaar && gekozen.includes(f.categorie))
     .filter(({ f }) => !z.genre || ((f.extra.genre as string[] | undefined) ?? []).includes(z.genre))
     .filter(({ f, tijden }) => periode ? !!tijden?.length : !tijd || (tijden ? tijd === 'draait' : tijd === 'komend' ? f.start && new Date(f.start) > nu : !f.start || new Date(f.start) <= nu))
-    .sort((a, b) => Number(!!b.tijden) - Number(!!a.tijden) || (a.tijden && b.tijden ? a.tijden[0].start.localeCompare(b.tijden[0].start) : String(b.f.start ?? '').localeCompare(String(a.f.start ?? ''))));
+    .sort((a, b) => Number(agendaBeoordeel(b.f, keuzes).gevolgd) - Number(agendaBeoordeel(a.f, keuzes).gevolgd) || Number(!!b.tijden) - Number(!!a.tijden) || (a.tijden && b.tijden ? a.tijden[0].start.localeCompare(b.tijden[0].start) : String(b.f.start ?? '').localeCompare(String(a.f.start ?? ''))));
   const geenBronnen = bronnen.length === 0;
   const voorbeeld = geenBronnen ? agenda().films.filter((f) => f.releasedatum >= vandaagIso()) : [];
   const url = (extra: Record<string, string | undefined>) => `/agenda/films?${new URLSearchParams(Object.entries({ ...z, ...extra }).filter(([, v]) => v) as [string, string][])}`;
@@ -51,7 +53,7 @@ export default async function Films({ searchParams }: { searchParams: Zoek }) {
         ))}
       </> : <>
         {lijst.length === 0 && <LeegAgenda bronnen={bronnen} totaal={items.length} wat="films" wisFilters="/agenda/films" />}
-        {lijst.slice(0, 120).map(({ f, tijden }) => <AgendaKaart key={f.id} e={f} tijden={tijden} />)}
+        {lijst.slice(0, 120).map(({ f, tijden }) => <AgendaKaart key={f.id} e={f} tijden={tijden} keuzes={keuzes} />)}
         <p className="zacht">{periode ? 'Alleen films waarvan de bron voorstellingstijden levert. ' : ''}Tijden staan alleen bij een film als de bron ze levert; kijk anders bij de bioscoop.</p>
         <AgendaBronStatus bronnen={bronnen} type="films" />
       </>}

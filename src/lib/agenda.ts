@@ -65,8 +65,11 @@ export function zoekScore(e: Evenement, q: string): number {
 export type AgendaKeuze = { doelSoort: 'evenement' | 'categorie' | 'locatie'; doelId: string; actie: 'volgen' | 'verbergen' };
 
 /** Specifieke keuzes gaan voor categorievoorkeuren (docs/AGENDA.md). */
-export function agendaBeoordeel(e: Evenement, keuzes: AgendaKeuze[]): { zichtbaar: boolean; gevolgd: boolean; regel?: AgendaKeuze } {
-  const ev = keuzes.find((k) => k.doelSoort === 'evenement' && (k.doelId === e.id || k.doelId === e.hoofdevenement));
+/** Wat een keuze moet weten: voorbeelden hebben een tekst-id, evenementen uit de database een getal. */
+type Beoordeelbaar = { id: string | number; hoofdevenement?: string; locatie?: string | null; categorie: string };
+
+export function agendaBeoordeel(e: Beoordeelbaar, keuzes: AgendaKeuze[]): { zichtbaar: boolean; gevolgd: boolean; regel?: AgendaKeuze } {
+  const ev = keuzes.find((k) => k.doelSoort === 'evenement' && (k.doelId === String(e.id) || (!!e.hoofdevenement && k.doelId === e.hoofdevenement)));
   if (ev) return { zichtbaar: ev.actie === 'volgen', gevolgd: ev.actie === 'volgen', regel: ev };
   const loc = keuzes.find((k) => k.doelSoort === 'locatie' && k.doelId === e.locatie);
   if (loc) return { zichtbaar: loc.actie === 'volgen', gevolgd: loc.actie === 'volgen', regel: loc };

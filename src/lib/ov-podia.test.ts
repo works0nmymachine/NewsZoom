@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { binnenBuiten, familievriendelijk } from '../../scripts/connectors/categorie.mjs';
+import { binnenBuiten, evenementCategorie, familievriendelijk, tagsVan } from '../../scripts/connectors/categorie.mjs';
 import { CONNECTOREN } from '../../scripts/connectors/index.mjs';
 import { meldingenUitGtfs } from '../../scripts/connectors/gtfsrt.mjs';
 import { amsterdamIso, evenementUitTicketmaster, filmsUitLab111, ticketmaster } from '../../scripts/connectors/podia.mjs';
@@ -82,6 +82,11 @@ describe('LAB111 en Ticketmaster', () => {
     const { items } = await CONNECTOREN.json.haal({ url: 'https://x.example/agenda', html: true, items: 'agenda', locatie: 'RAI', velden: { beschrijving: 'short_description' } }, { ophalen: async () => ({ status: 200, body, url: 'https://x.example/agenda', headers: {} }) });
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ titel: 'Winterfeest [groot]', start: '2026-12-17T08:00:00.000Z', eind: '2027-01-02T22:59:00.000Z', hele_dag: false, locatie: 'RAI' });
+  });
+  it('zet clubnachten bij livemuziek en leest tags uit tekst en objecten', () => {
+    expect(tagsVan(['Techno', { name: 'Clubnacht' }, '', null, 'Techno'])).toEqual(['Techno', 'Clubnacht']);
+    expect(evenementCategorie('Vault Sessions Techno Clubnacht')).toBe('livemuziek');
+    expect(evenementCategorie('Besloten bijeenkomst')).toBe('overig');
   });
   it('noemt iets pas voor het gezin als dat er staat', () => {
     expect(familievriendelijk('Yi Yi volgt drie generaties van één familie')).toBeNull();

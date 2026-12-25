@@ -6,7 +6,7 @@
 import { XMLParser } from 'fast-xml-parser';
 import { parseFeed } from '../feed-parser.mjs';
 import { binnenGebied, leesStroom, parseDatex } from './datex2.mjs';
-import { evenementCategorie, filmCategorie } from './categorie.mjs';
+import { evenementCategorie, filmCategorie, tagsVan } from './categorie.mjs';
 import { gtfsrt } from './gtfsrt.mjs';
 import { lab111, ticketmaster } from './podia.mjs';
 
@@ -152,6 +152,7 @@ const json = {
         }
         const ruwCat = tekst(pad(r, v.categorie), 80);
         const beschrijving = tekst(pad(r, v.beschrijving));
+        const tags = tagsVan(pad(r, 'attributes.tags|tags'));
         const geo = r.geometry?.type === 'Point' ? r.geometry.coordinates : null;
         items.push({
           soort, extern_id: String(pad(r, v.id) ?? link ?? `${titel}|${pad(r, v.start)}`).slice(0, 300), titel, beschrijving,
@@ -161,8 +162,8 @@ const json = {
           url: link, prijs: tekst(pad(r, v.prijs), 60) || null, gratis: /gratis|free/i.test(String(pad(r, v.prijs) ?? '')) || null,
           status: pad(r, v.geannuleerd) === true || /cancel|afgelast/i.test(String(pad(r, 'attributes.status|status') ?? '')) ? 'geannuleerd'
             : /uitverkocht|sold ?out/i.test(String(pad(r, 'attributes.status|status') ?? '')) ? 'uitverkocht' : 'gepland',
-          categorie: soort === 'film' ? filmCategorie(`${titel} ${beschrijving}`) : evenementCategorie(`${titel} ${beschrijving} ${ruwCat}`, config.categorie_hint),
-          extra: { ruwe_categorie: ruwCat || undefined, tags: pad(r, 'attributes.tags|tags') ?? undefined },
+          categorie: soort === 'film' ? filmCategorie(`${titel} ${beschrijving}`) : evenementCategorie(`${titel} ${beschrijving} ${ruwCat} ${tags.join(' ')}`, config.categorie_hint),
+          extra: { ruwe_categorie: ruwCat || undefined, tags: tags.length ? tags : undefined },
         });
       }
       const volgende = config.volgende ? pad(data, config.volgende) : null;

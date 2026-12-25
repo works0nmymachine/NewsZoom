@@ -154,6 +154,14 @@ export async function agendaItemOpId(id: number): Promise<AgendaItem | null> {
   }
 }
 
+/** Titels bij opgeslagen keuzes, ook van evenementen die al voorbij zijn. */
+export async function evenementTitels(ids: string[]): Promise<Map<string, string>> {
+  const getallen = ids.filter((i) => /^\d{1,12}$/.test(i)).map(Number);
+  if (!getallen.length) return new Map();
+  const { rows } = await pool().query(`SELECT id, titel FROM nz_evenementen WHERE id = ANY($1::bigint[])`, [getallen]);
+  return new Map(rows.map((r) => [String(r.id), r.titel]));
+}
+
 export type PaginaDetail = { beschrijving: string | null; prijs: string | null; adres: string | null; afbeelding: string | null; deuren: string | null; at: string };
 
 /**

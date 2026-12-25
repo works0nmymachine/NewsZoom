@@ -7,8 +7,11 @@ import { CategorieFilter } from '@/components/categorie-filter';
 import { Icoon } from '@/components/iconen';
 import { RegelKnoppen, type Doel } from '@/components/kaart-menu';
 import { Kop } from '@/components/kop';
-import { ALLE_CATEGORIEEN, type AgendaKeuze } from '@/lib/agenda';
+import type { AgendaKeuze } from '@/lib/agenda';
 import { agenda, agendaKeuzes } from '@/lib/agenda-data';
+import { agendaBronnen, agendaItems, evenementTitels } from '@/lib/agenda-db';
+import type { EvenementCategorie } from '@/lib/finance-agenda-types';
+import { EVENEMENT_CATEGORIEEN } from '../../../scripts/connectors/categorie.mjs';
 import { alleBronnen } from '@/lib/feeds';
 import { finance, watchlistVan } from '@/lib/finance';
 import type { DoelSoort } from '@/lib/filters';
@@ -194,17 +197,19 @@ export default async function Filters({ searchParams }: { searchParams: Promise<
   );
 }
 
-function AgendaFilters({ keuzes }: { keuzes: AgendaKeuze[] }) {
+async function AgendaFilters({ keuzes }: { keuzes: AgendaKeuze[] }) {
+  // Echte evenementen zodra er bronnen zijn; anders de voorbeeldset.
+  const [bronnen, items, titels] = await Promise.all([agendaBronnen('evenementen'), agendaItems('evenement'), evenementTitels(keuzes.filter((k) => k.doelSoort === 'evenement').map((k) => k.doelId))]);
   const { evenementen } = agenda();
   const aantallen = new Map<string, number>();
-  for (const e of evenementen) aantallen.set(e.categorie, (aantallen.get(e.categorie) ?? 0) + 1);
-  const titel = (id: string) => evenementen.find((e) => e.id === id || e.hoofdevenement === id)?.titel ?? id;
+  for (const e of bronnen.length ? items : evenementen) aantallen.set(e.categorie, (aantallen.get(e.categorie) ?? 0) + 1);
+  const titel = (id: string) => titels.get(id) ?? evenementen.find((e) => e.id === id || e.hoofdevenement === id)?.titel ?? id;
   return (
     <>
       <section className="sectie">
         <h2>Categorieën</h2>
-        <p className="zacht">Tik om te verbergen of weer te tonen. Geldt voor Agenda en Uitagenda.</p>
-        <CategorieFilter categorieen={ALLE_CATEGORIEEN} keuzes={keuzes} aantallen={aantallen} />
+        <p className="zacht">Tik om te verbergen of weer te tonen. Geldt voor Agenda → Uitgaan. Het getal is het aantal komende evenementen.</p>
+        <CategorieFilter categorieen={EVENEMENT_CATEGORIEEN as EvenementCategorie[]} keuzes={keuzes} aantallen={aantallen} />
       </section>
       {(['evenement', 'locatie'] as const).map((soort) => {
         const lijst = keuzes.filter((k) => k.doelSoort === soort);
@@ -212,13 +217,13 @@ function AgendaFilters({ keuzes }: { keuzes: AgendaKeuze[] }) {
           <section key={soort} className="sectie">
             <h2>{soort === 'evenement' ? 'Evenementen' : 'Podia en locaties'}</h2>
             {lijst.length === 0
-              ? <p className="zacht">Geen. Kies in de agenda bij een {soort === 'evenement' ? 'evenement' : 'podium (via ⋯)'} <strong>Volgen</strong> of <strong>Verbergen</strong>.</p>
+              ? <p className="zacht">Geen. Open in Uitgaan een {soort === 'evenement' ? 'evenement of film' : 'podium'} en kies <strong>Volgen</strong> of <strong>Verbergen</strong>.</p>
               : <ul className="regellijst">
                 {lijst.map((k) => {
                   const naam = soort === 'evenement' ? titel(k.doelId) : k.doelId;
                   return (
                     <li key={k.doelId} className="regelrij">
-                      <span className="regelrij-doel">{naam}</span>
+                      <span className="regelrij-doel">{soort === 'evenement' ? <Link href={`/agenda/evenement/${encodeURIComponent(k.doelId)}`}>{naam}</Link> : <Link href={`/agenda/uit?locatie=${encodeURIComponent(k.doelId)}`}>{naam}</Link>}</span>
                       <span className="regelrij-knoppen">
                         <AgendaKnop soort={soort} id={k.doelId} naam={naam} actie="volgen" huidig={k.actie} tekst="Volgen" aanTekst="Gevolgd" />
                         <AgendaKnop soort={soort} id={k.doelId} naam={naam} actie="verbergen" huidig={k.actie} tekst="Verbergen" aanTekst="Verborgen" zacht />

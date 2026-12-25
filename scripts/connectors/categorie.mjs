@@ -14,7 +14,7 @@ const REGELS = [
   ['theater', /\b(theater|toneel|cabaret|musical|dans(voorstelling)?|opera|ballet|comedy|stand-?up|voorstelling)\b/i],
   ['open-dag', /\b(open dag|open huis|rondleiding|open atelier)\b/i],
   ['expositie', /\b(expositie|tentoonstelling|exhibition|museum|galerie|kunst)\b/i],
-  ['livemuziek', /\b(concert|live|band|optreden|dj|club|jazz|pop|rock|singer|tour|muziek|orkest|koor)\b/i],
+  ['livemuziek', /\b(concert|live|band|optreden|dj'?s?|club\w*|techno|house|drum ?(&|and|n) ?bass|jungle|rave|hip-?hop|r&b|soul|funk|folk|metal|punk|jazz|pop|rock|singer|tour|muziek|orkest|koor)\b/i],
 ];
 
 export function evenementCategorie(tekst, hint) {
@@ -22,6 +22,12 @@ export function evenementCategorie(tekst, hint) {
   const t = String(tekst ?? '');
   for (const [cat, re] of REGELS) if (re.test(t)) return cat;
   return 'overig';
+}
+
+/** Tags als korte teksten: bronnen leveren losse woorden of objecten met een naam. */
+export function tagsVan(ruw) {
+  const lijst = Array.isArray(ruw) ? ruw : typeof ruw === 'string' ? ruw.split(',') : [];
+  return [...new Set(lijst.map((t) => String(typeof t === 'object' && t ? t.name ?? t.title ?? t.naam ?? '' : t ?? '').trim()).filter((t) => t && t.length <= 40))].slice(0, 12);
 }
 
 export function filmCategorie(tekst) {

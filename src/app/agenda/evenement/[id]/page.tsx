@@ -3,12 +3,12 @@ import Link from 'next/link';
 import { perDag, tijdVan, voorstellingenVan } from '@/lib/voorstellingen';
 import { notFound } from 'next/navigation';
 import { CategorieLabel } from '@/components/categorie-filter';
-import { DatumContext, wanneerVan } from '@/components/agenda-kaarten';
+import { AgendaKeuzeKnoppen, DatumContext, wanneerVan } from '@/components/agenda-kaarten';
 import { Icoon } from '@/components/iconen';
 import { Kop } from '@/components/kop';
 import { CATEGORIE_ICOON, CATEGORIE_NAAM } from '@/lib/agenda';
 import { wanneerEvenement } from '@/components/evenement-kaart';
-import { agenda } from '@/lib/agenda-data';
+import { agenda, agendaKeuzes } from '@/lib/agenda-data';
 import { agendaItemOpId, evenementDetail } from '@/lib/agenda-db';
 import { mapsLink } from '@/lib/agenda-links';
 import type { EvenementCategorie } from '@/lib/finance-agenda-types';
@@ -23,12 +23,13 @@ const FILM: Record<string, string> = { voorstelling: 'Film', release: 'Bioscoop'
 export default async function Evenement({ params }: { params: Promise<{ id: string }> }) {
   const { id: ruw } = await params;
   const id = decodeURIComponent(ruw).slice(0, 120);
-  await vereisGebruiker();
+  const gebruiker = await vereisGebruiker();
 
   // Uit de database (getal) of uit de voorbeeldset (tekst-id).
   const db = /^\d{1,12}$/.test(id) ? await agendaItemOpId(Number(id)) : null;
   const vb = db ? null : agenda().evenementen.find((e) => e.id === id) ?? null;
   if (!db && !vb) notFound();
+  const keuzes = db ? await agendaKeuzes(gebruiker.id) : [];
   const detail = db ? await evenementDetail(db) : null;
 
   const film = db?.hoofdcategorie === 'film';
@@ -98,6 +99,7 @@ export default async function Evenement({ params }: { params: Promise<{ id: stri
           {start && <a className="chip" href={`/agenda/evenement/${encodeURIComponent(id)}/ics`}>In je agenda zetten</a>}
           {locatie && !film && <Link className="chip" href={`/agenda/uit?locatie=${encodeURIComponent(locatie)}`}>Hele agenda van {locatie}</Link>}
         </div>
+        {db && <AgendaKeuzeKnoppen id={db.id} titel={titel} locatie={locatie} keuzes={keuzes} film={film} />}
         <p className="zacht">Bron: {db?.bron_naam ?? vb?.bron.naam}{!db ? ' · voorbeeldset' : ''}{detail ? ` · extra informatie van de website, ${wanneer(detail.at)}` : ''}.</p>
       </article>
     </main>

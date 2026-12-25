@@ -51,6 +51,12 @@ describe('agendaBeoordeel', () => {
   it('een festival verbergen terwijl de categorie aanstaat', () => {
     expect(agendaBeoordeel(fest, [{ doelSoort: 'categorie', doelId: 'festival', actie: 'volgen' }, { doelSoort: 'evenement', doelId: 'dickens', actie: 'verbergen' }]).zichtbaar).toBe(false);
   });
+  it('werkt ook voor evenementen uit de database (getal-id, zonder hoofdevenement)', () => {
+    const db = { id: 42, locatie: 'Paradiso', categorie: 'livemuziek' };
+    expect(agendaBeoordeel(db, [{ doelSoort: 'evenement', doelId: '42', actie: 'volgen' }])).toMatchObject({ zichtbaar: true, gevolgd: true });
+    expect(agendaBeoordeel(db, [{ doelSoort: 'locatie', doelId: 'Paradiso', actie: 'verbergen' }]).zichtbaar).toBe(false);
+    expect(agendaBeoordeel({ ...db, id: 43, locatie: null }, [{ doelSoort: 'evenement', doelId: '42', actie: 'verbergen' }]).zichtbaar).toBe(true);
+  });
   it('een keuze voor het hoofdevenement geldt voor onderdelen', () => {
     expect(agendaBeoordeel(ev({ id: 'optocht', hoofdevenement: 'dickens' }), [{ doelSoort: 'evenement', doelId: 'dickens', actie: 'verbergen' }]).zichtbaar).toBe(false);
   });
