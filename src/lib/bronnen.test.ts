@@ -16,6 +16,7 @@ import { bronnenAanDeBeurt, syncBron, wachtMinuten } from '../../scripts/bronnen
 import { registerSuggesties, slaAiSuggestiesOp } from '../../scripts/bronnen/suggesties.mjs';
 import { parseDatex, verkeerStatus, wegenUit } from '../../scripts/connectors/datex2.mjs';
 import { CONNECTOREN, geblokkeerd, parseIcs } from '../../scripts/connectors/index.mjs';
+import { feedStoringen } from '../../scripts/nieuws/feed-storingen.mjs';
 import { meldBeheerders } from '../../scripts/nieuws/poort.mjs';
 import { bereik, binnenStraal, inBereik } from './agenda-filter';
 
@@ -410,6 +411,18 @@ describe.skipIf(!db)('RLS', () => {
   });
 });
 
+describe.skipIf(!db)('storing in nieuwsfeeds', () => {
+  it('één gebundelde melding bij de derde mislukking, niet bij de eerste en niet opnieuw', async () => {
+    const zet = (n: number) => db!.query(`UPDATE nz_feedbronnen SET rss_fouten = $1, laatste_fout = 'HTTP 403', laatste_controle = now() WHERE id LIKE 'rss-kapot%'`, [n]);
+    await db!.query(`INSERT INTO nz_feedbronnen (id, naam, homepage, feed_url, soort, connector) VALUES ('rss-kapot-a', 'A', 'https://a.nl', 'https://a.nl/rss', 'rss', 'rss'), ('rss-kapot-b', 'B', 'https://b.nl', 'https://b.nl/rss', 'rss', 'rss')`);
+    const begin = new Date(Date.now() - 5000);
+    await zet(1); expect(await feedStoringen(db!, begin)).toBe(0);
+    await zet(3); expect(await feedStoringen(db!, begin)).toBe(2);
+    expect((await db!.query(`SELECT titel, link, aantal FROM nz_meldingen WHERE groep_sleutel = 'bron-fout:rss'`)).rows).toEqual([{ titel: '2 nieuwsbronnen werken niet', link: '/bronnen', aantal: 2 }]);
+    await zet(4); expect(await feedStoringen(db!, begin)).toBe(0);
+  });
+});
+
 describe.skipIf(!db)('bronsuggesties', () => {
   it('register: bekende bronnen die nog niet gekoppeld zijn, één per organisatie, idempotent; afgewezen blijft afgewezen', async () => {
     expect(await registerSuggesties(db!, 'evenementen')).toBeGreaterThanOrEqual(2);
@@ -421,7 +434,8 @@ describe.skipIf(!db)('bronsuggesties', () => {
     expect((await db!.query(`SELECT status FROM nz_bronsuggesties WHERE naam = 'Melkweg'`)).rows[0].status).toBe('afgewezen');
     // Een gekoppelde bron wordt niet voorgesteld.
     await ontdekEnBewaar({ naam: 'Rijkswaterstaat' }, nepNet(), (k) => /^Tijdelijke/.test(k.naam), ['agenda-verkeer']);
-    await registerSuggesties(db!, 'verkeer');
+    await db!.query(`INSERT INTO nz_bronsuggesties (inhoudtype, naam, url, waarom, herkomst, test) VALUES ('verkeer', 'Rijkswaterstaat', 'https://' || (SELECT domein FROM nz_uitgevers WHERE naam = 'Rijkswaterstaat'), '', 'register', '{}')`);
+    await registerSuggesties(db!, 'verkeer'); // een eerder voorstel verdwijnt zodra de bron gekoppeld is
     expect((await db!.query(`SELECT naam FROM nz_bronsuggesties WHERE inhoudtype = 'verkeer'`)).rows.map((r) => r.naam)).not.toContain('Rijkswaterstaat');
   });
   it('AI-voorstellen worden getest; al gekoppelde en ongeldige adressen vallen weg', async () => {

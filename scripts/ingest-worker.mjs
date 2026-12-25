@@ -14,6 +14,7 @@ import { negeren, parseFeed } from './feed-parser.mjs';
 import { slaItemsOp } from './feed-opslaan.mjs';
 import { haalAlles, haalInstrument } from './koersen-ophalen.mjs';
 import { domeinVan } from './nieuws/normaliseer.mjs';
+import { feedStoringen } from './nieuws/feed-storingen.mjs';
 import { uitgeverVoor } from './nieuws/poort.mjs';
 import { routeer } from './bronnen/routering.mjs';
 import { standaardBronnenBijwerken } from './bronnen/standaard.mjs';
@@ -127,7 +128,7 @@ let laatsteFeeds = 0;
 
 async function rondeFeeds() {
   const config = await bronnenBijwerken();
-  const ronde = await db.query(`INSERT INTO nz_ingest_rondes DEFAULT VALUES RETURNING id`);
+  const ronde = await db.query(`INSERT INTO nz_ingest_rondes DEFAULT VALUES RETURNING id, gestart_at`);
   const { rows } = await db.query(`SELECT b.* FROM nz_feedbronnen b WHERE actief AND NOT gepauzeerd AND connector = 'rss' AND (laatste_controle IS NULL OR laatste_controle < now() - make_interval(mins => least(10080, coalesce(interval_minuten, CASE WHEN (SELECT count(*) FROM nz_feeditems f WHERE f.bron=b.id AND f.gepubliceerd > now()-interval '24 hours') >= 40 THEN least(10,$1::int) WHEN laatste_succes IS NOT NULL AND NOT EXISTS (SELECT 1 FROM nz_feeditems f WHERE f.bron=b.id AND f.gepubliceerd > now()-interval '24 hours') THEN greatest(60,$1::int) ELSE $1::int END) * (2 ^ least(rss_fouten, 5))::int))) ORDER BY laatste_controle NULLS FIRST`, [MINUTEN]);
   const telling = { gelukt: 0, mislukt: 0, nieuw: 0, fouten: [] };
   for (let start=0; start<rows.length; start+=4) {
@@ -149,6 +150,7 @@ async function rondeFeeds() {
     `UPDATE nz_ingest_rondes SET klaar_at = now(), bronnen = $2, gelukt = $3, mislukt = $4, nieuw = $5, fouten = $6 WHERE id = $1`,
     [ronde.rows[0].id, rows.length, telling.gelukt, telling.mislukt, telling.nieuw, JSON.stringify(telling.fouten)],
   );
+  await feedStoringen(db, ronde.rows[0].gestart_at).catch((e) => log('feedstoringen', 'MISLUKT', e?.message ?? e));
   await db.query(`DELETE FROM nz_feeditems f WHERE gepubliceerd < now() - make_interval(days => $1) AND NOT EXISTS (SELECT 1 FROM nz_gebeurtenis_artikelen m JOIN nz_gebeurtenis_bewaard b ON b.gebeurtenis=m.gebeurtenis OR b.gebeurtenis IN (SELECT id FROM nz_gebeurtenissen WHERE samengevoegd_naar=m.gebeurtenis) WHERE m.artikel=f.id) AND NOT EXISTS(SELECT 1 FROM nz_artikel_koppelingen k JOIN nz_verhaallijnen l ON l.id=k.verhaallijn WHERE k.artikel=f.id AND k.status='actief' AND l.status='opgeslagen')`, [BEWAAR_DAGEN]);
   await ruimEngineOp(db);
   await db.query(`DELETE FROM nz_ingest_rondes WHERE gestart_at < now() - interval '14 days'`);

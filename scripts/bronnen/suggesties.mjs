@@ -25,7 +25,11 @@ export async function registerSuggesties(db, inhoudtype) {
     const feeds = (o.feeds ?? []).filter((f) => f.inhoudtype === inhoudtype);
     if (!feeds.length || !o.domein) continue;
     const gekoppeld = feeds.every((f) => al.has(domeinVan(f.config?.url ?? '')) && al.has(o.domein));
-    if (gekoppeld || al.has(o.domein)) continue;
+    if (gekoppeld || al.has(o.domein)) {
+      // Intussen toegevoegd (of standaard geworden): dan is het geen bron meer die je nog niet hebt.
+      await db.query(`DELETE FROM nz_bronsuggesties WHERE inhoudtype = $1 AND url = $2 AND herkomst = 'register' AND status = 'nieuw'`, [inhoudtype, `https://${o.domein}`]);
+      continue;
+    }
     const r = await db.query(
       `INSERT INTO nz_bronsuggesties (inhoudtype, naam, url, waarom, herkomst, test) VALUES ($1, $2, $3, $4, 'register', $5)
        ON CONFLICT (inhoudtype, url) DO NOTHING`,
