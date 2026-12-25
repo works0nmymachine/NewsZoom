@@ -4,7 +4,7 @@ Volg wat je boeit. Zie wat er verandert.
 
 NewsZoom is een concept voor een persoonlijke nieuwsapp. Je kiest zelf welke onderwerpen en verhalen in je feed komen. Bij iedere update kun je uitzoomen naar de afgelopen week, de afgelopen maanden of het hele verhaal. In Finance doe je hetzelfde voor koersbewegingen en het nieuws eromheen. In Agenda zie je geplande evenementen, reisinformatie en filmreleases die bij je voorkeuren passen. Met de Uitagenda ontdek je wat er vandaag, deze week of deze maand te doen is in een stad of land.
 
-**Status (25 december 2026):** op https://newszoom.craftstudio.work draait commit `657af73` (deploy van 2 december). Versie 0.7.0 staat op `main`, lokaal getest, nog niet uitgerold. Wat de app moet kunnen en wat klaar is: [plan van eisen](docs/PLAN_VAN_EISEN.md). Wijzigingen per versie: [CHANGELOG](CHANGELOG.md).
+**Status (25 december 2026):** op https://newszoom.craftstudio.work draait versie 0.7.0, commit `35c5082` (deploy van 25 december). Wat de app moet kunnen en wat klaar is: [plan van eisen](docs/PLAN_VAN_EISEN.md). Wijzigingen per versie: [CHANGELOG](CHANGELOG.md).
 
 ## Zo ziet het eruit
 

@@ -311,4 +311,4 @@ Elke eis uit de verzoeken, het implementatieplan en de ontwerpdocumenten is tege
 **Niet gecontroleerd**
 - AI-functies, NS, TMDB en Ticketmaster met een echte sleutel. Ticketmaster is alleen getest met een voorbeeldantwoord.
 - Android-app op een telefoon; er is geen APK gebouwd.
-- Productie: live draait `657af73`. Deze versie is niet uitgerold en de CI-workflow is niet gestart.
+- Productie: uitgerold op 25 december 2026 via **Deploy NewsZoom** ([run 51800837849](https://github.com/works0nmymachine/NewsZoom/actions/runs/51800837849)). Alle controles in die run slaagden en `/api/health` meldt commit `35c5082`. De pagina's achter de login en de feedstatus op de server zijn na de deploy niet gecontroleerd.

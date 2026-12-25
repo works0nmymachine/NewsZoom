@@ -2,7 +2,7 @@
 
 ## [0.7.0] – 25 december 2026: alle eisen nagelopen
 
-Niet uitgerold. Migraties `0033_eigen_verhalen.sql` en `0034_markten_en_edities.sql` draaien bij de deploy. Status per eis: [PLAN_VAN_EISEN](docs/PLAN_VAN_EISEN.md).
+Uitgerold op 25 december 2026 (`35c5082`), met migraties `0033_eigen_verhalen.sql` en `0034_markten_en_edities.sql`. Status per eis: [PLAN_VAN_EISEN](docs/PLAN_VAN_EISEN.md).
 
 ### Agenda
 - OV-storingen van GVB en treinen zonder sleutel (OVapi, GTFS-Realtime). De regel zegt wat er aan de hand is.

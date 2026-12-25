@@ -1,6 +1,6 @@
 # NewsZoom: projectopzet
 
-Bijgewerkt 28 november 2026. **Status: 0.1 draait op de server; 0.4.0 staat op `main`, lokaal getest, nog niet uitgerold.** Zie [BUILD_LOG](BUILD_LOG.md) en [CHANGELOG](../CHANGELOG.md).
+Bijgewerkt 25 december 2026. **Status: 0.7.0 draait op de server.** Zie [BUILD_LOG](BUILD_LOG.md) en [CHANGELOG](../CHANGELOG.md).
 
 ## Architectuur
 
