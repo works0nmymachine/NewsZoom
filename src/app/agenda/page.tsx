@@ -46,7 +46,7 @@ export default async function Bereikbaarheid({ searchParams }: { searchParams: Z
 
 async function BereikbaarheidKop({z,gebruiker}:{z:Awaited<Zoek>;gebruiker:string}) {
   const inst=await instellingenVan(gebruiker);
-  const preset=(PRESETS.find(p=>p.id===z.periode)?.id??'week') as Preset;
+  const preset=(PRESETS.find(p=>p.id===z.periode)?.id??(z.modus==='ov'?'maand':'week')) as Preset;
   const ov=z.modus==='ov';
   const weg=ov?undefined:z.weg;
   const plaats=plaatsVan(z.plaats??inst.gebied?.id);
@@ -62,7 +62,7 @@ async function BereikbaarheidInhoud({z,gebruiker}:{z:Awaited<Zoek>;gebruiker:str
   const begin=performance.now();
   const bronnenLaden=agendaBronnen('verkeer');
   const [wegen, inst] = await Promise.all([gevolgdeWegen(gebruiker), instellingenVan(gebruiker)]);
-  const preset = (PRESETS.find((p) => p.id === z.periode)?.id ?? 'week') as Preset;
+  const preset = (PRESETS.find((p) => p.id === z.periode)?.id ?? (z.modus === 'ov' ? 'maand' : 'week')) as Preset;
   const b = bereik(preset, nu, z.van, z.tot);
   const plaats = plaatsVan(z.plaats ?? inst.gebied?.id);
   const straal = Math.max(1, Math.min(300, Number(z.straal) || inst.straal_km || 25));
@@ -201,16 +201,18 @@ function VerkeerRij({ v, gevolgd, buiten }: { v: import('@/lib/agenda-db').Verke
   const plek = v.adres || v.plaats || null;
   const wat = SOORT_NAAM[v.type] ?? 'Melding';
   const richting = richtingTekst(v);
+  const ov = isOv(v);
   const tijd = v.status === 'actief'
     ? [v.start ? `sinds ${moment(v.start, nu)}` : null, v.eind ? `tot ${moment(v.eind, nu)}` : null].filter(Boolean).join(' · ')
     : v.start ? `${moment(v.start, nu)}${v.eind ? ` – ${moment(v.eind, nu)}` : ''}` : 'tijd onbekend';
   return (
     <li className={`verkeer-rij status-${v.status} ernst-${v.ernst}`}>
       <Link prefetch={false} href={`/agenda/verkeer/${v.id}`}>
-        <span className="verkeer-rij-wegen">{wegenV.length ? wegenV.map((w) => <span key={w} className={`weg${gevolgd.includes(w) ? ' weg-gevolgd' : ''}`}>{w}</span>) : <span className="weg weg-geen" aria-hidden="true">•</span>}</span>
+        <span className="verkeer-rij-wegen">{wegenV.length ? wegenV.map((w) => <span key={w} className={`weg${gevolgd.includes(w) ? ' weg-gevolgd' : ''}`}>{w}</span>) : ov ? <span className="weg">{wat}</span> : <span className="weg weg-geen" aria-hidden="true">•</span>}</span>
         <span className="verkeer-rij-tekst">
-          <strong>{wat}{v.ernst === 'hoog' && !/afsluiting/i.test(wat) ? ' · dicht' : ''}</strong>{plek ? <span className="zacht"> · {plek}</span> : null}
-          {richting && <span className="verkeer-richting">{v.koers != null && v.richting !== 'beide' ? <span className="pijl" style={{ transform: `rotate(${Math.round(v.koers)}deg)` }} aria-hidden="true">↑</span> : <span className="pijl" aria-hidden="true">⇅</span>}{richting}</span>}
+          {ov ? <strong>{v.titel}</strong> : <strong>{wat}{v.ernst === 'hoog' && !/afsluiting/i.test(wat) ? ' · dicht' : ''}</strong>}{!ov && plek ? <span className="zacht"> · {plek}</span> : null}
+          {ov && v.beschrijving && <span className="zacht verkeer-rij-uitleg">{v.beschrijving}</span>}
+          {!ov && richting && <span className="verkeer-richting">{v.koers != null && v.richting !== 'beide' ? <span className="pijl" style={{ transform: `rotate(${Math.round(v.koers)}deg)` }} aria-hidden="true">↑</span> : <span className="pijl" aria-hidden="true">{richting === 'beide richtingen' ? '⇅' : '→'}</span>}{richting}</span>}
           <span className="verkeer-rij-tijd">{tijd}{buiten ? ' · buiten je gebied' : ''}{(v.meldingen ?? 1) > 1 ? ` · ${v.meldingen} meldingen` : ''}</span>
         </span>
       </Link>

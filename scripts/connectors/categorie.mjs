@@ -32,7 +32,8 @@ export function filmCategorie(tekst) {
 }
 
 export function familievriendelijk(tekst) {
-  return /\b(kinder\w*|kids|familie\w*|gezin|jeugd|alle leeftijden)\b/i.test(String(tekst ?? '')) || null;
+  // "Een familie in Taipei" is een verhaal over een familie, geen film voor het gezin.
+  return /\b(kinder(voorstelling|film|theater|workshop|activiteit|concert|feest|editie|middag|dag)\w*|voor (de )?kinderen|(met|en) (de )?kinderen|kids|familie(voorstelling|film|dag|concert|programma|activiteit|show)\w*|(hele|met de|voor de) familie|familievriendelijk|family[- ]friendly|for (kids|children|the whole family)|(hele|voor het|met het) gezin|jong en oud|alle leeftijden|all ages|peuters?|kleuters?|jeugd(voorstelling|theater|film)\w*|\d{1,2}\+? ?(t\/m|-) ?\d{1,2} jaar)\b/i.test(String(tekst ?? '')) || null;
 }
 
 /**
@@ -42,6 +43,6 @@ export function familievriendelijk(tekst) {
 export function binnenBuiten({ titel = '', beschrijving = '', locatie = '', categorie = '' }) {
   const t = `${titel} ${beschrijving} ${locatie}`;
   if (/\b(openlucht\w*|open air|outdoor|buitenpodium|in het park|vondelpark|westerpark|strand|straatfeest|braderie|optocht|intocht|wandeling|walking tour|stadswandeling|fietstocht|vlooienmarkt|kerstmarkt)\b/i.test(t)) return false;
-  if (/\b(indoor|overdekt|zaal|theater|museum|galerie|studio|hal|kerk|club|poppodium|bibliotheek|bioscoop)\b/i.test(t) || categorie === 'expositie' || categorie === 'theater') return true;
+  if (/\b(indoor|overdekt|melkweg|paradiso|rai amsterdam|concertgebouw|ziggo dome|afas live|carré|muziekgebouw|bimhuis|podium moza[iï]ek|zaal|theater|museum|galerie|studio|hal|kerk|club|poppodium|bibliotheek|bioscoop)\b/i.test(t) || categorie === 'expositie' || categorie === 'theater') return true;
   return null;
 }

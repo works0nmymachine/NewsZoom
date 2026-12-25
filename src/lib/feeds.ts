@@ -58,6 +58,41 @@ async function verhalenAangepast(bron: Samengevoegd): Promise<Samengevoegd> {
   return aangepast.waarde;
 }
 
+/** Alle verhalen met bewerkingen en eigen verhalen, zonder de feedberichten te laden. */
+export const verhalenNu = async () => (await verhalenAangepast(inhoud())).verhalen;
+
+/**
+ * Oudere berichten bij een verhaal (vóór de laatste 7 dagen, zolang ze bewaard zijn), met dezelfde trefwoordregel
+ * als het label. De database zoekt grof op één woord per groep; koppelVerhaal beslist.
+ */
+export async function eerderBijVerhaal(id: string, maximaal = 60): Promise<{ id: string; titel: string; uitgever: string; gepubliceerd: string }[]> {
+  const verhalen = await verhalenNu();
+  const koppelbaar = [...verhalen.values()].filter((v) => v.koppel?.length);
+  const groepen = verhalen.get(id)?.koppel ?? [];
+  if (!groepen.length) return [];
+  // Klinkers als jokerteken: "Oekraine" vindt zo ook "Oekraïne". Grof, want koppelVerhaal beslist hierna.
+  const zoek = [...new Set(groepen.map((g) => [...g].sort((a, b) => b.length - a.length)[0].replace(/\$$/, '')))]
+    .map((t) => `%${zonderAccenten(t).replace(/[\\%]/g, '\\$&').replace(/[aeiouy]/gi, '_')}%`);
+  const { rows } = await pool().query(
+    `SELECT f.id, f.titel, coalesce(f.samenvatting, '') AS samenvatting, f.gepubliceerd, u.naam AS uitgever FROM nz_feeditems f
+     JOIN nz_feedbronnen b ON b.id = f.bron AND b.actief
+     JOIN nz_uitgevers u ON u.id = f.uitgever_id AND u.status = 'goedgekeurd'
+     WHERE f.gepubliceerd <= now() - interval '7 days' AND f.syndicatie_van IS NULL AND (f.titel ILIKE ANY($1::text[]) OR f.samenvatting ILIKE ANY($1::text[]))
+     ORDER BY f.gepubliceerd DESC LIMIT 1500`, [zoek],
+  ).catch(() => ({ rows: [] }));
+  const gezien = new Set<string>();
+  const uit = [];
+  for (const r of rows) {
+    const titel = ontsleutel(r.titel);
+    const k = zonderAccenten(titel).toLowerCase();
+    if (gezien.has(k) || koppelVerhaal({ titel, samenvatting: ontsleutel(r.samenvatting) }, koppelbaar) !== id) continue;
+    gezien.add(k);
+    uit.push({ id: `feed-${r.id}`, titel, uitgever: r.uitgever as string, gepubliceerd: new Date(r.gepubliceerd).toISOString() });
+    if (uit.length >= maximaal) break;
+  }
+  return uit;
+}
+
 type Rij = {
   id: string; bron: string | null; url: string; titel: string; samenvatting: string; gepubliceerd: Date; opgehaald_at: Date; afbeelding: string | null;
   categorieen: string[] | null; taal: string | null; land: string | null; syndicatie_van: string | null; uitgever_id: string; uitgever_naam: string;

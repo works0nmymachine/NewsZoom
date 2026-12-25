@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { padUit } from '@/lib/kruimels';
+import { eerderBijVerhaal } from '@/lib/feeds';
+import { metPad, padUit } from '@/lib/kruimels';
 import { notFound } from 'next/navigation';
 import { AutoAchtergrondStatus } from '@/components/auto-achtergrond';
 import { BerichtKaart } from '@/components/bericht-kaart';
@@ -62,6 +63,7 @@ export default async function VerhaalPagina({ params, searchParams }: { params: 
   const dossierDatum = berichten.find((b) => b.herkomst === 'voorbeeldset')?.gepubliceerd;
   const nu = new Date();
   const verhaalKaarten = kaarten(berichten, regels, nu, { breed: true, perVerhaal: false }).sort((a, b) => b.nieuwst.localeCompare(a.nieuwst));
+  const eerder = await eerderBijVerhaal(id);
   const getoond = z.alle ? verhaalKaarten : verhaalKaarten.slice(0, 15);
   const nieuwereFeed = berichten.filter((b) => b.herkomst === 'feed' && (!dossierDatum || b.gepubliceerd > dossierDatum));
   const actueel = geopend ?? berichten[0];
@@ -70,6 +72,8 @@ export default async function VerhaalPagina({ params, searchParams }: { params: 
   const lijn = (await pool().query(`SELECT id, status FROM nz_verhaallijnen WHERE gebruiker = $1 AND verhaal_ref = $2`, [gebruiker.id, id]).catch(() => ({ rows: [] }))).rows[0];
   const dossierSleutel = verhaal.dossier ? `verhaal:${id}` : lijn ? `verhaallijn:${lijn.id}` : null;
   const impact = actueel && dossierSleutel ? await impactVan(actueel.id, dossierSleutel) : null;
+
+  const padHier = [...(padUit(z.k).length ? padUit(z.k) : [{ naam: 'Vandaag', href: '/' }]), { naam: verhaal.titel, href: `/verhaal/${encodeURIComponent(id)}` }];
 
   return (
     <main className="pagina">
@@ -161,14 +165,21 @@ export default async function VerhaalPagina({ params, searchParams }: { params: 
       )}
 
       <section className="sectie" id="alle">
-        <h2>Artikelen <span className="zacht" style={{ fontWeight: 400 }}>({berichten.length}{nieuwereFeed.length ? `, ${nieuwereFeed.length} na het dossier` : ''})</span></h2>
+        <h2>Artikelen <span className="zacht" style={{ fontWeight: 400 }}>({berichten.length}{dossierDatum && nieuwereFeed.length ? `, ${nieuwereFeed.length} na het dossier` : ''})</span></h2>
         {perDag(getoond, nu).map((d) => (
           <div key={d.dag}>
             <h3 className="dag-kop">{d.naam}</h3>
-            {d.kaarten.map((k) => <BerichtKaart key={k.item.id} item={k.item} ook={k.ook} b={k.b} inhoud={inhoud} regels={regels} toonVerhaal={false} nieuwSinds={vorigBezoek} pad={[...(padUit(z.k).length ? padUit(z.k) : [{ naam: 'Vandaag', href: '/' }]), { naam: verhaal.titel, href: `/verhaal/${encodeURIComponent(id)}` }]} />)}
+            {d.kaarten.map((k) => <BerichtKaart key={k.item.id} item={k.item} ook={k.ook} b={k.b} inhoud={inhoud} regels={regels} toonVerhaal={false} nieuwSinds={vorigBezoek} pad={padHier} />)}
           </div>
         ))}
         {verhaalKaarten.length > getoond.length && <p><Link className="knop" scroll={false} href={`${basis}alle=1#alle`}>Meer tonen ({verhaalKaarten.length - getoond.length})</Link></p>}
+        {berichten.length === 0 && <p className="leeg">Geen berichten van de afgelopen week.</p>}
+        {eerder.length > 0 && (
+          <details className="blok" open={berichten.length === 0}>
+            <summary><strong>Eerder ({eerder.length}{eerder.length === 60 ? '+' : ''})</strong> <span className="zacht">ouder dan een week</span></summary>
+            <ul className="tijdlijn">{eerder.map((b) => <li key={b.id}><Link href={metPad(`/bericht/${b.id}`, padHier)}>{b.titel}</Link> <span className="zacht">{b.uitgever} · {datumKort(b.gepubliceerd)}</span></li>)}</ul>
+          </details>
+        )}
       </section>
     </main>
   );

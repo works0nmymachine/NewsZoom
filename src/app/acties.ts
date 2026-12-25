@@ -4,6 +4,7 @@ import { refresh, revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { pool } from '@/lib/db';
+import { verhalenNu } from '@/lib/feeds';
 import type { Actie, DoelSoort } from '@/lib/filters';
 import { GEBIEDEN } from '@/lib/gebieden';
 import { inhoud } from '@/lib/inhoud';
@@ -32,7 +33,7 @@ export async function regelWijzigen(soort: DoelSoort, id: string, actie: Actie |
 
   let suggestie: RegelUitkomst['suggestie'];
   if (soort === 'verhaal' && (actie === 'minder' || actie === 'verbergen')) {
-    const verhalen = inhoud().verhalen;
+    const verhalen = await verhalenNu();
     const negatief = [...regels.filter((r) => !(r.doelSoort === 'verhaal' && r.doelId === id)), { doelSoort: 'verhaal', doelId: id, actie }]
       .filter((r) => r.doelSoort === 'verhaal' && (r.actie === 'minder' || r.actie === 'verbergen'));
     const telling = new Map<string, number>();
@@ -44,7 +45,7 @@ export async function regelWijzigen(soort: DoelSoort, id: string, actie: Actie |
   }
   // Volgen van een verhaal: ook een verhaallijn (afbakening en levend dossier). Ontvolgen haalt hem weg.
   if (soort === 'verhaal' && actie === 'meer') {
-    const v = inhoud().verhalen.get(id);
+    const v = (await verhalenNu()).get(id);
     if (v) {
       const { maakVerhaallijn } = await import('@/lib/verhaallijnen');
       await maakVerhaallijn(g.id, { titel: v.titel, ref: id, trefwoorden: [...new Set((v.koppel ?? []).flat())] });

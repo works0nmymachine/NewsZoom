@@ -12,7 +12,7 @@ const GEVOLG = /\b(dicht|afgesloten|afsluiting|gestremd|versperd|minder rijstrok
 
 /** @returns {{ werk: string, gevolgen: string[], uitleg: string[] }} */
 export function toelichtingVan(beschrijving) {
-  const delen = zonderContact(beschrijving).split(' · ').map((d) => d.trim()).filter((d) => d && !INTERN.test(d));
+  const delen = zonderContact(beschrijving).split(' · ').map((d) => d.trim()).filter((d) => d && !INTERN.test(d)).map((d) => d.replace(/^(beperking|omleiding)\s*[A-Z0-9]{0,3}\s*:\s*/i, (_, w) => (/^o/i.test(w) ? 'Omleiding: ' : '')));
   const uniek = delen.filter((d, n) => delen.indexOf(d) === n);
   const eerste = uniek.shift() ?? '';
   // Vergunningnummers "(634165)" en projectcodes zeggen de weggebruiker niets.

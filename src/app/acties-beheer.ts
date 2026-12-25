@@ -259,13 +259,44 @@ export async function meldingenGelezen(form: FormData) {
 
 // ---------- Verhalen (voorbeeldset) ----------
 
-/** Een verhaal uit de voorbeeldset bewerken: naam, omschrijving, onderwerpen, reikwijdte en trefwoorden. Expliciet. */
+/** Een eigen verhaal maken: naam plus minstens één trefwoordregel. Het label verschijnt direct bij passende berichten. */
+export async function verhaalMaken(form: FormData) {
+  const g = await vereisBeheerder();
+  const { inhoud } = await import('@/lib/inhoud');
+  const { leesTrefwoorden } = await import('@/lib/verhalen-beheer');
+  const { verhaalId } = await import('@/lib/verhaal-voorstellen');
+  const titel = String(form.get('titel') ?? '').trim().replace(/\s+/g, ' ').slice(0, 200);
+  const ruw = String(form.get('trefwoorden') ?? '').slice(0, 3000);
+  const koppel = leesTrefwoorden(ruw);
+  const terug = (fout: string) => redirect(`/verhalen/nieuw?fout=${fout}&termen=${encodeURIComponent(ruw.slice(0, 500))}`);
+  if (!titel) terug('titel');
+  if (!koppel.length) terug('trefwoorden');
+  const onderwerpen = form.getAll('onderwerp').map(String).filter((o) => inhoud().onderwerpen.has(o)).slice(0, 6);
+  const reikwijdte = ['nederland', 'wereld', 'lokaal'].includes(String(form.get('reikwijdte'))) ? String(form.get('reikwijdte')) : 'nederland';
+  const omschrijving = String(form.get('omschrijving') ?? '').trim().slice(0, 1000);
+  const basis = verhaalId(titel);
+  let id = '';
+  for (let n = 1; !id && n <= 50; n++) {
+    const r = await pool().query(
+      `INSERT INTO nz_verhaal_aanpassingen (verhaal, eigen, titel, laatste_ontwikkeling, onderwerpen, reikwijdte, koppel, gewijzigd_door)
+       VALUES ($1, true, $2, $3, $4, $5, $6, $7) ON CONFLICT (verhaal) DO NOTHING RETURNING verhaal`,
+      [n === 1 ? basis : `${basis}-${n}`, titel, omschrijving, onderwerpen, reikwijdte, JSON.stringify(koppel), g.id],
+    );
+    id = r.rows[0]?.verhaal ?? '';
+  }
+  if (!id) throw new Error('Kon geen verhaal maken');
+  revalidatePath('/', 'layout');
+  redirect(`/verhalen/${encodeURIComponent(id)}?gemaakt=1`);
+}
+
+/** Een verhaal bewerken: naam, omschrijving, onderwerpen, reikwijdte en trefwoorden. Expliciet. */
 export async function verhaalAanpassen(form: FormData) {
   const g = await vereisBeheerder();
   const { inhoud } = await import('@/lib/inhoud');
   const { leesTrefwoorden } = await import('@/lib/verhalen-beheer');
   const id = String(form.get('id'));
-  const origineel = inhoud().verhalen.get(id);
+  const { verhalenNu } = await import('@/lib/feeds');
+  const origineel = (await verhalenNu()).get(id) ?? inhoud().verhalen.get(id);
   if (!origineel) throw new Error('Onbekend verhaal');
   const titel = String(form.get('titel') ?? '').trim().slice(0, 200);
   if (!titel) redirect(`/verhalen/${encodeURIComponent(id)}?fout=titel`);
@@ -299,7 +330,7 @@ export async function verhaalBeheer(form: FormData) {
   } else if (wat === 'herstel') {
     await pool().query(`UPDATE nz_verhaal_aanpassingen SET verwijderd = false, gewijzigd_door = $2, gewijzigd_at = now() WHERE verhaal = $1`, [id, g.id]);
   } else if (wat === 'origineel') {
-    await pool().query(`DELETE FROM nz_verhaal_aanpassingen WHERE verhaal = $1`, [id]);
+    await pool().query(`DELETE FROM nz_verhaal_aanpassingen WHERE verhaal = $1 AND NOT eigen`, [id]);
   } else throw new Error('Ongeldige actie');
   revalidatePath('/', 'layout');
   redirect(wat === 'verwijder' ? `/verhalen?verwijderd=${encodeURIComponent(id)}` : `/verhalen/${encodeURIComponent(id)}?${wat}=1`);

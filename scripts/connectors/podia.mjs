@@ -6,6 +6,9 @@ import { evenementCategorie } from './categorie.mjs';
 const lijst = (x) => (x == null || x === '' ? [] : [].concat(x));
 const ontHtml = (s) => String(s ?? '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 
+/** Inkorten op een zinseinde. */
+const heleZinnen = (t, max) => { if (t.length <= max) return t; const k = t.slice(0, max); const n = Math.max(k.lastIndexOf('. '), k.lastIndexOf('! '), k.lastIndexOf('? ')); return n > max / 3 ? k.slice(0, n + 1) : `${k.trimEnd()}…`; };
+
 /** Lokale tijd in Amsterdam ("2027-02-10", "21:00") → ISO in UTC, ook rond zomer- en wintertijd. */
 export function amsterdamIso(dag, tijd) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dag)) || !/^\d{1,2}:\d{2}$/.test(String(tijd))) return null;
@@ -27,7 +30,7 @@ export function filmsUitLab111(xml, nu = new Date()) {
     if (!titel || !voorstellingen.length) return [];
     const special = /\b(festival|imagine|special|marathon|Q&A|inleiding|sneak|premi[eè]re)\b/i.test(`${titel} ${ontHtml(f.movie_tags)}`);
     return [{
-      soort: 'film', extern_id: `lab111:${f.id}`, titel, beschrijving: ontHtml(f.starring).slice(0, 900), start: voorstellingen[0].start, eind: null, hele_dag: false,
+      soort: 'film', extern_id: `lab111:${f.id}`, titel, beschrijving: heleZinnen(ontHtml(f.starring), 900), start: voorstellingen[0].start, eind: null, hele_dag: false,
       locatie: 'LAB111', plaats: 'Amsterdam', lat: 52.3653, lon: 4.8637, url: String(f.permalink ?? 'https://www.lab111.nl/'), prijs: null, gratis: null, status: 'gepland',
       categorie: special ? 'speciale-vertoning' : 'voorstelling',
       extra: { genre: ontHtml(f.genre).split(',').map((g) => g.trim()).filter(Boolean).slice(0, 4), regie: ontHtml(f.director).slice(0, 100) || undefined, duur: ontHtml(f.length) || undefined, voorstellingen },

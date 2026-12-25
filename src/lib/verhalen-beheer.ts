@@ -1,10 +1,11 @@
 import type { Samengevoegd } from './inhoud';
 import type { Verhaal } from './inhoud-types';
 
-/** Een aanpassing op een verhaal uit de voorbeeldset (tabel nz_verhaal_aanpassingen). Velden null = origineel. */
+/** Een aanpassing op een verhaal uit de voorbeeldset, of een eigen verhaal (tabel nz_verhaal_aanpassingen). Velden null = origineel. */
 export type Aanpassing = {
   verhaal: string; verwijderd: boolean; titel: string | null; laatste_ontwikkeling: string | null;
   onderwerpen: string[] | null; reikwijdte: Verhaal['reikwijdte'] | null; koppel: string[][] | null; gewijzigd_at: Date | string;
+  eigen?: boolean; // door een beheerder zelf gemaakt, dus zonder origineel in de voorbeeldset
 };
 
 /**
@@ -16,6 +17,10 @@ export function pasAanpassingenToe(basis: Samengevoegd, rijen: Aanpassing[]): Sa
   const verhalen = new Map(basis.verhalen);
   const weg = new Set<string>();
   for (const a of rijen) {
+    if (a.eigen) {
+      if (!a.verwijderd && a.titel) verhalen.set(a.verhaal, { id: a.verhaal, titel: a.titel, onderwerpen: a.onderwerpen ?? [], reikwijdte: a.reikwijdte ?? 'nederland', koppel: a.koppel ?? [], laatsteOntwikkeling: a.laatste_ontwikkeling ?? '' });
+      continue;
+    }
     const v = verhalen.get(a.verhaal);
     if (!v) continue;
     if (a.verwijderd) { verhalen.delete(a.verhaal); weg.add(a.verhaal); continue; }

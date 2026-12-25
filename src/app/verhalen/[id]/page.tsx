@@ -7,29 +7,32 @@ import { pool } from '@/lib/db';
 import { inhoudMetFeeds } from '@/lib/feeds';
 import { inhoud } from '@/lib/inhoud';
 import { vereisGebruiker } from '@/lib/sessie';
-import { schrijfTrefwoorden } from '@/lib/verhalen-beheer';
+import { VerhaalVelden } from '@/components/verhaal-velden';
+import { pasAanpassingenToe } from '@/lib/verhalen-beheer';
 import { wanneerKort } from '@/lib/weergave';
 
 export const metadata = { title: 'Verhaal bewerken · NewsZoom' };
 
 /** Eén verhaal bekijken en bewerken: naam, omschrijving, onderwerpen, Nederland/Wereld/Lokaal en trefwoorden. */
-export default async function VerhaalBewerken({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ opgeslagen?: string; fout?: string; herstel?: string; origineel?: string }> }) {
+export default async function VerhaalBewerken({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ opgeslagen?: string; gemaakt?: string; fout?: string; herstel?: string; origineel?: string }> }) {
   const [{ id: ruw }, z] = await Promise.all([params, searchParams]);
   const id = decodeURIComponent(ruw);
   const g = await vereisGebruiker();
   const beheerder = g.rol === 'beheerder';
-  const orig = inhoud().verhalen.get(id);
-  if (!orig) notFound();
   const i = await inhoudMetFeeds();
   const v = i.verhalen.get(id);
-  const aanpassing = (await pool().query(`SELECT verwijderd, gewijzigd_at FROM nz_verhaal_aanpassingen WHERE verhaal = $1`, [id]).catch(() => ({ rows: [] }))).rows[0];
-  const huidig = v ?? orig;
+  const aanpassing = (await pool().query(`SELECT * FROM nz_verhaal_aanpassingen WHERE verhaal = $1`, [id]).catch(() => ({ rows: [] }))).rows[0];
+  const eigen = !!aanpassing?.eigen;
+  // Een verwijderd eigen verhaal staat nergens meer in de lijst; hier nog wel, zodat herstellen kan.
+  const huidig = v ?? inhoud().verhalen.get(id) ?? (eigen ? pasAanpassingenToe(inhoud(), [{ ...aanpassing, verwijderd: false }]).verhalen.get(id) : undefined);
+  if (!huidig) notFound();
   const berichten = i.items.filter((x) => x.verhaal === id && x.herkomst === 'feed').sort((a, b) => b.gepubliceerd.localeCompare(a.gepubliceerd)).slice(0, 8);
   const onderwerpen = [...i.onderwerpen.values()].sort((a, b) => a.naam.localeCompare(b.naam));
   return (
     <main className="pagina">
-      <Kop titel={huidig.titel} sub={aanpassing?.verwijderd ? 'Verwijderd' : aanpassing ? 'Bewerkt' : 'Origineel uit de voorbeeldset'} pad={[{ naam: 'Mijn Nieuws', href: '/mijn-nieuws' }, { naam: 'Verhalen', href: '/verhalen' }]} />
+      <Kop titel={huidig.titel} sub={aanpassing?.verwijderd ? 'Verwijderd' : eigen ? 'Zelf gemaakt' : aanpassing ? 'Bewerkt' : 'Origineel uit de voorbeeldset'} pad={[{ naam: 'Mijn Nieuws', href: '/mijn-nieuws' }, { naam: 'Verhalen', href: '/verhalen' }]} />
       {z.opgeslagen && <p className="gelukt" role="status">Opgeslagen. Nieuwe en bestaande berichten krijgen het label volgens de nieuwe trefwoorden.</p>}
+      {z.gemaakt && <p className="gelukt" role="status">Verhaal gemaakt. Berichten die passen krijgen het label meteen. Volgen doe je op de verhaalpagina.</p>}
       {z.herstel && <p className="gelukt" role="status">Hersteld.</p>}
       {z.origineel && <p className="gelukt" role="status">Teruggezet naar het origineel.</p>}
       {z.fout === 'titel' && <p className="fout">Geef het verhaal een naam.</p>}
@@ -48,18 +51,7 @@ export default async function VerhaalBewerken({ params, searchParams }: { params
       {beheerder ? (
         <BewaarFormulier action={verhaalAanpassen} className="formulier sectie">
           <input type="hidden" name="id" value={id} />
-          <label>Naam<input name="titel" required maxLength={200} defaultValue={huidig.titel} /></label>
-          <label>Omschrijving (laatste ontwikkeling)<textarea name="omschrijving" rows={3} maxLength={1000} defaultValue={huidig.laatsteOntwikkeling} /></label>
-          <fieldset className="filtergroep"><legend>Waar</legend><div className="keuzes">
-            {[['nederland', 'Nederland'], ['wereld', 'Wereld'], ['lokaal', 'Lokaal']].map(([k, n]) => <label key={k} className="keuze"><input type="radio" name="reikwijdte" value={k} defaultChecked={huidig.reikwijdte === k} /><span>{n}</span></label>)}
-          </div></fieldset>
-          <fieldset className="filtergroep"><legend>Onderwerpen</legend><div className="keuzes">
-            {onderwerpen.map((o) => <label key={o.id} className="keuze"><input type="checkbox" name="onderwerp" value={o.id} defaultChecked={huidig.onderwerpen.includes(o.id)} /><span>{o.naam}</span></label>)}
-          </div></fieldset>
-          <label>Trefwoorden
-            <textarea name="trefwoorden" rows={6} defaultValue={schrijfTrefwoorden(huidig.koppel)} />
-          </label>
-          <p className="zacht">Eén regel per combinatie. Een bericht krijgt het label als alle woorden van één regel erin staan: een los woord moet in de kop staan, een combinatie van twee of meer woorden mag ook in de inleiding staan. Voorbeeld: <code>Oekraïne</code> of <code>Poetin, vredesplan</code>. Leeg = geen nieuwe berichten meer koppelen.</p>
+          <VerhaalVelden v={{ titel: huidig.titel, omschrijving: huidig.laatsteOntwikkeling, reikwijdte: huidig.reikwijdte, onderwerpen: huidig.onderwerpen, koppel: huidig.koppel ?? [] }} onderwerpen={onderwerpen} />
         </BewaarFormulier>
       ) : (
         <p className="zacht">Alleen een beheerder kan verhalen bewerken. Wil je dit verhaal niet zien? Kies ⋯ → Niet interessant bij een bericht.</p>
@@ -68,7 +60,7 @@ export default async function VerhaalBewerken({ params, searchParams }: { params
       {beheerder && (
         <div className="knoppenrij sectie">
           {!aanpassing?.verwijderd && <form action={verhaalBeheer}><input type="hidden" name="id" value={id} /><input type="hidden" name="wat" value="verwijder" /><button className="knop knop-klein knop-zacht">Verhaal verwijderen</button></form>}
-          {aanpassing && !aanpassing.verwijderd && <form action={verhaalBeheer}><input type="hidden" name="id" value={id} /><input type="hidden" name="wat" value="origineel" /><button className="chip chip-zacht">Terug naar origineel</button></form>}
+          {aanpassing && !eigen && !aanpassing.verwijderd && <form action={verhaalBeheer}><input type="hidden" name="id" value={id} /><input type="hidden" name="wat" value="origineel" /><button className="chip chip-zacht">Terug naar origineel</button></form>}
         </div>
       )}
     </main>

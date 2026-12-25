@@ -56,7 +56,7 @@ export default async function VerkeerMelding({ params }: { params: Promise<{ id:
           {(!isOv(v) || v.adres || v.plaats) && <div><dt>{isOv(v) ? 'Plaats' : 'Straat en plaats'}</dt><dd>{v.adres || v.plaats || 'Onbekend'}</dd></div>}
           {!isOv(v) && <div><dt>Richting</dt><dd>{richtingTekst(v) ?? 'Niet opgegeven door de wegbeheerder'}</dd></div>}
           {v.beheerder && <div><dt>{isOv(v)?'Vervoerder':'Wegbeheerder'}</dt><dd>{v.beheerder}</dd></div>}
-          <div><dt>Hinder</dt><dd>{v.ernst === 'hoog' ? isOv(v) ? 'Groot' : 'Groot (volledig dicht)' : v.ernst === 'middel' ? 'Middel' : 'Beperkt'}</dd></div>
+          <div><dt>Hinder</dt><dd>{v.ernst === 'hoog' ? 'Groot' : v.ernst === 'middel' ? 'Middel' : 'Beperkt'}</dd></div>
         </dl>
 
         {plek && <>
