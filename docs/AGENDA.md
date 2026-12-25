@@ -1,5 +1,12 @@
 # Agenda
 
+**Stand (december 2026).** Agenda heeft twee delen: **Bereikbaarheid** en **Uitgaan** (met Films daarin). Alles draait op echte bronnen. Wat klaar is staat in het [plan van eisen](PLAN_VAN_EISEN.md#6-agenda-bereikbaarheid); de tekst hieronder is het ontwerp.
+
+- **Bereikbaarheid:** wegen in de buurt of OV, met de tabs Nu, Gepland en Voorbij. Een regel toont weg, plek, richting en periode; een tik opent het detail met kaart. OV toont standaard een maand, omdat werkzaamheden ver vooruit bekend zijn.
+- **Uitgaan:** eerst een categorie of podium, dan lijst of kaart. Filters: periode, plek of heel Nederland, prijs, binnen of buiten, gezin, genre en tekst.
+- **Volgen en verbergen:** per evenement, film en podium, via ⋯ op de kaart of op de detailpagina. Gevolgd krijgt een eigen tegel. Op de detailpagina kan een keuze ook gelden voor alle edities; dat gaat op titel, zonder jaartal of editienummer. Terugdraaien kan in Mijn filters → Agenda.
+- **Films:** voorstellingstijden alleen als de bron ze levert. LAB111 doet dat, Pathé niet.
+
 In Agenda ziet de gebruiker wat er binnenkort gebeurt en welke actuele verstoringen vandaag relevant zijn. Denk aan demonstraties, treinuitval, wegwerkzaamheden, festivals, open dagen en films die uitkomen.
 
 ## Weergave
@@ -69,4 +76,4 @@ Bij een volgende zoekronde:
 
 ## Open vragen
 
-Welke bronnen leveren betrouwbare evenementendata, actuele verkeersinformatie en filmreleasekalenders? Hoe actueel moeten verstoringen zijn?
+- Een officiële feed of afspraak met Melkweg, Paradiso en Uitkrant ontbreekt.

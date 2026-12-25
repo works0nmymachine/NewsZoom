@@ -46,7 +46,7 @@ Houd de huidige (`/srv/newszoom/app/.env`) en de vorige tag.
 ## Na de eerste release
 
 - Inloggen: open https://newszoom.craftstudio.work en log in met je craftstudio-account.
-- Ingest controleren (als root): `newszoom-stack logs` toont per bron `{"nieuw":…}` of een fout. In de app: Ontdekken → Lokaal → Bronnen in dit gebied.
+- Ingest controleren (als root): `newszoom-stack logs` toont per bron `{"nieuw":…}` of een fout. In de app: Menu → Bronnen.
 - Instelbaar in `.env.newszoom` (optioneel): `NZ_INGEST_MINUTEN` (standaard 20), `NZ_KOERS_UREN` (6), `NZ_BEWAAR_DAGEN` (60), `NZ_USER_AGENT`. Na wijzigen: `newszoom-stack up`.
 - Nieuwe feed toevoegen: in de app via **Menu → Bronnen** (per doel, met Bron toevoegen), of vast in `data/feeds.json` (committen en deployen). Zie [BRONNEN](BRONNEN.md).
 - Na een release: open **Menu → Bronnen** en controleer dat de feeds werken en de laatste ophaalronde recent is.
@@ -71,7 +71,7 @@ docker exec newszoom-app-1 node -e "const {Client}=require('pg');const c=new Cli
 - De worker haalt nu ook grote NDW-bestanden op (planning ~15 MB gzip). `docker-compose.yml` geeft de ingest-container 512 MB (`NODE_OPTIONS=--max-old-space-size=384`); lokaal gemeten piek ~360 MB.
 - Na de deploy, als beheerder: **Menu → Bronnen → Bron toevoegen** → "Rijkswaterstaat" → kies de koppelingen (bijvoorbeeld afsluitingen en planning) met bestemming Agenda → Bereikbaarheid (en eventueel Vandaag → Lokaal) → vink *uitgever direct goedkeuren* aan → Opslaan. Doe hetzelfde voor Melkweg (Uitgaan) en Pathé Tuschinski (Films). Zonder bronnen tonen de agenda-schermen de voorbeeldset met een melding.
 - **Menu → AI Control Center → Modellen → Beschikbare modellen ophalen** controleert welke modellen de providers aanbieden (vraagt de API-keys). Vul ontbrekende prijzen in met bron.
-- Optioneel: `NS_API_KEY` en `TMDB_API_KEY` ([SERVER_SETUP §5.1](SERVER_SETUP.md#51-geheimen)).
+- Optioneel: `NS_API_KEY`, `TMDB_API_KEY` en `TICKETMASTER_API_KEY` ([SERVER_SETUP §5.1](SERVER_SETUP.md#51-geheimen)).
 
 
 ## Geplande samenvattingen (vanaf migratie 0020)

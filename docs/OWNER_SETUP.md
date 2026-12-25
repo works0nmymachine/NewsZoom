@@ -87,3 +87,17 @@ Pas nodig als de webapp draait.
 
 - **Android:** een eigen ondertekensleutel, als repository-secrets `ANDROID_KEYSTORE_BASE64` en `ANDROID_KEYSTORE_PASSWORD`. Bewaar de sleutel ook in je wachtwoordmanager: met een andere sleutel kun je de geïnstalleerde app niet bijwerken. Het maken van de sleutel gaat zoals in helpout `docs/ANDROID.md`, met alias `newszoom`.
 - **iPhone (optioneel):** een Mac met Xcode en een Apple Developer-account ($99 per jaar).
+
+## Sleutels en beheerder
+
+Deze regels staan alleen in `/srv/newszoom/app/.env.newszoom` op de server, nooit in de repository of een chat. Na een wijziging pakt de app ze op bij de volgende deploy.
+
+| Variabele | Waarvoor | Nodig? |
+| --- | --- | --- |
+| `NZ_BEHEERDERS` | Je eigen e-mailadres; geeft toegang tot Beheer (bronnen goedkeuren, AI, verhalen bewerken) | Ja |
+| `OPENAI_API_KEY` of `ANTHROPIC_API_KEY` | Samenvattingen, achtergrond, dossiers en bronnen zoeken met AI | Voor AI |
+| `TICKETMASTER_API_KEY` | Concerten in grote zalen, gratis via developer.ticketmaster.com | Optioneel |
+| `TMDB_API_KEY` | Extra filmgegevens | Optioneel |
+| `NS_API_KEY` | Treinstoringen van NS zelf; zonder sleutel komen ze van OVapi | Optioneel |
+
+Uitleg per variabele: [SERVER_SETUP](SERVER_SETUP.md).

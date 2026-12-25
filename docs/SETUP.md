@@ -27,7 +27,7 @@ Bijgewerkt 28 november 2026. **Status: 0.1 draait op de server; 0.4.0 staat op `
 | Onderdeel | Waar | Status |
 | --- | --- | --- |
 | Inloggen | `src/lib/craftstudio.ts`, `src/lib/sessie.ts`, `/inloggen` | Gebouwd; craftstudio-login niet live getest |
-| Vandaag, Mijn Nieuws, Ontdekken, Lokaal | `src/app/` | Gebouwd |
+| Vandaag, Mijn Nieuws, Zoeken, Lokaal | `src/app/` | Gebouwd |
 | Filterregels en Waarom zie ik dit? | `src/lib/filters.ts` | Gebouwd, getest |
 | Verhaalpagina met achtergrondlagen, Wat verandert dit?, correcties | `src/app/verhaal/[id]` | Gebouwd |
 | Eigen interesses met afbakening en voorproef | `/mijn-nieuws#interesse` | Gebouwd (zoektermen; geen taalmodel) |

@@ -280,6 +280,7 @@ nano /srv/newszoom/app/.env.newszoom
 | NZ_BEHEERDERS | E-mailadres(sen) van beheerders, met komma's. Alleen zij wijzigen AI-instellingen, budget en bronbeleid | **Vanaf 0.4.0, vóór de deploy** |
 | NS_API_KEY | Primary key van apiportal.ns.nl (product Ns-App), voor storingen en werkzaamheden op het spoor | Optioneel, vanaf 0.5.0 |
 | TMDB_API_KEY | API-key (v3) van themoviedb.org, voor filmreleases | Optioneel, vanaf 0.5.0 |
+| TICKETMASTER_API_KEY | Consumer Key van developer.ticketmaster.com (gratis), voor concerten in grote zalen | Optioneel, vanaf 0.7.0 |
 
 Geen aanhalingstekens rond waarden: Docker `env_file` neemt ze letterlijk over. Nooit de service-role key.
 

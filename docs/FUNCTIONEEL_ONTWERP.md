@@ -1,5 +1,13 @@
 # Functioneel ontwerp
 
+Hoe de app werkt en waarom. De controleerbare lijst met status staat in het [plan van eisen](PLAN_VAN_EISEN.md).
+
+## Navigatie
+
+Onderin staan vier tabs: **Vandaag**, **Mijn Nieuws**, **Finance** en **Agenda**. De topbar blijft altijd in beeld, met zoeken, meldingen en het menu. Onderliggende pagina's tonen een dun kruimelpad. Terug gaat één niveau omhoog in dat pad, niet naar het vorige scherm.
+
+Het tabblad Ontdekken bestaat niet meer. Breed zoeken, Nederland, Wereld en Lokaal zitten achter het vergrootglas; oude links sturen door.
+
 ## Vandaag
 
 Vandaag is het startscherm. Eerst zie je de belangrijkste ontwikkelingen uit Nederland en de wereld, daarna nieuwe updates uit je interesses en gekozen lokale gebied. Bij elk onderdeel kun je doorklikken naar het volledige overzicht. Vanuit een bericht kun je direct achtergrond openen.
@@ -8,17 +16,25 @@ Vandaag is het startscherm. Eerst zie je de belangrijkste ontwikkelingen uit Ned
 
 De gebruiker volgt onderwerpen en afzonderlijke verhalen. Een onderwerp kan nieuwe verhalen opleveren. Een gevolgd verhaal blijft terugkomen wanneer er iets relevants verandert. De gebruiker kan voorkeuren op elk moment bekijken en aanpassen.
 
+Bovenaan staan je interesses als kleine tegels: gevolgde verhalen, onderwerpen, bedrijven en eigen interesses. Een tegel opent altijd dezelfde opzet:
+
+1. **Aanpassingen in dit dossier**, met de bronnen in de uitklap.
+2. **Achtergrond** in tijdvakken, met zichtbare bronnen.
+3. **Artikelen** in één lijst: deze week eerst, ouder onder **Eerder**.
+
+Onder **Verhalen kiezen** zet je lopende verhalen aan. Onder **Verhalen beheren** wijzig je de labels die boven berichten staan (naam, trefwoorden, onderwerpen), verwijder je ze of maak je een eigen verhaal. NewsZoom stelt verhalen voor op basis van namen die deze week bij meerdere bronnen samen terugkomen, en toont vóór het opslaan hoeveel berichten passen.
+
 Een gedempt verhaal verdwijnt uit Mijn Nieuws, ook als het binnen een gevolgd onderwerp valt. Je kunt bijvoorbeeld cultuur volgen en Eurovision dempen. Elke kaart toont één lopend verhaal met de laatste ontwikkeling en een korte uitleg van wat die verandert.
 
-## Ontdekken: Nederland en Wereld
+## Zoeken: Nederland en Wereld
 
-Ontdekken geeft toegang tot belangrijk nieuws buiten je gevolgde interesses. Kies **Nederland** voor wat er vandaag in Nederland is gebeurd of **Wereld** voor de belangrijkste internationale ontwikkelingen. Volgen is niet nodig om een bericht te openen. **Voorstel:** bundel meerdere berichten over dezelfde ontwikkeling en selecteer op maatschappelijke impact, actualiteit en spreiding over onderwerpen. Een verhaal volgen kan rechtstreeks vanuit het overzicht.
+Zoeken geeft toegang tot belangrijk nieuws buiten je gevolgde interesses. Kies **Nederland** voor wat er vandaag in Nederland is gebeurd of **Wereld** voor de belangrijkste internationale ontwikkelingen. Volgen is niet nodig om een bericht te openen. **Voorstel:** bundel meerdere berichten over dezelfde ontwikkeling en selecteer op maatschappelijke impact, actualiteit en spreiding over onderwerpen. Een verhaal volgen kan rechtstreeks vanuit het overzicht.
 
 Bij elk geopend artikel is **Achtergrond** beschikbaar, ook voor een onderwerp dat je niet volgt. Kies **Kort**, **Deze week**, **Afgelopen maanden** of **Vanaf het begin**. De briefing sluit aan bij het artikel en gebruikt de beschikbare bronnen en verhaalcontext. Als er nog geen uitgebreid dossier is, toont NewsZoom welke achtergrond wel beschikbaar is en welke informatie ontbreekt.
 
 ## Lokaal nieuws
 
-Kies in Ontdekken **Lokaal** om te zien wat er speelt in een buurt, dorp, stad of streek. Je kunt meerdere gebieden bewaren en ertussen wisselen, bijvoorbeeld je eigen buurt en de streek waar je werkt. Je kiest de gebieden zelf.
+Kies in Zoeken **Lokaal** om te zien wat er speelt in een buurt, dorp, stad of streek. Je kunt meerdere gebieden bewaren en ertussen wisselen, bijvoorbeeld je eigen buurt en de streek waar je werkt. Je kiest de gebieden zelf.
 
 NewsZoom verzamelt hiervoor nieuws uit onder meer lokale kranten, regionale omroepen, gemeenten en wijkorganisaties. Een bericht verschijnt bij het gebied waar het over gaat, ook als de uitgever elders gevestigd is. Maak onderscheid tussen journalistieke berichtgeving en mededelingen van bijvoorbeeld de gemeente.
 

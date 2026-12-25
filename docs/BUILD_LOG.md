@@ -295,3 +295,20 @@ CI/deploy voert na geslaagde installatie en migraties alle vier codecontroles ui
 
 ### Deploy-herstel (run 46639958438)
 Installatie, migraties, News Engine-integratie en lint geslaagd; 243/245 tests geslaagd (één overgeslagen). TypeScript: optionele gebruiker bij Finance expliciet als string|null getypeerd en bridgeconfig accepteert een beperkte omgevingsmap. Verkeersintegratietest verwacht geen onveilige geo-dubbel_van meer; test daadwerkelijke groepering, beide bron-ID's en intrekking per bron. Pure groepering met fixturegegevens gecontroleerd; volledige CI nog niet opnieuw uitgevoerd.
+
+## 2026-12-25: alle eisen nagelopen (0.7.0)
+
+Elke eis uit de verzoeken, het implementatieplan en de ontwerpdocumenten is tegen de code en het scherm gelegd. Uitkomst: [PLAN_VAN_EISEN](PLAN_VAN_EISEN.md). De gevonden gaten staan in de [CHANGELOG](../CHANGELOG.md).
+
+**Gecontroleerd in de ontwikkelomgeving**
+- Live opgehaald: OVapi (78 meldingen), LAB111 (100 films, 390 voorstellingen), RAI (26 evenementen), vijf agenda's van I amsterdam, NDW. LAB111 gaf één keer een onleesbaar antwoord; de volgende poging lukte.
+- In de browser doorlopen op telefoonbreedte: verhaal maken, verwijderen en herstellen; evenement en podium volgen en verbergen; filters; OV en wegen; films; bronbeheer.
+- Lokaal gaven 15 nieuwsfeeds HTTP 403 (onder meer AD, NRC, NU.nl, Volkskrant en BBC). Op 28 november werkten ze nog. Of dat op de server ook zo is, is niet vastgesteld: kijk na de deploy in **Bronnen**.
+
+- Een markt met drie delen aangemaakt, gefilterd, aangepast en in Finance teruggezien; een evenement voor alle edities gevolgd en in Mijn filters teruggezien.
+- 272 tests geslaagd (1 overgeslagen), types, lint en build schoon. Alle migraties draaien op een lege database, de News Engine-controle slaagt daar ook. 46 pagina's laden zonder fout.
+
+**Niet gecontroleerd**
+- AI-functies, NS, TMDB en Ticketmaster met een echte sleutel. Ticketmaster is alleen getest met een voorbeeldantwoord.
+- Android-app op een telefoon; er is geen APK gebouwd.
+- Productie: live draait `657af73`. Deze versie is niet uitgerold en de CI-workflow is niet gestart.

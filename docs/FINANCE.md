@@ -1,5 +1,7 @@
 # Finance
 
+**Stand (december 2026).** Van marktbeeld naar index, van index naar fonds, van fonds naar één pagina per aandeel. Die pagina toont eerst de koers, dan de grafiek met nieuwspunten, dan het nieuws. Berichten die het bedrijf zelf noemen staan bovenaan; sector- en economienieuws staat ingeklapt. Status per eis: [plan van eisen](PLAN_VAN_EISEN.md#8-finance). **Markten en bedrijven** in Finance toont markten en bedrijven zonder koers. Je geeft zelf de deelmarkten en spelers op en filtert daarop; staat een speler ook in Finance, dan zie je de koers erbij. NewsZoom bepaalt de delen niet zelf.
+
 ## Marktbeeld
 
 Voor een gekozen periode, bijvoorbeeld vorige week, ziet de gebruiker hoeveel de belangrijkste indices en sectoren bewogen en welke bedrijven het meeste verklaarden van de indexbeweging, voor zover de data dat ondersteunen. Toon koersrendement en bijdrage aan de index apart. Gevolgde aandelen en crypto, zoals Nvidia en Bitcoin, staan in een persoonlijke watchlist.

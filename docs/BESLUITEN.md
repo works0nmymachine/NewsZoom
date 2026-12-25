@@ -41,17 +41,38 @@ De eigenaar keurde de verbeterlijst goed ("Bouw alles"). Gebouwd in 0.2.0, zie [
 - Rangschikking met tijdsverval (halfwaarde 18 uur), bundeling van hetzelfde nieuws en spreiding over redacties.
 - Onderwerpen en verhaalkoppeling op vaste trefwoorden, zonder taalmodel. Bij twijfel geen koppeling.
 - Afbeeldingen uit de feed direct van de uitgever (lazy, zonder referrer). Open: via de eigen server laden voor meer privacy.
-- Ontdekken is de zoektab; Menu rechtsboven voor filters, bronnen, instellingen en uitloggen; zijbalk vanaf 768 px.
+- Ontdekken was de zoektab (vervallen in december 2026, zie hieronder); Menu rechtsboven voor filters, bronnen, instellingen en uitloggen; zijbalk vanaf 768 px.
 - Meer/Minder/Verbergen zonder paginasprong, met Ongedaan maken; zoeken toont ook verborgen berichten.
 - Niet in deze ronde: pushmeldingen, offline-modus, native terugknop en delen, vertalen en AI-duiding.
 
 - **Intelligent nieuws (28 november 2026, 0.4.0):** uitvoering van IMPLEMENTATION_PLAN. Beheerders via `NZ_BEHEERDERS`; bestaande feeds goedgekeurd bij migratie (te controleren), nieuwe uitgevers altijd in quarantaine; vertrouwen bepaalt alleen de bevestigingseis; tien AI-functies elk apart in te stellen met eigen budget binnen $10 per maand; geen geplande web-scan, alleen Scan met AI en Verfijnen op verzoek; GDELT standaard uit; CI alleen handmatig. Drempels staan in [BUILD_LOG](BUILD_LOG.md) en zijn afstelbaar.
 
+## Wensen van de eigenaar (november en december 2026)
+
+Vastgesteld door de eigenaar en gebouwd; de volledige lijst staat in het [plan van eisen](PLAN_VAN_EISEN.md).
+
+- Ontdekken is weg; de functies zitten achter het vergrootglas en in Mijn Nieuws.
+- Terug gaat één niveau omhoog. De topbar en het menu blijven zichtbaar, met een dun kruimelpad.
+- Een bericht opent eerst in de app, met een korte samenvatting en een link naar het origineel.
+- Interesses zijn tegels; elk dossier en elke interesse heeft dezelfde opzet, met aanpassingen bovenaan.
+- Verhalen beheer je vanuit Mijn Nieuws, ook eigen verhalen.
+- Films staan onder Uitgaan. Uitgaan begint met een categoriekeuze.
+- Rijkswaterstaat (NDW), I amsterdam, RAI, OV-storingen en LAB111 staan standaard aan.
+- Finance: koers bovenaan, één pagina per aandeel, Europese indices.
+- Botbeveiliging wordt niet omzeild. Melkweg staat daarom niet standaard aan.
+
+Keuzes tijdens het bouwen (**voorstellen**, aan te passen):
+
+- OV-storingen komen van OVapi en zijn beperkt tot GVB en treinen.
+- De open evenementendata van de gemeente Amsterdam is uit de standaardlijst: de gegevens stoppen in 2022.
+- Een filter op binnen, buiten of gezin toont alleen wat de bron duidelijk vermeldt.
+- Volgorde van keuzes in Uitgaan: dit evenement, alle edities, het podium, de categorie.
+- Een markt is een interesse met delen: één per regel, met eigen zoektermen. Een bericht over een deel telt mee voor de hele markt.
+
 ## Voorstellen
 
 - Hostpoort 8096, te bevestigen bij de serverinventaris.
 
-- Mijn Nieuws en Ontdekken krijgen elk een eigen tabblad.
 - Sinds je laatste bezoek vult de vaste tijdsvensters aan.
 - Het eerste prototype gebruikt handmatig samengestelde gegevens.
 

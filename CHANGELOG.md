@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.7.0] – 25 december 2026: alle eisen nagelopen
+
+Niet uitgerold. Migraties `0033_eigen_verhalen.sql` en `0034_markten_en_edities.sql` draaien bij de deploy. Status per eis: [PLAN_VAN_EISEN](docs/PLAN_VAN_EISEN.md).
+
+### Agenda
+- OV-storingen van GVB en treinen zonder sleutel (OVapi, GTFS-Realtime). De regel zegt wat er aan de hand is.
+- Echte evenementen, films en podia volgen of verbergen; tegel Gevolgd in Uitgaan. Dit werkte alleen nog bij de voorbeeldset.
+- Een keuze kan gelden voor alle edities van een evenement.
+- Filters voor genre, binnen of buiten en Heel Nederland. Gezin alleen als de bron dat echt zegt.
+- LAB111 met voorstellingstijden; films filteren op vandaag, morgen, weekend of week.
+- Koppeling voor Ticketmaster (vraagt een gratis sleutel).
+- RAI hersteld na een wijziging van hun site. Evenementendata van de gemeente Amsterdam uit de standaardlijst: stopt in 2022.
+- Leesbare wegmeldingen zonder telefoonnummers en interne codes, richting ook uit de tekst.
+- Mijn filters → Agenda telt echte evenementen.
+
+### Verhalen
+- Zelf een verhaal maken, met voorstellen uit het nieuws en een telling vooraf. Oudere artikelen staan onder Eerder.
+
+### Finance
+- Koers bovenaan, één pagina per aandeel, nieuws over het bedrijf zelf eerst, nieuwspunten in de grafiek.
+- Een hele markt volgen met deelmarkten en spelers, ook zonder beurskoers. Staat in Finance onder Markten en bedrijven.
+
+### Bronnen en weergave
+- Eén gebundelde melding als nieuwsfeeds drie keer op rij mislukken.
+- Een bron die je al hebt, wordt niet meer voorgesteld.
+- Bronnamen staan volledig in de lijst. Tijden in Nederlandse notatie, nette uitgeversnamen.
+
 ## [0.6.0] – 30 november 2026: News Engine (releasekandidaat, niet uitgerold)
 
 - Permanente gebeurtenissen, lokale clustering en optionele embeddings, versies, extractieve kernzinnen, lezen/bewaren per gebeurtenis.
